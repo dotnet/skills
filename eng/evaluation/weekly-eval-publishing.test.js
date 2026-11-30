@@ -1,6 +1,5 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -38,8 +37,22 @@ function stepScript(name) {
 const detectionScript = stepScript('Include weekly report in threat detection');
 const publisherScript = stepScript('Publish weekly evaluation report');
 
-function digest(bytes) {
-  return createHash('sha256').update(bytes).digest('hex');
+function reportParts(bytes) {
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  const parts = Array(8).fill('');
+  let index = 0;
+  let size = 0;
+  for (const character of text) {
+    const characterSize = Buffer.byteLength(character, 'utf8');
+    if (size + characterSize > 9000) {
+      index += 1;
+      size = 0;
+    }
+    assert.ok(index < parts.length, 'Report exceeds the chunk capacity');
+    parts[index] += character;
+    size += characterSize;
+  }
+  return Object.fromEntries(parts.map((part, partIndex) => [`body_${partIndex + 1}`, part]));
 }
 
 function report(size = 23409) {
@@ -59,35 +72,28 @@ function report(size = 23409) {
 
 function fixture(t, options = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-eval-publishing-'));
-  const agentDir = path.join(root, 'agent');
-  const reportPath = path.join(agentDir, 'weekly-eval-report.md');
   const outputPath = path.join(root, 'agent_output.json');
   const detectionPath = path.join(root, 'detection.json');
-  fs.mkdirSync(agentDir);
 
   const bytes = options.bytes ?? report();
   const item = {
     type: 'publish_weekly_eval_report',
     week_key: '2026-W45',
-    sha256: digest(bytes),
+    ...reportParts(bytes),
     ...options.item,
   };
   const output = { items: options.items ?? [item] };
-  fs.writeFileSync(reportPath, bytes);
   fs.writeFileSync(outputPath, JSON.stringify(output));
   fs.writeFileSync(detectionPath, JSON.stringify(output));
 
   t.after(() => {
-    for (const file of [reportPath, outputPath, detectionPath]) {
-      if (!fs.existsSync(file)) continue;
-      if (fs.lstatSync(file).isDirectory()) fs.rmdirSync(file);
-      else fs.unlinkSync(file);
+    for (const file of [outputPath, detectionPath]) {
+      if (fs.existsSync(file)) fs.unlinkSync(file);
     }
-    fs.rmdirSync(agentDir);
     fs.rmdirSync(root);
   });
 
-  return { root, reportPath, outputPath, detectionPath, bytes, item };
+  return { root, outputPath, detectionPath, bytes, item };
 }
 
 function mockGithub(options = {}) {
@@ -135,7 +141,7 @@ function mockCore() {
 async function detect(f) {
   const execute = new AsyncFunction('require', 'process', detectionScript);
   await execute(require, {
-    env: { REPORT_PATH: f.reportPath, DETECTION_INPUT_PATH: f.detectionPath },
+    env: { DETECTION_INPUT_PATH: f.detectionPath },
   });
 }
 
@@ -175,8 +181,11 @@ test('scans and publishes the same 23,409-byte report', async t => {
   const scanned = JSON.parse(fs.readFileSync(f.detectionPath, 'utf8'));
   const original = JSON.parse(fs.readFileSync(f.outputPath, 'utf8'));
   assert.equal(scanned.items[0].body, f.bytes.toString('utf8'));
-  assert.equal(scanned.items[0].sha256, digest(f.bytes));
   assert.equal(original.items[0].body, undefined);
+  assert.equal(
+    Object.values(f.item).filter((_, index) => index >= 2).join(''),
+    f.bytes.toString('utf8'),
+  );
 
   const { core, calls } = await publish(f);
   assert.deepEqual(core.failures, []);
@@ -187,15 +196,6 @@ test('scans and publishes the same 23,409-byte report', async t => {
     `${f.bytes.toString('utf8').replace('@example', '&#64;example')}` +
       '\n\n<!-- weekly-eval-insights:2026-W45 -->',
   );
-});
-
-test('does not publish a report changed after detection', async t => {
-  const f = fixture(t);
-  await detect(f);
-  fs.writeFileSync(f.reportPath, report(12000));
-  const { core, calls } = await publish(f);
-  assert.match(core.failures[0], /digest is invalid/);
-  assert.deepEqual(calls, { issues: [], comments: [] });
 });
 
 test('rejects missing and malformed report outputs', async t => {
@@ -214,45 +214,37 @@ test('rejects missing and malformed report outputs', async t => {
     assert.match(core.failures[0], /only output item/);
   });
 
-  await t.test('missing report file', async t => {
-    const f = fixture(t);
-    fs.unlinkSync(f.reportPath);
-    await assert.rejects(detect(f), { code: 'ENOENT' });
-    await assert.rejects(publish(f), { code: 'ENOENT' });
+  await t.test('missing report chunk', async t => {
+    const f = fixture(t, { item: { body_1: undefined } });
+    await assert.rejects(detect(f), /chunks are missing or oversized/);
+    const { core, calls } = await publish(f);
+    assert.match(core.failures[0], /chunks are missing or oversized/);
+    assert.deepEqual(calls, { issues: [], comments: [] });
   });
 
-  await t.test('report path is a directory', async t => {
-    const f = fixture(t);
-    fs.unlinkSync(f.reportPath);
-    fs.mkdirSync(f.reportPath);
-    await assert.rejects(detect(f), /invalid, or oversized/);
+  await t.test('oversized report chunk', async t => {
+    const f = fixture(t, { item: { body_1: 'x'.repeat(9001) } });
+    await assert.rejects(detect(f), /chunks are missing or oversized/);
     const { core } = await publish(f);
-    assert.match(core.failures[0], /invalid, or oversized/);
+    assert.match(core.failures[0], /chunks are missing or oversized/);
   });
 
-  await t.test('malformed digest', async t => {
-    const f = fixture(t, { item: { sha256: 'not-a-digest' } });
-    await assert.rejects(detect(f), /digest is invalid/);
+  await t.test('invalid UTF-8 sequence', async t => {
+    const f = fixture(t, { item: { body_1: '\ud800' } });
+    await assert.rejects(detect(f), /encoding or size is invalid/);
     const { core } = await publish(f);
-    assert.match(core.failures[0], /digest is invalid/);
-  });
-
-  await t.test('invalid UTF-8', async t => {
-    const f = fixture(t, { bytes: Buffer.concat([report(), Buffer.from([0xff])]) });
-    await assert.rejects(detect(f), /encoding or digest is invalid/);
-    const { core } = await publish(f);
-    assert.match(core.failures[0], /encoding or digest is invalid/);
+    assert.match(core.failures[0], /encoding or size is invalid/);
   });
 
   await t.test('oversized UTF-8 report', async t => {
     const f = fixture(t, { bytes: Buffer.from('é'.repeat(32501)) });
-    await assert.rejects(detect(f), /invalid, or oversized/);
+    await assert.rejects(detect(f), /encoding or size is invalid/);
     const { core } = await publish(f);
-    assert.match(core.failures[0], /invalid, or oversized/);
+    assert.match(core.failures[0], /encoding or size is invalid/);
   });
 });
 
-test('validates the week, headings, and reserved marker before writing', async t => {
+test('validates the week, headings, and reserved marker before publication', async t => {
   const cases = [
     { item: { week_key: '2026-W44' } },
     { item: { week_key: '2026-W99' } },
@@ -374,9 +366,9 @@ test('enforces the report byte limits at their boundaries', async t => {
     await t.test(`${size} bytes`, async t => {
       const f = fixture(t, { bytes: report(size) });
       if (size < 500 || size > 65000) {
-        await assert.rejects(detect(f), /invalid, or oversized/);
+        await assert.rejects(detect(f), /encoding or size is invalid/);
         const { core, calls } = await publish(f);
-        assert.match(core.failures[0], /invalid, or oversized/);
+        assert.match(core.failures[0], /encoding or size is invalid/);
         assert.deepEqual(calls, { issues: [], comments: [] });
       } else {
         await detect(f);
@@ -413,25 +405,21 @@ test('rejects multiple matching dashboard issues', async t => {
 
 test('declares fail-closed scan and publication checks', () => {
   assert.match(workflow, /threat-detection:\s*\n\s*continue-on-error: false/);
-  assert.match(workflow, /artifacts:\s*\n\s*- \/tmp\/gh-aw\/agent\/weekly-eval-report\.md/);
   assert.match(workflow, /\n  edit: false\n/);
-  assert.match(
-    workflow,
-    /args:\s*\n\s*- --allow-tool\s*\n\s*- "write\(\/tmp\/gh-aw\/agent\/weekly-eval-report\.md\)"/,
-  );
+  assert.match(workflow, /body_8:\s*\n\s+description:/);
+  assert.doesNotMatch(workflow, /weekly-eval-report\.md|sha256sum|--allow-tool\s*\n\s*- "write\(/);
   assert.match(workflow, /needs: \[agent, publish_weekly_eval_report\]/);
   assert.match(workflow, /PUBLICATION_RESULT.*needs\.publish_weekly_eval_report\.result/);
   assert.match(workflow, /\[ "\$PUBLICATION_RESULT" != "success" \]/);
 });
 
-test('limits the compiled agent write permission to the report file', () => {
+test('does not grant agent write permission in the compiled workflow', () => {
   const lock = fs.readFileSync(workflowPath.replace(/\.md$/, '.lock.yml'), 'utf8');
   const agentStart = lock.indexOf('\n  agent:\n');
   const nextJob = lock.indexOf('\n  conclusion:\n', agentStart);
   assert.ok(agentStart !== -1 && nextJob > agentStart);
   const agent = lock.slice(agentStart, nextJob);
-  assert.match(agent, /write\(\/tmp\/gh-aw\/agent\/weekly-eval-report\.md\)/);
-  assert.doesNotMatch(agent, /--allow-all-paths|--allow-tool\s+[\\'"]*write(?:[\s\\'"]|$)/);
+  assert.doesNotMatch(agent, /--allow-all-paths|--allow-tool\s+[\\'"]*write(?:[\s\\'"]|$)|write\(/);
 });
 
 test('uploads fallback output only after successful secret redaction', () => {

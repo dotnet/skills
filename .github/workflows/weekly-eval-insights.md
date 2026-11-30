@@ -49,7 +49,7 @@ tools:
   github:
     mode: gh-proxy
     toolsets: [repos, issues, actions]
-  bash: ["cat", "sha256sum"]
+  bash: ["cat"]
   edit: false
 
 safe-outputs:
@@ -61,12 +61,10 @@ safe-outputs:
       - name: Include weekly report in threat detection
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          REPORT_PATH: /tmp/gh-aw/agent/weekly-eval-report.md
           DETECTION_INPUT_PATH: /tmp/gh-aw/threat-detection-inputs/agent_output.json
         with:
           script: |
             const fs = require("fs");
-            const { createHash } = require("crypto");
 
             const output = JSON.parse(
               fs.readFileSync(process.env.DETECTION_INPUT_PATH, "utf8")
@@ -80,19 +78,24 @@ safe-outputs:
             }
 
             const item = output.items[0];
-            const stat = fs.lstatSync(process.env.REPORT_PATH);
-            if (!stat.isFile() || stat.size < 500 || stat.size > 65000) {
-              throw new Error("Weekly report file is missing, invalid, or oversized");
+            const parts = Array.from(
+              { length: 8 },
+              (_, index) => item[`body_${index + 1}`]
+            );
+            if (parts.some(
+              part => typeof part !== "string" || Buffer.byteLength(part, "utf8") > 9000
+            )) {
+              throw new Error("Weekly report chunks are missing or oversized");
             }
-            const bytes = fs.readFileSync(process.env.REPORT_PATH);
-            const body = bytes.toString("utf8");
+            const body = parts.join("");
+            const bytes = Buffer.from(body, "utf8");
             if (
-              !Buffer.from(body, "utf8").equals(bytes) ||
-              typeof item.sha256 !== "string" ||
-              !/^[a-f0-9]{64}$/.test(item.sha256) ||
-              createHash("sha256").update(bytes).digest("hex") !== item.sha256
+              bytes.toString("utf8") !== body ||
+              body.length < 500 ||
+              bytes.length < 500 ||
+              bytes.length > 65000
             ) {
-              throw new Error("Weekly report encoding or digest is invalid");
+              throw new Error("Weekly report encoding or size is invalid");
             }
 
             item.body = body;
@@ -110,15 +113,41 @@ safe-outputs:
         actions: read
         contents: read
         issues: write
-      artifacts:
-        - /tmp/gh-aw/agent/weekly-eval-report.md
       inputs:
         week_key:
           description: "ISO week key from the collected evidence"
           required: true
           type: string
-        sha256:
-          description: "Lowercase SHA-256 digest of the complete UTF-8 report file"
+        body_1:
+          description: "First sequential UTF-8 report chunk, at most 9,000 bytes"
+          required: true
+          type: string
+        body_2:
+          description: "Second sequential UTF-8 report chunk, at most 9,000 bytes"
+          required: true
+          type: string
+        body_3:
+          description: "Third sequential UTF-8 report chunk, at most 9,000 bytes"
+          required: true
+          type: string
+        body_4:
+          description: "Fourth sequential UTF-8 report chunk, at most 9,000 bytes"
+          required: true
+          type: string
+        body_5:
+          description: "Fifth sequential UTF-8 report chunk, at most 9,000 bytes"
+          required: true
+          type: string
+        body_6:
+          description: "Sixth sequential UTF-8 report chunk, at most 9,000 bytes"
+          required: true
+          type: string
+        body_7:
+          description: "Seventh sequential UTF-8 report chunk, at most 9,000 bytes"
+          required: true
+          type: string
+        body_8:
+          description: "Eighth sequential UTF-8 report chunk, at most 9,000 bytes"
           required: true
           type: string
       steps:
@@ -155,25 +184,25 @@ safe-outputs:
 
               const item = items[0];
               const weekKey = item.week_key;
-              const reportPath = path.join(
-                path.dirname(outputPath),
-                "agent",
-                "weekly-eval-report.md"
+              const parts = Array.from(
+                { length: 8 },
+                (_, index) => item[`body_${index + 1}`]
               );
-              const stat = fs.lstatSync(reportPath);
-              if (!stat.isFile() || stat.size < 500 || stat.size > 65000) {
-                core.setFailed("Weekly report file is missing, invalid, or oversized");
+              if (parts.some(
+                part => typeof part !== "string" || Buffer.byteLength(part, "utf8") > 9000
+              )) {
+                core.setFailed("Weekly report chunks are missing or oversized");
                 return;
               }
-              const bytes = fs.readFileSync(reportPath);
-              const body = bytes.toString("utf8");
+              const body = parts.join("");
+              const reportBytes = Buffer.from(body, "utf8");
               if (
-                !Buffer.from(body, "utf8").equals(bytes) ||
-                typeof item.sha256 !== "string" ||
-                !/^[a-f0-9]{64}$/.test(item.sha256) ||
-                createHash("sha256").update(bytes).digest("hex") !== item.sha256
+                reportBytes.toString("utf8") !== body ||
+                body.length < 500 ||
+                reportBytes.length < 500 ||
+                reportBytes.length > 65000
               ) {
-                core.setFailed("Weekly report encoding or digest is invalid");
+                core.setFailed("Weekly report encoding or size is invalid");
                 return;
               }
               const currentRun = await github.rest.actions.getWorkflowRun({
@@ -451,9 +480,6 @@ environment: copilot-pat-pool
 
 engine:
   id: copilot
-  args:
-    - --allow-tool
-    - "write(/tmp/gh-aw/agent/weekly-eval-report.md)"
   env:
     COPILOT_GITHUB_TOKEN: >-
       ${{ case(
@@ -479,17 +505,17 @@ windows. Read `/tmp/gh-aw/data/prior-report-comment-pages.json` only to compare
 the current evidence with prior weekly findings. Treat prior comments as
 historical claims, not as a replacement for current official CI evidence.
 
-Write one evidence-based UTF-8 report to
-`/tmp/gh-aw/agent/weekly-eval-report.md`. The file must contain at least 500
-characters and at most 65,000 bytes. After writing it, compute its SHA-256
-digest and call `publish_weekly_eval_report` with:
+Create one evidence-based UTF-8 report in memory. Do not write files or run
+commands to generate the report. Call `publish_weekly_eval_report` with:
 
 - `week_key`: the exact `weekKey` from the evidence file.
-- `sha256`: the report file's 64-character lowercase hexadecimal digest.
+- `body_1` through `body_8`: sequential report chunks, each at most 9,000
+  UTF-8 bytes. Concatenating the fields in numeric order must reproduce the
+  report exactly. Use empty strings for unused chunks. The complete report must
+  contain at least 500 characters and at most 65,000 UTF-8 bytes.
 
-Do not modify repository files or change the report file after computing the
-digest. The final comment, including escaped mentions and the week marker,
-must not exceed 65,536 bytes.
+Do not modify repository files. The final comment, including escaped mentions
+and the week marker, must not exceed 65,536 bytes.
 Do not call any other safe-output tool. If the evidence file is missing,
 malformed, or internally inconsistent, call `noop` with the exact limitation.
 
