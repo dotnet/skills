@@ -85,7 +85,8 @@ async function updateChecklist({ github, context, core, number }) {
   const files = await github.paginate(github.rest.pulls.listFiles, { ...repo, pull_number: number, per_page: 100 });
   if (!files.some(file => /^plugins\/[^/]+\/skills\//.test(file.filename) ||
       /^plugins\/[^/]+\/skills\//.test(file.previous_filename ?? '') ||
-      /^tests\/[^/]+\/[^/]+\//.test(file.filename))) return;
+      /^tests\/[^/]+\/[^/]+\//.test(file.filename) ||
+      /^tests\/[^/]+\/[^/]+\//.test(file.previous_filename ?? ''))) return;
 
   const [checks, statuses, comments] = await Promise.all([
     github.paginate(github.rest.checks.listForRef, { ...repo, ref: pr.head.sha, per_page: 100 }),
