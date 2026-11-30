@@ -282,7 +282,7 @@ test('sanitizes links, HTML, and control characters before posting', async t => 
   assert.ok(posted.includes('<details><summary>Plugin</summary>kept</details>'));
   assert.ok(posted.includes('hiddenend'));
   assert.ok(posted.includes('&lt;img src=x onerror=alert(1)>'));
-  assert.ok(posted.includes('&lt;a href="(external link removed)">'));
+  assert.ok(posted.includes('&lt;a href="(external link removed)'));
   assert.ok(posted.includes('[run](https://github.com/dotnet/skills/actions/runs/1)'));
   assert.ok(posted.includes('[bad]((external link removed))'));
   assert.ok(posted.includes('&lt;!-- spoof -->'));
@@ -297,6 +297,71 @@ test('rejects a comment that grows too large after mention escaping', async t =>
   const { core, calls } = await publish(f);
   assert.match(core.failures[0], /comment size limit/);
   assert.deepEqual(calls, { issues: [], comments: [] });
+});
+
+test('preserves bold labels, tables, details, and a data-only Mermaid chart', async t => {
+  const markdown = [
+    '**Official evaluation workflows:** 7 scheduled runs.',
+    '**Rates:** 95.52%. **Executor models:** recorded.',
+    '| Metric | Current | Prior |',
+    '|---|---:|---:|',
+    '| Invalid results | 64 | 16 |',
+    '<details><summary>Plugin details</summary>',
+    '',
+    '**Status:** native completion regression.',
+    '',
+    '</details>',
+    '```mermaid',
+    'xychart-beta',
+    '  title "Retained results"',
+    '  x-axis ["Prior", "Current"]',
+    '  y-axis "Results" 0 --> 1500',
+    '  bar [693, 1428]',
+    '```',
+    '[run](https://github.com/dotnet/skills/actions/runs/1)',
+  ].join('\n');
+  const f = fixture(t, { bytes: Buffer.concat([report(1000), Buffer.from(markdown)]) });
+  const { core, calls } = await publish(f);
+  assert.deepEqual(core.failures, []);
+  assert.ok(calls.comments[0].body.includes(markdown));
+});
+
+test('filters complete URL authorities containing Markdown delimiters', async t => {
+  for (const destination of [
+    'https://github.com(foo)user@evil.example/report',
+    'https://github.com(foo(bar))user@evil.example/report',
+    'https://github.com%28foo%29user%40evil.example/report',
+    'https://github.com*user@evil.example/report',
+    "https://github.com'user@evil.example/report",
+    'https://github.com"user@evil.example/report',
+    'https://github.com[user@evil.example/report',
+    'https://github.com]user@evil.example/report',
+    'https://github.com\u1680@evil.example/report',
+    'https://github.com\u2028@evil.example/report',
+    'https://github.com\u2029@evil.example/report',
+    'https://github.com>@evil.example/report',
+    'https://github.com<@evil.example/report',
+    'https://github.com<1@evil.example/report',
+    String.raw`https://github.com\*user@evil.example/report`,
+    'https://github.com/dotnet/skills)[other](https://evil.example/report',
+    '//github.com(foo)user@evil.example/report',
+    'www.github.com(foo)user@evil.example/report',
+    'https://user:password@github.com/dotnet/skills',
+  ]) {
+    await t.test(destination, async t => {
+      const suffix = [
+        `[evidence](${destination})`,
+        `![image](${destination})`,
+        `[external]: ${destination}`,
+        destination,
+      ].join('\n');
+      const f = fixture(t, { bytes: Buffer.concat([report(1000), Buffer.from(suffix)]) });
+      const { core, calls } = await publish(f);
+      assert.deepEqual(core.failures, []);
+      assert.doesNotMatch(calls.comments[0].body, /evil\.example|password/);
+      assert.ok(calls.comments[0].body.includes('(external link removed)'));
+    });
+  }
 });
 
 test('filters encoded inline, image, and reference destinations', async t => {

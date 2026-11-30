@@ -168,7 +168,6 @@ safe-outputs:
             script: |
               const fs = require("fs");
               const path = require("path");
-              const { createHash } = require("crypto");
 
               const outputPath = process.env.GH_AW_AGENT_OUTPUT;
               if (!outputPath) {
@@ -283,6 +282,7 @@ safe-outputs:
                   const host = url.hostname.toLowerCase();
                   return (
                     (url.protocol === "https:" || url.protocol === "http:") &&
+                    !url.username && !url.password &&
                     (host === "github.com" || host.endsWith(".github.com"))
                   );
                 } catch {
@@ -296,9 +296,17 @@ safe-outputs:
                 .replace(/<[A-Za-z!?\/][^<>]*>?/g, tag =>
                   allowedTag.test(tag) ? tag : `&lt;${tag.slice(1)}`
                 )
+                // Markdown destinations end at ASCII whitespace, not Unicode separators.
                 .replace(
-                  /(?<![A-Za-z0-9])[a-z][a-z0-9+.-]*:[^\s<>()\[\]"'`]+|[/\\]{2}[^\s<>()\[\]"'`]+|(?<![A-Za-z0-9])www\.[^\s<>()\[\]"'`]+/gi,
-                  url => (isAllowedUrl(url) ? url : "(external link removed)")
+                  /(?<![A-Za-z0-9])[a-z][a-z0-9+.-]*:[^\x09-\x0d\x20]+|[/\\]{2}[^\x09-\x0d\x20]+|(?<![A-Za-z0-9])www\.[^\x09-\x0d\x20]+/gi,
+                  raw => {
+                    if (/^[a-z][a-z0-9+.-]*:[*_~`]+$/i.test(raw)) return raw;
+                    // Consume complete candidates; reject ambiguous Markdown inside a destination.
+                    const suffix = raw.match(/[>)\]},.;*_'"`~]+$/)?.[0] || "";
+                    const url = raw.slice(0, raw.length - suffix.length);
+                    return !/[<>()*'"`\[\]]/.test(url) && isAllowedUrl(url)
+                      ? raw : `(external link removed)${suffix}`;
+                  }
                 );
               if (
                 /<!--/.test(sanitized) ||
@@ -563,7 +571,8 @@ Use `###` headings only for main sections.
 
 ### High-level stats
 
-Include:
+Start with a compact table of headline metrics, not a list of bold labels.
+Show current and prior values side by side where comparable. Include:
 
 - official evaluation workflow run count and conclusions
 - state that workflow-run statistics cover the scheduled official evaluation
@@ -577,6 +586,14 @@ Include:
 - expected evaluation coverage status
 - AI Credits status, with total or average token telemetry when useful
 
+Include one GitHub-renderable fenced `mermaid` chart using `xychart-beta`
+to compare current and prior retained result counts (published, invalid, and
+differentiated). Use only exact counts from the evidence file. Omit the chart
+and state the gap if either window lacks these counts. Name the windows and
+units; state that categories overlap, not parts of a total. Use no links,
+click actions, HTML, external images, or Mermaid configuration directives.
+Do not use charts to imply causation across revisions or equate tokens to cost.
+
 ### Executive insights
 
 Provide 3-5 short findings for an executive audience. Lead with impact, then
@@ -584,7 +601,8 @@ cite the exact metric or count.
 
 ### Recommendations
 
-Provide about five simple, actionable, evidence-based recommendations. Name the
+Use a compact table with priority, action, affected plugin or skill, and
+supporting evidence. Provide about five simple, actionable recommendations. Name the
 plugin or skill when the evidence supports that specificity. Do not recommend
 changing a skill when the evidence instead indicates harness failure,
 underpowered evaluation design, or missing telemetry.
@@ -612,7 +630,9 @@ Group by plugin. For every skill with evidence in the current window, include:
   model-sensitive, consistently passing, underpowered, timeout, activation
   failure, native completion regression, preference loss, or no credible change
 
-Use compact tables. Put large plugin sections in `<details>` blocks.
+Use compact tables. Put large plugin sections in `<details>` blocks, with blank
+lines around the summary and table so GitHub renders the Markdown. Use full
+status names, not unexplained abbreviations. Keep every skill's evidence.
 
 ### Methodology and evidence limits
 
