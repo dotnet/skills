@@ -478,6 +478,7 @@ stimuli:
     prompt: |
       I have a .NET 9 Blazor Web App (Interactive Server, per-page). Add the open-source Syncfusion Blazor Toolkit to it.
     environment:
+      sdk: "9.0.x"   # exact key/value depends on Vally schema used in the repo
       commands:
         - dotnet new blazor -int Server --framework net9.0 --no-https --force
         - node -e 'require("fs").writeFileSync(".gitignore","bin/\nobj/\n")'
@@ -659,6 +660,7 @@ stimuli:
       I think we already added the open-source Syncfusion Blazor Toolkit to this net9.0 Blazor Web App
       (Interactive Server, per-page). Can you check that the setup is complete and fix whatever is missing?
     environment:
+      sdk: "9.0.x"   # exact key/value depends on Vally schema used in the repo
       commands:
         - dotnet new blazor -int Server --framework net9.0 --no-https --force
         - dotnet add package Syncfusion.Blazor.Toolkit --version 2.0.1
