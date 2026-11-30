@@ -11,11 +11,17 @@ on:
   schedule:
     - cron: "0 17 * * 5" # Friday 17:00 UTC
   workflow_dispatch:
+    inputs:
+      pat_pool_seed:
+        description: "Optional numeric seed for deterministic Copilot PAT pool selection. Leave empty for random selection."
+        required: false
+        type: string
 
 if: ${{ (!(github.event_name == 'schedule' && github.event.repository.fork)) }}
 
 concurrency:
   group: gh-aw-weekly-eval-insights
+  job-discriminator: ${{ github.run_id }}
   cancel-in-progress: false
   queue: max
 
@@ -475,6 +481,7 @@ imports:
   - uses: shared/pat_pool.md
     with:
       environment: copilot-pat-pool
+      random_seed: ${{ inputs.pat_pool_seed }}
 
 environment: copilot-pat-pool
 
