@@ -1,5 +1,11 @@
 const MARKER = '<!-- pr-action-checklist -->';
 const BOT = 'github-actions[bot]';
+const CHECKLIST_JOB_PREFIX = 'PR checklist / ';
+
+function inScope(files) {
+  return files.some(file => [file.filename, file.previous_filename].some(path =>
+    /^(?:plugins\/[^/]+\/skills|tests\/[^/]+\/[^/]+)\//.test(path ?? '')));
+}
 
 async function resolvePullRequests({ github, context }) {
   const { payload, eventName, repo } = context;
@@ -36,32 +42,56 @@ function renderChecklist({ pr, checks, statuses, review, unresolved }) {
   if (tasks.length) {
     lines.push('', '### PR description checklist', '',
       `${pending} unchecked of ${tasks.length}; update applicable items in the [PR description](${pr.html_url}) and mark inapplicable items there.`, '');
-    for (const task of tasks) item(task[1] !== ' ', escape(task[2]));
+    let remaining = 16000;
+    let omitted = 0;
+    for (const task of tasks) {
+      const line = `- [${task[1] !== ' ' ? 'x' : ' '}] ${escape(task[2])}`;
+      if (line.length + 1 > remaining) { omitted++; continue; }
+      lines.push(line);
+      remaining -= line.length + 1;
+    }
+    if (omitted) lines.push(`${omitted} task(s) omitted; see the [PR description](${pr.html_url}).`);
   }
 
   lines.push('', '### Validation (current commit)', '');
-  const latest = new Map();
-  for (const check of checks) {
-    const key = `${check.app?.id}:${check.name}`;
-    if (!latest.has(key) || latest.get(key).id < check.id) latest.set(key, check);
-  }
-  for (const check of [...latest.values()].sort((a, b) => a.name.localeCompare(b.name))) {
-    const passed = check.status === 'completed' && ['success', 'neutral', 'skipped'].includes(check.conclusion);
-    const state = check.status === 'completed' ? check.conclusion : check.status;
-    item(passed, `${escape(check.name)}: ${escape(state)}. See the [Checks tab](${pr.html_url}/checks).`);
-  }
   const latestStatuses = new Map();
   for (const status of statuses) {
     if (!latestStatuses.has(status.context) || latestStatuses.get(status.context).id < status.id) {
       latestStatuses.set(status.context, status);
     }
   }
-  for (const status of [...latestStatuses.values()].sort((a, b) => a.context.localeCompare(b.context))) {
-    item(status.state === 'success', `${escape(status.context)}: ${escape(status.state)}. See the [Checks tab](${pr.html_url}/checks).`);
+  const evaluation = latestStatuses.get('evaluation-status');
+  const evaluationRun = evaluation?.target_url?.match(/^(https:\/\/github\.com\/[^/]+\/[^/]+\/actions\/runs\/\d+)(?:\/|$)/)?.[1];
+  const latest = new Map();
+  for (const check of checks) {
+    if (check.app?.slug === 'github-actions' && check.name.startsWith(CHECKLIST_JOB_PREFIX)) continue;
+    const checkRun = check.details_url?.match(/^(https:\/\/github\.com\/[^/]+\/[^/]+\/actions\/runs\/\d+)(?:\/|$)/)?.[1];
+    if (check.app?.slug === 'github-actions' && check.name.startsWith('evaluate / ') &&
+        evaluationRun && checkRun && evaluation.created_at && check.started_at &&
+        Date.parse(check.started_at) < Date.parse(evaluation.created_at) &&
+        checkRun !== evaluationRun) continue;
+    const key = `${check.app?.id}:${check.check_suite?.id}:${check.name}`;
+    if (!latest.has(key) || latest.get(key).id < check.id) latest.set(key, check);
   }
+  const validation = [];
+  for (const status of [...latestStatuses.values()].sort((a, b) => a.context.localeCompare(b.context))) {
+    validation.push(`- [${status.state === 'success' ? 'x' : ' '}] ${escape(status.context)}: ${escape(status.state)}. See the [Checks tab](${pr.html_url}/checks).`);
+  }
+  for (const check of [...latest.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+    const passed = check.status === 'completed' && ['success', 'neutral', 'skipped'].includes(check.conclusion);
+    const state = check.status === 'completed' ? check.conclusion : check.status;
+    validation.push(`- [${passed ? 'x' : ' '}] ${escape(check.name)}: ${escape(state)}. See the [Checks tab](${pr.html_url}/checks).`);
+  }
+  let remaining = 32000;
+  let omitted = 0;
+  for (const line of validation) {
+    if (line.length + 1 > remaining) { omitted++; continue; }
+    lines.push(line);
+    remaining -= line.length + 1;
+  }
+  if (omitted) lines.push(`${omitted} validation result(s) omitted; see the [Checks tab](${pr.html_url}/checks).`);
   if (!latest.size && !latestStatuses.size) item(false, 'Wait for validation checks to report on this commit.');
   if (!latestStatuses.has('evaluation-status')) item(false, 'Wait for evaluation-status to report whether skill evaluation is required.');
-  const evaluation = latestStatuses.get('evaluation-status');
   if (evaluation && evaluation.state !== 'success') {
     lines.push('', pr.head.repo?.full_name !== pr.base?.repo?.full_name
       ? 'Skill evaluation: a maintainer must review and promote this fork change to a trusted repository branch before running `/evaluate`. Secret-backed evaluation is disabled for fork PRs.'
@@ -83,10 +113,19 @@ async function updateChecklist({ github, context, core, number }) {
   const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
   if (pr.state !== 'open') return;
   const files = await github.paginate(github.rest.pulls.listFiles, { ...repo, pull_number: number, per_page: 100 });
-  if (!files.some(file => /^plugins\/[^/]+\/skills\//.test(file.filename) ||
-      /^plugins\/[^/]+\/skills\//.test(file.previous_filename ?? '') ||
-      /^tests\/[^/]+\/[^/]+\//.test(file.filename) ||
-      /^tests\/[^/]+\/[^/]+\//.test(file.previous_filename ?? ''))) return;
+  if (!inScope(files)) {
+    const comments = await github.paginate(github.rest.issues.listComments, { ...repo, issue_number: number, per_page: 100 });
+    const existing = comments.find(comment => comment.user.login === BOT && comment.body?.startsWith(MARKER));
+    if (!existing) return;
+    const { data: current } = await github.rest.pulls.get({ ...repo, pull_number: number });
+    if (current.state !== 'open' || current.head.sha !== pr.head.sha || current.base.sha !== pr.base.sha) {
+      core.info('PR changed while collecting checklist data; leaving the next event to refresh it.');
+      return;
+    }
+    const body = `${MARKER}\n## PR action checklist\n\nThis PR no longer changes skill or skill-test files; the checklist is out of scope.`;
+    if (existing.body !== body) await github.rest.issues.updateComment({ ...repo, comment_id: existing.id, body });
+    return;
+  }
 
   const [checks, statuses, comments] = await Promise.all([
     github.paginate(github.rest.checks.listForRef, { ...repo, ref: pr.head.sha, per_page: 100 }),
@@ -114,12 +153,12 @@ async function updateChecklist({ github, context, core, number }) {
     cursor = result.reviewThreads.pageInfo.hasNextPage ? result.reviewThreads.pageInfo.endCursor : null;
   } while (cursor);
 
-  const body = renderChecklist({ pr, checks, statuses, review, unresolved });
   const { data: current } = await github.rest.pulls.get({ ...repo, pull_number: number });
-  if (current.state !== 'open' || current.head.sha !== pr.head.sha) {
+  if (current.state !== 'open' || current.head.sha !== pr.head.sha || current.base.sha !== pr.base.sha) {
     core.info('PR changed while collecting checklist data; leaving the next event to refresh it.');
     return;
   }
+  const body = renderChecklist({ pr: current, checks, statuses, review, unresolved });
   const existing = comments.find(comment => comment.user.login === BOT && comment.body?.startsWith(MARKER));
   if (existing) {
     if (existing.body !== body) await github.rest.issues.updateComment({ ...repo, comment_id: existing.id, body });
@@ -128,4 +167,17 @@ async function updateChecklist({ github, context, core, number }) {
   }
 }
 
-module.exports = { MARKER, resolvePullRequests, renderChecklist, updateChecklist };
+async function updateChecklists({ github, context, core, numbers }) {
+  const failed = [];
+  for (const number of numbers) {
+    try {
+      await updateChecklist({ github, context, core, number });
+    } catch (error) {
+      core.error(`PR #${number}: ${error.stack || error.message}`);
+      failed.push(number);
+    }
+  }
+  if (failed.length) core.setFailed(`Checklist updates failed for PRs: ${failed.join(', ')}`);
+}
+
+module.exports = { MARKER, resolvePullRequests, renderChecklist, updateChecklist, updateChecklists };

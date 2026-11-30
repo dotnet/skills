@@ -1,11 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { MARKER, resolvePullRequests, renderChecklist, updateChecklist } = require('./pr-checklist.cjs');
+const { MARKER, resolvePullRequests, renderChecklist, updateChecklist, updateChecklists } = require('./pr-checklist.cjs');
 
 const repo = { owner: 'dotnet', repo: 'skills' };
 const pr = {
   number: 562, state: 'open', user: { login: 'author' }, draft: false, mergeable: true,
-  head: { sha: 'a'.repeat(40) }, html_url: 'https://github.com/dotnet/skills/pull/562',
+  head: { sha: 'a'.repeat(40) }, base: { sha: 'b'.repeat(40) }, html_url: 'https://github.com/dotnet/skills/pull/562',
   body: '- [x] Tested\n- [ ] Documented',
 };
 const success = { id: 2, context: 'evaluation-status', state: 'success' };
@@ -35,6 +35,44 @@ test('newest reruns and commit statuses win, with separate check app identities'
   assert.match(body, /\[x\] evaluation-status: success/);
   assert.doesNotMatch(body, /: failure/);
   assert.doesNotMatch(body, /\/evaluate /);
+});
+
+test('preserves same-named checks from different suites and excludes checklist jobs only', () => {
+  const body = render({ checks: [
+    { id: 1, name: 'discover', app: { id: 1, slug: 'github-actions' }, check_suite: { id: 10 }, status: 'completed', conclusion: 'failure' },
+    { id: 2, name: 'discover', app: { id: 1, slug: 'github-actions' }, check_suite: { id: 11 }, status: 'completed', conclusion: 'skipped' },
+    { id: 3, name: 'PR checklist / update', app: { id: 1, slug: 'github-actions' }, status: 'in_progress' },
+    { id: 4, name: 'PR checklist / update', app: { id: 2, slug: 'other' }, status: 'completed', conclusion: 'failure' },
+  ] });
+  assert.match(body, /\[ \] discover: failure/);
+  assert.match(body, /\[x\] discover: skipped/);
+  assert.match(body, /\[ \] PR checklist \/ update: failure/);
+  assert.doesNotMatch(body, /PR checklist \/ update: in&#95;progress/);
+});
+
+test('supersedes only older evaluation jobs from a different known run', () => {
+  const run = id => `https://github.com/dotnet/skills/actions/runs/${id}`;
+  const body = render({ statuses: [{ ...success, created_at: '2026-01-02T00:00:00Z', target_url: run(2) }], checks: [
+    { id: 1, name: 'evaluate / vally (old)', app: { slug: 'github-actions' }, started_at: '2026-01-01T00:00:00Z', details_url: `${run(1)}/job/1`, status: 'completed', conclusion: 'failure' },
+    { id: 2, name: 'evaluate / vally (current)', app: { slug: 'github-actions' }, started_at: '2026-01-01T00:00:00Z', details_url: `${run(2)}/job/2`, status: 'completed', conclusion: 'failure' },
+    { id: 3, name: 'evaluate / vally (newer)', app: { slug: 'github-actions' }, started_at: '2026-01-03T00:00:00Z', details_url: `${run(3)}/job/3`, status: 'completed', conclusion: 'failure' },
+    { id: 4, name: 'evaluate / vally (unknown)', app: { slug: 'github-actions' }, status: 'completed', conclusion: 'failure' },
+    { id: 5, name: 'unrelated', app: { slug: 'github-actions' }, started_at: '2026-01-01T00:00:00Z', details_url: `${run(1)}/job/5`, status: 'completed', conclusion: 'failure' },
+  ] });
+  assert.doesNotMatch(body, /vally \(old\)/);
+  for (const name of ['current', 'newer', 'unknown', 'unrelated']) assert.ok(body.includes(name));
+});
+
+test('bounds escaped tasks and validation while retaining review and links', () => {
+  const body = render({ pr: { ...pr, body: `- [ ] ${'_'.repeat(20000)}\n- [x] Short` },
+    checks: Array.from({ length: 1000 }, (_, id) => ({ id, name: `check-${id}-${'_'.repeat(100)}`, status: 'queued' })) });
+  assert.ok(body.length < 65536);
+  assert.match(body, /1 unchecked of 2/);
+  assert.match(body, /\[x\] Short/);
+  assert.match(body, /1 task\(s\) omitted; see the \[PR description\]/);
+  assert.match(body, /validation result\(s\) omitted/);
+  assert.match(body, /\[x\] evaluation-status: success/);
+  assert.match(body, /### Review/);
 });
 
 test('missing checks, unknown mergeability, and missing reviews remain unchecked', () => {
@@ -108,19 +146,38 @@ test('creates a single checklist, updates only the bot-owned comment, and skips 
   }
 });
 
-test('only skill or skill-test changes are in scope, including renamed skill files', async () => {
+test('only skill or skill-test changes are in scope, including renamed files', async () => {
   const unrelated = client({ files: [{ filename: 'README.md' }] });
   await updateChecklist(unrelated);
   assert.deepEqual(unrelated.writes, []);
-  assert.equal(unrelated.reads.length, 1);
+  assert.deepEqual(unrelated.reads.map(read => read.method), ['files', 'comments']);
   for (const file of [
     { filename: 'archive/old.md', previous_filename: 'plugins/dotnet/skills/old/SKILL.md' },
     { filename: 'tests/dotnet/example/eval.yaml' },
+    { filename: 'archive/eval.yaml', previous_filename: 'tests/dotnet/example/eval.yaml' },
   ]) {
     const c = client({ files: [file] });
     await updateChecklist(c);
     assert.equal(c.writes.length, 1);
   }
+});
+
+test('marks only an existing bot checklist out of scope and avoids stale updates', async () => {
+  const comments = [{ id: 1, user: { login: 'author' }, body: MARKER },
+    { id: 2, user: { login: 'github-actions[bot]' }, body: `${MARKER}\nold` }];
+  const c = client({ files: [{ filename: 'README.md' }], comments });
+  await updateChecklist(c);
+  assert.equal(c.writes.length, 1);
+  assert.equal(c.writes[0].comment_id, 2);
+  assert.match(c.writes[0].body, /out of scope/);
+  const unchanged = client({ files: [{ filename: 'README.md' }], comments: [{ ...comments[1], body: c.writes[0].body }] });
+  await updateChecklist(unchanged);
+  assert.deepEqual(unchanged.writes, []);
+  const stale = client({ files: [{ filename: 'README.md' }], comments });
+  let calls = 0;
+  stale.github.rest.pulls.get = async () => ({ data: calls++ === 0 ? pr : { ...pr, head: { sha: 'new' } } });
+  await updateChecklist(stale);
+  assert.deepEqual(stale.writes, []);
 });
 
 test('reads all review thread pages and reports unresolved threads', async () => {
@@ -139,13 +196,42 @@ test('reads all review thread pages and reports unresolved threads', async () =>
 });
 
 test('does not publish stale-head or closed PR results', async () => {
-  for (const current of [{ ...pr, head: { sha: 'b'.repeat(40) } }, { ...pr, state: 'closed' }]) {
+  for (const current of [{ ...pr, head: { sha: 'b'.repeat(40) } }, { ...pr, base: { sha: 'new' } }, { ...pr, state: 'closed' }]) {
     const c = client();
     let calls = 0;
     c.github.rest.pulls.get = async () => ({ data: calls++ === 0 ? pr : current });
     await updateChecklist(c);
     assert.deepEqual(c.writes, []);
   }
+});
+
+test('renders current description, draft state, and mergeability after loading checks', async () => {
+  const c = client();
+  let calls = 0;
+  c.github.rest.pulls.get = async () => ({ data: calls++ === 0 ? pr : { ...pr, draft: true, mergeable: false, body: '- [ ] New task' } });
+  await updateChecklist(c);
+  assert.match(c.writes[0].body, /\[ \] Author: mark/);
+  assert.match(c.writes[0].body, /\[ \] Author: resolve merge conflicts/);
+  assert.match(c.writes[0].body, /\[ \] New task/);
+  assert.doesNotMatch(c.writes[0].body, /Documented/);
+});
+
+test('batch reports failed PRs but continues with the remaining PRs', async () => {
+  const c = client();
+  const failures = [];
+  const errors = [];
+  c.core = { error: message => errors.push(message), setFailed: message => failures.push(message), info: () => {} };
+  const visited = [];
+  c.github.rest.pulls.get = async ({ pull_number }) => {
+    visited.push(pull_number);
+    if (pull_number === 1) throw new Error('API unavailable');
+    return { data: pr };
+  };
+  await updateChecklists({ ...c, numbers: [1, 2] });
+  assert.deepEqual(visited, [1, 2, 2]);
+  assert.match(errors[0], /PR #1:.*API unavailable/s);
+  assert.deepEqual(failures, ['Checklist updates failed for PRs: 1']);
+  assert.equal(c.writes.length, 1);
 });
 
 test('API failures propagate rather than posting a success-shaped summary', async () => {
