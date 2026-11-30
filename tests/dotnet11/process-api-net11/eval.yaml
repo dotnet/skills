@@ -1410,7 +1410,7 @@ stimuli:
           pattern: '\busing\s*(?:\(\s*)?(?:Process\??|var)\s+\w+\s*=|\busing\s*\(\s*\w+\s*\)'
       - type: output-matches
         config:
-          pattern: '\bProcess\.RunAndCaptureText(?:Async)?\s*\(|(?:(?:\w+\.StandardError\s*\.\s*(?:ReadToEnd|ReadAllText|ReadAllLines)(?:Async)?\s*\([^;]*;|\busing\s+(?:StreamReader\s+)?(\w+)\s*=\s*\w+\.StandardError\s*;[\s\S]*?\1\.(?:ReadToEnd|ReadAllText|ReadAllLines)(?:Async)?\s*\([^;]*;)[\s\S]*?\w+\.(?:WaitForExitStatus|WaitForExit)\s*\()'
+          pattern: '\bProcess\.RunAndCaptureText(?:Async)?\s*\(|(?:(?:\w+\.StandardError\s*\.\s*(?:ReadToEnd|ReadAllText|ReadAllLines)(?:Async)?\s*\([^;]*;|\busing\s+(?:StreamReader\s+|var\s+)?(\w+)\s*=\s*\w+\.StandardError\s*;[\s\S]*?\1\.(?:ReadToEnd|ReadAllText|ReadAllLines)(?:Async)?\s*\([^;]*;|\busing\s*\(\s*(?:StreamReader\s+|var\s+)?(\w+)\s*=\s*\w+\.StandardError\s*\)\s*\{[\s\S]*?\2\.(?:ReadToEnd|ReadAllText|ReadAllLines)(?:Async)?\s*\([^;]*;[\s\S]*?\})[\s\S]*?\w+\.(?:WaitForExitStatus|WaitForExit)\s*\()'
       - type: output-matches
         config:
           pattern: '\bStandardOutputHandle\s*=|\bsilent\s*:\s*true'

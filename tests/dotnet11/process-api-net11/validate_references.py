@@ -155,6 +155,19 @@ def main():
             "renamed signing diagnostics local",
         ),
         (
+            19,
+            outputs[19]
+            .replace(
+                "using StreamReader errorReader = signTool.StandardError;\n",
+                "string errors;\nusing (StreamReader errorReader = signTool.StandardError)\n{\n",
+            )
+            .replace(
+                "string errors = errorReader.ReadToEnd();",
+                "    errors = errorReader.ReadToEnd();\n}",
+            ),
+            "using-block signing error reader",
+        ),
+        (
             0,
             deconstructed.replace("(string stdout, string stderr)", "var (stdout, stderr)"),
             "printed inferred deconstructed capture",
