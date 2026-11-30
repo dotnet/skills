@@ -64,9 +64,11 @@ def main():
         (19, 1, "ProcessExitStatus status = signTool.WaitForExitStatus();", "while (!signTool.HasExited)\n{\n    Thread.Sleep(50);\n}\nProcessExitStatus status = signTool.WaitForExitStatus();"),
         (19, 2, "using Process signTool = Process.Start(startInfo)!;", "Process signTool = Process.Start(startInfo)!;"),
         (19, 3, "    using StreamReader errorReader = signTool.StandardError;\n    string errors = errorReader.ReadToEnd();\n    ProcessExitStatus status = signTool.WaitForExitStatus();", "    ProcessExitStatus status = signTool.WaitForExitStatus();\n    using StreamReader errorReader = signTool.StandardError;\n    string errors = errorReader.ReadToEnd();"),
+        (19, 3, "errorReader.ReadToEnd()", "signTool.StandardOutput.ReadToEnd()"),
         (19, 4, "        StandardOutputHandle = nullOutput,\n", ""),
         (19, 5, "StandardOutputHandle = nullOutput,", "RedirectStandardOutput = true,"),
         (19, 6, "    if (status.ExitCode != 0)\n    {\n        throw new InvalidOperationException(errors);\n    }\n", ""),
+        (19, 7, "RedirectStandardError = true,", ""),
     )
     for stimulus_index, grader_index, original, replacement in mutations:
         output = outputs[stimulus_index]
@@ -131,6 +133,26 @@ def main():
             13,
             outputs[13].replace("})?.Dispose();", "})?.Dispose(); // No Process.WaitForExit() call."),
             "browser-opening comment about not waiting",
+        ),
+        (
+            15,
+            outputs[15]
+            .replace(
+                'logger.LogInformation("packer output: {Output}", result.StandardOutput);',
+                'string capturedOutput = result.StandardOutput;\n                  logger.LogInformation("packer output: {Output}", capturedOutput);',
+            )
+            .replace(
+                'logger.LogWarning("packer errors: {Errors}", result.StandardError);',
+                'string capturedErrors = result.StandardError;\n                  logger.LogWarning("packer errors: {Errors}", capturedErrors);',
+            ),
+            "renamed captured-output logging locals",
+        ),
+        (
+            19,
+            outputs[19]
+            .replace("string errors = errorReader.ReadToEnd();", "string diagnostics = errorReader.ReadToEnd();")
+            .replace("new InvalidOperationException(errors)", "new InvalidOperationException(diagnostics)"),
+            "renamed signing diagnostics local",
         ),
         (
             0,

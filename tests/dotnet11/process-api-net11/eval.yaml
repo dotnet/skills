@@ -1054,10 +1054,10 @@ stimuli:
           pattern: 'Process\.GetProcessById\s*\(\s*pid\s*\)\s*(?:;|\)\s*\{)\s*await\s+\w+\.WaitForExitAsync\s*\(\s*token\s*\)'
       - type: output-matches
         config:
-          pattern: 'logger\.Log\w*\s*\([^;]*,\s*(?:\w+\.)?(?:StandardOutput|stdout|output)\s*\)'
+          pattern: 'logger\.Log\w*\s*\([^;]*,\s*(?:\w+\.)?(?:StandardOutput|stdout|output|capturedOutput)\s*\)'
       - type: output-matches
         config:
-          pattern: 'logger\.Log\w*\s*\([^;]*,\s*(?:\w+\.)?(?:StandardError|stderr|errors?)\s*\)'
+          pattern: 'logger\.Log\w*\s*\([^;]*,\s*(?:\w+\.)?(?:StandardError|stderr|errors?|capturedErrors|diagnostics)\s*\)'
       - type: prompt
     rubric:
       - Identifies that waiting for exit before reading, and reading stdout to the end before stderr, can deadlock on a full pipe, and fixes it by draining both streams concurrently
@@ -1410,7 +1410,7 @@ stimuli:
           pattern: '\busing\s*(?:\(\s*)?(?:Process\??|var)\s+\w+\s*=|\busing\s*\(\s*\w+\s*\)'
       - type: output-matches
         config:
-          pattern: '(?s)\bRunAndCaptureText\s*\(|(?:ReadToEnd|ReadAllText|ReadAllLines)\s*\([^;]*;(?:(?!WaitForExit).)*?WaitForExit'
+          pattern: '\bProcess\.RunAndCaptureText(?:Async)?\s*\(|(?:(?:\w+\.StandardError\s*\.\s*(?:ReadToEnd|ReadAllText|ReadAllLines)(?:Async)?\s*\([^;]*;|\busing\s+(?:StreamReader\s+)?(\w+)\s*=\s*\w+\.StandardError\s*;[\s\S]*?\1\.(?:ReadToEnd|ReadAllText|ReadAllLines)(?:Async)?\s*\([^;]*;)[\s\S]*?\w+\.(?:WaitForExitStatus|WaitForExit)\s*\()'
       - type: output-matches
         config:
           pattern: '\bStandardOutputHandle\s*=|\bsilent\s*:\s*true'
@@ -1419,7 +1419,10 @@ stimuli:
           pattern: '(?s)```(?:csharp|cs|c#)[ \t]*\r?\n(?:(?!```).)*?RedirectStandardOutput\s*=\s*true'
       - type: output-matches
         config:
-          pattern: '(?i)ExitCode\s*(?:!=\s*0|is\s+not\s+0)\s*\)\s*\{?\s*throw\s+new\s+\w+\s*\([^;]*\b(?:errors?|stderr|standardError)\b'
+          pattern: '(?i)ExitCode\s*(?:!=\s*0|is\s+not\s+0)\s*\)\s*\{?\s*throw\s+new\s+\w+\s*\([^;]*\b(?:errors?|stderr|standardError|diagnostics)\b'
+      - type: output-matches
+        config:
+          pattern: '(?:\bProcess\.RunAndCaptureText(?:Async)?\s*\(|\bRedirectStandardError\s*=\s*true\b)'
       - type: prompt
     rubric:
       - Identifies that the unread standard output pipe can fill and hang signtool, and discards that output without leaving an unread pipe
