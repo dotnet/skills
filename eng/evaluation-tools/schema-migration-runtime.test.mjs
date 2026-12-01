@@ -166,12 +166,34 @@ test("skill-invocation required list affects trajectory results", async () => {
 });
 
 const noSkillSpecs = [
-  ["dotnet-nuget", "convert-to-cpm"],
   ["dotnet-upgrade", "migrate-dotnet8-to-dotnet9"],
-  ["dotnet-diag", "android-tombstone-symbolication"],
-  ["dotnet-diag", "clr-activation-debugging"],
-  ["dotnet-diag", "dump-collect"],
 ];
+
+const declineSpecs = [
+  ["dotnet-nuget", "convert-to-cpm", "Decline CPM conversion for packages.config project"],
+  ["dotnet-diag", "android-tombstone-symbolication", "Reject iOS crash log as wrong format"],
+  ["dotnet-diag", "clr-activation-debugging", "Decline non-CLR-activation issue"],
+  ["dotnet-diag", "dump-collect", "Decline dump analysis request"],
+];
+
+for (const [plugin, skill, name] of declineSpecs) {
+  test(`${plugin}/${skill} decline checks outcomes without an activation contract`, async () => {
+    const spec = await loadEvalSpec(join("tests", plugin, skill, "eval.yaml"));
+    const item = spec.stimuli.find((entry) => entry.name === name);
+    assert.ok(item, `missing scenario: ${name}`);
+    assert.ok(item.graders?.length > 0, `${name} must retain outcome graders`);
+    assert.equal(
+      item.graders.some((grader) => grader.type === "skill-invocation"),
+      false,
+      `${name} must not penalize skill activation`,
+    );
+    assert.notEqual(
+      String(item.tags?.expect_activation),
+      "false",
+      `${name} must remain preference evidence, not a dormancy contract`,
+    );
+  });
+}
 
 test("migrated no-skill graders enumerate and reject every plugin skill", async () => {
   for (const [plugin, skill] of noSkillSpecs) {
