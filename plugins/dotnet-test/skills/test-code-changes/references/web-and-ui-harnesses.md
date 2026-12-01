@@ -63,7 +63,15 @@ editor.Find("[role=status]").MarkupMatches("""<p role="status">Shipped</p>""");
 
 ## Browser fixtures
 
-Reuse the existing Playwright fixture's host and page rather than adding another browser stack. If the fixture can't run here (for example, its browser can't be installed), add a regression test to the repo's suite one layer down: an in-process request, form post, or component render that exercises the same server or component behavior. Report the browser tests as not run and name any browser-only behavior left uncovered.
+Reuse the existing Playwright fixture's host and page rather than adding another browser stack.
+If the user's test-run scope allows it, try one existing browser test to see whether the fixture
+can run. Don't rely on the default browser cache: browsers may be installed elsewhere (for
+example, through `PLAYWRIGHT_BROWSERS_PATH`).
+
+If the fixture can't run here (for example, its browser can't be installed), add a regression
+test where the repo's suite can exercise the same behavior one layer down: an in-process request,
+form post, or component render. Report browser tests affected by the unavailable fixture as
+blocked or not run, and name any browser-only behavior left uncovered.
 
 ```csharp
 await page.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();

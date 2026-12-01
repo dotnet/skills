@@ -35,15 +35,18 @@ repository; those edits predate the task. Then locate the tests and decide where
 
 ### 1. Locate the tests
 
-- Find test projects by searching `*.csproj` files for `ProjectReference` entries pointing to each
-  production project you'll change. Also check the solution file and `*.Tests` naming.
-- Open one neighboring test file and its fixture or helper to identify the harness:
-  `WebApplicationFactory`/`TestServer`, bUnit, a Playwright fixture, Verify snapshots, or a custom
-  base class.
+- Find test projects by searching project files (`*.csproj`, `*.vbproj`, `*.fsproj`) for
+  `ProjectReference` entries pointing to each production project you'll change. Also check the
+  solution file and `*.Tests` naming. Keep every referencing test project, not just the first.
+- Open one neighboring test file and its fixture or helper to identify the harness
+  (`WebApplicationFactory`/`TestServer`, bUnit, a Playwright fixture, Verify snapshots, or a custom
+  base class) and how its tests decide pass or fail: expected or snapshot files, a shared case
+  source (`TheoryData`, `MemberData`, `ClassData` or a `*Source` class), or literal values.
 
 ### 2. Choose where the tests go, in this order
 
-1. Extend the nearest test class and reuse its fixture.
+1. Extend the nearest test class and reuse its fixture. If neighboring tests read a shared case
+   source, add the new cases there when they fit every test that reads it.
 2. If the test project holds only a placeholder (`UnitTest1`, `Assert.True(true)`), add a
    behavior-named file to it.
 3. If no test project covers the changed project, that alone is no reason to skip tests: create one
@@ -78,12 +81,16 @@ Only when the change is in ASP.NET Core, Blazor, gRPC or a reverse proxy, read
 [references/web-and-ui-harnesses.md](references/web-and-ui-harnesses.md) before writing the test.
 If that file is missing, continue with the order above and say so in the handoff.
 
-### 3. Inventory the request before writing tests
+### 3. Inventory the request
 
-List the distinct observable requirements the request states or shows, then give each a test case,
-an existing assertion that already proves it, or a `Not covered` line with the reason:
+Before the first test edit, or right after writing the red-first test below, write draft
+`Requirement coverage:` lines in a visible progress note, then make your next tool call in the same
+turn. For each request item, quote a few words and map it to a planned test, an existing test
+whose assertion proves it, or `Not covered: <reason>`. Use this checklist for request items now
+and for diff-only items in step 4:
 
-- each distinct behavior shown in a repro or example, including cases that already pass;
+- each distinct behavior shown in a repro or example, including cases that already pass; each
+  example the request gives gets its own case, even when a broader case seems to include it;
 - each "also" or second symptom;
 - each "still", "keep", "must not" or "not supported" statement: a case proving that behavior holds;
 - each equivalence class the request or task-owned diff implies: when an example stands for a class
@@ -91,34 +98,54 @@ an existing assertion that already proves it, or a `Not covered` line with the r
   guards), test another member; an example is not a contract for members it doesn't cover;
 - boundaries the change introduces: empty, zero, limit, limit ± 1.
 
-Test at least one item through the entry point the request uses (the public API, route, binding or
-command it names), not only the internal method you changed. If only a lower layer can run, test
-there and list the entry-point gap under `Not covered`. Compare JSON or XML as parsed values;
-assert raw text only when the representation itself is the requested behavior.
+**Red-first:** For a bug the existing code can reach, write the regression test before editing
+production code. Use step 5's rules and, if the user's test-run scope allows it, check that the
+test fails for the reported behavior. A pass on the original code doesn't reproduce the report.
+If the test won't build or reproduce the bug, don't delay the fix; keep the test and finish it
+after the fix, matching the reported conditions.
 
-### 4. Write the tests
+### 4. Sweep your diff and extend the list
+
+Sweep the diff before writing tests other than the red-first test. Do this once the production
+change compiles, or before writing a lower-layer test from step 2 if the app can't build here.
+Read `git diff <starting-commit>` hunk by hunk, plus new files. Use the pre-task snapshot to
+exclude earlier edits, not your own edits to the same files. Add a line for each behavior a hunk
+changes, including later fixes; mechanical hunks (renames, imports, formatting) need none:
+
+- For each condition, guard, fallback or catch you added or changed: the new or changed path
+  through each distinct kind of input or caller that reaches it (for a catch, each kind of
+  operation in the `try` that can trigger the catch), and a contrast that should keep its old
+  result, if one remains. Use the accepted-value rule below for widening or narrowing contrasts.
+- For each error or rejection branch you wrote: a test that triggers it. For rejected input, use
+  an input that breaks just the rule that triggers the rejection; keep the rest well-formed.
+- For accepted values you widened or narrowed (a character, type or option): the changed member
+  in each place the changed check applies. If a contrast remains, test a place that still rejects
+  the value when widening, or a value that is still accepted when narrowing.
+- For each changed member, check its siblings: other overloads, other implementations of the same
+  interface, the sync or async twin, other callers of a changed shared helper, other syntax or entry
+  points that reach the changed code, and the reverse transition (set, then clear). Cover each
+  sibling whose behavior changed; leave the others alone.
+
+### 5. Write the tests
+
+Across the tests for this change, cover at least one item through the request's entry point
+(public API, route, binding or command), not just the changed internal method. If only a lower
+layer can run, test there and list the entry-point gap under `Not covered`. Compare JSON or XML
+as parsed values; assert raw text only when the representation itself is the requested behavior.
 
 - Assert the observable contract: return value, status code, emitted text, persisted state,
   rendered markup or event effect. When the full output is predictable, assert all of it; a
   presence, non-null, type-only or `Contains` check is not enough.
-- Keep one behavior per test method, named for its scenario and result. Put inputs that differ
-  only by data in data rows, and stop adding inputs that only repeat a branch.
+- Decide pass or fail the way neighboring tests do. Where they use expected or snapshot files,
+  generate candidates with the repository's mechanism and accept them only after checking them
+  against the request. For other checks, take expected values from the request or use literals;
+  never derive them from the code under test. Never check an output only against another output
+  of the changed code; when two forms must match, also assert one form's content.
+- Keep one behavior per test method, named for its scenario and result, including browser and
+  HTTP flows (a flow that also checks validation or another user is several tests). Put inputs
+  that differ only by data in data rows. Beyond the listed cases, skip inputs that repeat a branch.
 - Don't wait on real timers with fixed sleeps: use the app's `TimeProvider` or a fake clock, or
   poll with a deadline. Don't assert exact order or ids from shared state another test mutates.
-- For a regression, run the new test before the fix when that is cheap, or confirm it would fail on
-  the original behavior.
-
-### 5. Sweep your diff after the fix compiles
-
-Read `git diff <starting-commit>` hunk by hunk, plus new files. Use the pre-task snapshot to
-exclude earlier edits, not your own edits to the same files:
-
-- For each condition, guard, fallback or catch you added or changed, cover the new or changed
-  path and a contrast that should keep its old result, if one remains.
-- For each changed member, check its siblings: other overloads, other implementations of the same
-  interface, the sync or async twin, other callers of a changed shared helper, other entry points,
-  and the reverse transition (set, then clear). Cover each sibling whose behavior changed; leave
-  the others alone.
 
 ### 6. Treat ad-hoc checks as drafts, not proof
 
@@ -131,28 +158,31 @@ project:
 - never keep a probe script as a substitute for a repository test; tests in another language
   (such as TypeScript Playwright tests) belong only in a suite the repository already has.
 
-### 7. Treat existing tests as evidence
+### 7. Treat existing and failing tests as evidence
 
 - Add new tests rather than repurposing an existing test's scenario.
 - Before changing an existing test's expected value, find the request sentence that requires the
   new value and run the test against your change if the user's test-run scope allows it. If your
   change breaks an expectation the request says stays ("still", "keep", "regardless") or doesn't
   ask to change, fix the code.
-- Never delete, skip or loosen a failing test to get green: fix the code, or report the failure.
+- Don't get green by deleting, skipping or loosening a failing test, including one you just wrote,
+  or by switching off a harness check (such as skipping output verification). Find why it fails:
+  fix the code if the requested behavior is wrong, or the test's input if it doesn't reach the
+  case. If it still fails, report the failure.
 - Review each snapshot `.received` diff before accepting it, then remove leftover `.received` files.
 
 ### 8. Verify at the right breadth
 
 - A user-named test subset or an instruction not to run tests overrides the default run below.
-  Follow that instruction and report the omitted final run as not done.
+  Follow that instruction and report the omitted scope as not done.
 - Iterate with the narrowest filter.
-- **After the final edit, including test-only or formatting edits**, run unfiltered every test
+- **After the last code or test edit, even if it's formatting-only**, run unfiltered every test
   project that directly references a changed production project or holds tests you added or
   changed.
 - If that is more than about three projects, or one is very large or slow (tens of thousands of
   tests, or a browser, device or real-service suite), run the covering test classes plus one
-  broader scope (their namespace, or the most affected project unfiltered), and state the scope.
-  That declared scope counts as the final run.
+  broader scope (their namespace, or the most affected project unfiltered), and state the scope,
+  naming any referencing project you didn't run. That declared scope counts as the final run.
 - If a suite needs an unavailable service (database, broker, browser), run the in-scope tests
   that don't need it (repository fakes, in-memory providers, a unit category). Report tests
   affected only by the outage as blocked or, if they never executed, not run. Do not report them
@@ -165,24 +195,24 @@ project:
   failure on both is pre-existing; a repeat failure with the change and a baseline pass is a
   regression. If the baseline is uncertain, the runs aren't comparable, or neither case fits,
   report attribution as unverified.
-- Apply the same final-run breadth to established suites in another language, using their own
-  runner and equivalent filters. For .NET command syntax, use `run-tests` (when available);
-  otherwise use the repository's documented .NET test command. If none is documented, use the
-  existing build and test runner for classic non-SDK projects. For SDK-style projects that support
-  `dotnet test`, use `dotnet test <test.csproj>` in VSTest command mode or
-  `dotnet test --project <test.csproj>` when `global.json` selects native Microsoft.Testing.Platform
-  mode.
+- Apply the same final-run breadth to established suites in another language, with their own
+  runner and filters. For .NET command syntax, use `run-tests` if available, else the repository's
+  documented .NET test command. With neither, use the existing build and test runner for classic
+  non-SDK projects. For SDK-style projects that support `dotnet test`, use
+  `dotnet test <project-file>` in VSTest mode or `dotnet test --project <project-file>` when
+  `global.json` selects native Microsoft.Testing.Platform mode.
 
 ## Handoff
 
-Build the requirement coverage list during steps 3 and 5, not at the end. An item without a test
-is a test to add now or a `Not covered` line with its reason. Use one line per distinct item; if
-the request and diff describe the same behavior, list it once. A one-condition fix usually needs
-two lines: the changed case and its contrast.
+The coverage list from steps 3 and 4 becomes this block; update it as tests land. An item without
+a test is a test to add now or a `Not covered` line with its reason, and each behavior your summary
+claims needs a line. Use one line per distinct item; if the request and diff describe the same
+behavior, list it once.
 
 Before the handoff, check `git status` and make sure no scratch files, probe scripts or `.received`
-files from this task remain. End the final message with this block, even after a prose summary. If
-`code-testing` handles an explicitly broad test request, use its table instead; never emit both.
+files from this task remain. End the final message, or the completion summary if you submit one,
+with this block, even after a prose summary. If `code-testing` handles an explicitly broad test
+request, use its table instead; never emit both.
 
 ```text
 Requirement coverage:
@@ -190,8 +220,9 @@ Requirement coverage:
 - <item> -> Not covered: <why>
 Test files: <paths; mark a new test project as new>
 Expectations changed: <test: the request sentence that requires the new value>, or none
-Final run after the last code or test edit: <exact command> -> Passed: N, Failed: N, Skipped: N
-  (or not done / blocked: <scope and why>)
+Final run after the last code or test edit, accounting for each test project from step 1:
+- <exact command> -> Passed: N, Failed: N, Skipped: N
+- Not done / blocked, if any: <scope and why>
 Unexpected failures: <test: result with the change; on the baseline, or why unverified>, or none
 ```
 
@@ -206,7 +237,7 @@ failing phase and its first error.
 - Don't create test projects for docs, config-only or packaging tasks; test behavior-changing
   configuration only in an existing test project.
 - Don't add test packages beyond what the new test needs; reuse the repository's test framework.
-- If `code-testing` also loads, use it for test design. Unless the user asked for broad or
-  comprehensive tests, keep tests for this change focused and use this skill for placement, the
-  request inventory and diff sweep, the final run and the handoff. Without `code-testing`, apply
-  these rules alone.
+- If `code-testing` also loads, use it for test design within step 5's rules. Unless the user asked
+  for broad or comprehensive tests, keep tests for this change focused and use this skill for
+  placement, the request inventory and diff sweep, the final run and the handoff. Without
+  `code-testing`, apply these rules alone.
