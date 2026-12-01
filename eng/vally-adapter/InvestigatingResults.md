@@ -635,7 +635,8 @@ retry run. Up to six eval/variant groups are retried, whole evals first by
 failed slots; groups above that budget appear in `deferredGroups`. Recovery is
 skipped (`skippedReason`) only when more than six groups are affected and more
 than half of all baseline and skilled slots failed. No pass starts after the
-40-minute budget (`timeBudgetExhausted`). Persistent transient failures, other
+40-minute budget, and a group whose last pass no longer fits the remaining time
+is skipped while shorter groups continue (`timeBudgetExhausted`). Persistent transient failures, other
 executor failures, deferred groups, and skipped recovery remain
 measurement-invalid and keep the matrix leg red. The optional whole-plugin arm is report-only telemetry and is
 not retried.

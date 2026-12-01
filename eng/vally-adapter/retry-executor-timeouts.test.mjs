@@ -16,6 +16,7 @@ import {
   findRetryGroups,
   isRetryableExecutorFailure,
   mergeRetryRecords,
+  retryBudgetDecision,
   selectRetryGroups,
 } from "./retry-executor-timeouts.mjs";
 
@@ -856,6 +857,16 @@ test("CLI skips recovery as systemic only above the group budget and failed shar
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("a group that does not fit the budget is skipped, not a stop for all groups", () => {
+  const minute = 60_000;
+  // A took 25 minutes on its first pass; at minute 26 its second pass does not fit.
+  assert.equal(retryBudgetDecision(26 * minute, 25 * minute, 40 * minute), "skip");
+  // B took 1 minute and still fits in the remaining 14 minutes.
+  assert.equal(retryBudgetDecision(26 * minute, 1 * minute, 40 * minute), "run");
+  assert.equal(retryBudgetDecision(40 * minute, 0, 40 * minute), "stop");
+  assert.equal(retryBudgetDecision(90 * minute, 90 * minute, 0), "run");
 });
 
 test("CLI starts no retry pass after the time budget is spent", () => {

@@ -340,6 +340,18 @@ function selectRetryGroups(groups, maxGroups) {
   return { selected, deferred };
 }
 
+/**
+ * Decide whether a retry pass fits the time budget. Stop all passes only when
+ * the budget is spent; skip a group whose own last duration no longer fits, so
+ * shorter groups can still use the remaining time.
+ */
+function retryBudgetDecision(elapsedMs, estimateMs, budgetMs) {
+  if (budgetMs <= 0) return "run";
+  if (elapsedMs >= budgetMs) return "stop";
+  if (elapsedMs + estimateMs >= budgetMs) return "skip";
+  return "run";
+}
+
 function countUnresolvedSlots(groups) {
   return groups.reduce(
     (count, group) =>
@@ -435,17 +447,25 @@ function retryExecutorTimeouts(config) {
           .map(slotKey);
         if (pendingSlots.length === 0) continue;
 
-        const elapsedMs = Date.now() - startedAt;
-        if (
-          timeBudgetMs > 0 &&
-          elapsedMs + (lastDurationMs.get(group) ?? 0) >= timeBudgetMs
-        ) {
+        const decision = retryBudgetDecision(
+          Date.now() - startedAt,
+          lastDurationMs.get(group) ?? 0,
+          timeBudgetMs,
+        );
+        if (decision !== "run") {
           summary.timeBudgetExhausted = true;
+          if (decision === "stop") {
+            console.warn(
+              `Executor retry time budget of ${config.timeBudgetMinutes} minutes reached; ` +
+                "remaining slots stay unresolved.",
+            );
+            break passes;
+          }
           console.warn(
-            `Executor retry time budget of ${config.timeBudgetMinutes} minutes reached; ` +
-              "remaining slots stay unresolved.",
+            `Skipping ${group.variant}/${group.evalFile} attempt ${retryAttempt}: ` +
+              "its last duration does not fit the remaining time budget.",
           );
-          break passes;
+          continue;
         }
 
         if (!attemptedGroups.has(group)) {
@@ -529,6 +549,7 @@ export {
   findRetryGroups,
   isRetryableExecutorFailure,
   mergeRetryRecords,
+  retryBudgetDecision,
   retryExecutorTimeouts,
   selectRetryGroups,
 };
