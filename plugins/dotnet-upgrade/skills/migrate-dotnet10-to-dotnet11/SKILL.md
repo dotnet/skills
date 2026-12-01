@@ -2,17 +2,17 @@
 name: migrate-dotnet10-to-dotnet11
 description: >
   Migrate a .NET 10 project or solution to .NET 11 and resolve all breaking changes.
-  This is a MIGRATION skill — use it when upgrading from .NET 10 to .NET 11,
-  NOT for writing new programs.
   USE FOR: upgrading TargetFramework from net10.0 to net11.0, fixing build errors
-  after updating the .NET 11 SDK, resolving source-breaking and behavioral changes
-  in .NET 11 runtime, C# 15 compiler, ASP.NET Core 11, and EF Core 11, adapting to
-  the x86-64-v2 minimum hardware requirement, and updating CI/CD
-  pipelines and Dockerfiles for .NET 11.
-  DO NOT USE FOR: .NET Framework migrations, upgrading from .NET 9 or earlier,
-  greenfield .NET 11 projects, or cosmetic modernization unrelated to the upgrade.
-  Covers the common breaking changes documented for the .NET 11 GA release
-  (SDK 11.0.100).
+  and new warnings after updating to the .NET 11 SDK (EditContext.Validate
+  obsolete, BL0011-BL0016, NU1510, SYSLIB0063-SYSLIB0066, NETSDK1242), resolving
+  source and behavioral changes in .NET 11 / C# 15 / ASP.NET Core 11 / EF Core 11,
+  such as double-to-decimal conversion and Math.Round results, automatic CSRF
+  protection on form posts, Cosmos sync calls that throw, and the x86-64-v2
+  minimum hardware requirement, and updating CI/CD pipelines and Dockerfiles
+  for .NET 11.
+  DO NOT USE FOR: .NET Framework migrations, upgrading from .NET 9 or earlier
+  (use migrate-dotnet9-to-dotnet10 first), greenfield .NET 11 projects, or
+  cosmetic modernization unrelated to the upgrade.
 license: MIT
 ---
 
@@ -87,21 +87,21 @@ Load reference documents based on the project's technology areas:
 
 Then work through the remaining build errors systematically. Common patterns:
 
-1. **C# 15 Span collection expression safe-context** — Collection expressions of `Span<T>`/`ReadOnlySpan<T>` type now have `declaration-block` safe-context. Code assigning span collection expressions to variables in outer scopes will error. Use array type or move the expression to the correct scope.
+1. **C# 15 Span collection expression safe-context:** Collection expressions of `Span<T>`/`ReadOnlySpan<T>` type now have `declaration-block` safe-context. Code assigning span collection expressions to variables in outer scopes will error. Use array type or move the expression to the correct scope.
 
-2. **`ref readonly` delegates/local functions need `InAttribute`** — If synthesizing delegates from `ref readonly`-returning methods or using `ref readonly` local functions, ensure `System.Runtime.InteropServices.InAttribute` is available.
+2. **`ref readonly` delegates/local functions need `InAttribute`:** If synthesizing delegates from `ref readonly`-returning methods or using `ref readonly` local functions, ensure `System.Runtime.InteropServices.InAttribute` is available.
 
-3. **`nameof(this.)` in attributes** — Remove `this.` qualifier; use `nameof(P)` instead of `nameof(this.P)`.
+3. **`nameof(this.)` in attributes:** Remove `this.` qualifier; use `nameof(P)` instead of `nameof(this.P)`.
 
-4. **`with()` in collection expressions (C# 15)** — `with(...)` is now treated as constructor arguments, not a method call. Use `@with(...)` to call a method named `with`. Types named `closed` or `union` also break in declarations (CS9380, CS1519, CS9370); escape them as `@closed` and `@union`.
+4. **`with()` in collection expressions (C# 15):** `with(...)` is now treated as constructor arguments, not a method call. Use `@with(...)` to call a method named `with`. Types named `closed` or `union` also break in declarations (CS9380, CS1519, CS9370); escape them as `@closed` and `@union`.
 
-5. **Dynamic `&&`/`||` with interface operand** — Interface types as left operand of `&&`/`||` with `dynamic` right operand now errors at compile time. Cast to concrete type or `dynamic`.
+5. **Dynamic `&&`/`||` with interface operand:** Interface types as left operand of `&&`/`||` with `dynamic` right operand now errors at compile time. Cast to concrete type or `dynamic`.
 
-6. **SYSLIB0063: `NamedPipeClientStream` `isConnected` parameter obsoleted** — The constructor overload taking `bool isConnected` is obsoleted. Remove the `isConnected` argument and use the new 3-parameter constructor. Projects with `TreatWarningsAsErrors` will fail to build.
+6. **SYSLIB0063: `NamedPipeClientStream` `isConnected` parameter obsoleted:** The constructor overload taking `bool isConnected` is obsoleted. Remove the `isConnected` argument and use the new 3-parameter constructor. Projects with `TreatWarningsAsErrors` will fail to build.
 
-7. **`when` switch-expression-arm parsing** — `(X.Y) when` is now parsed as a constant pattern with a `when` clause instead of a cast expression, which can cause existing code to fail to compile or change meaning. Review switch expressions using `when` and adjust syntax as needed.
+7. **`when` switch-expression-arm parsing:** `(X.Y) when` is now parsed as a constant pattern with a `when` clause instead of a cast expression, which can cause existing code to fail to compile or change meaning. Review switch expressions using `when` and adjust syntax as needed.
 
-8. **Microsoft.OpenApi v3 breaking changes** — `Microsoft.AspNetCore.OpenApi` now depends on `Microsoft.OpenApi` 3.x. Code using `Microsoft.OpenApi` types directly (`OpenApiDocument`, `OpenApiSchema`, etc.) will have compile errors. Follow the v3 upgrade guide.
+8. **Microsoft.OpenApi v3 breaking changes:** `Microsoft.AspNetCore.OpenApi` now depends on `Microsoft.OpenApi` 3.x. Code using `Microsoft.OpenApi` types directly (`OpenApiDocument`, `OpenApiSchema`, etc.) will have compile errors. Follow the v3 upgrade guide.
 
 9. **EF Core build changes:** add `Microsoft.EntityFrameworkCore.Design` explicitly if the build relied on the Tools package, and replace `EFOptimizeContext` with `<EFScaffoldModelStage>` and `<EFPrecompileQueriesStage>`.
 
@@ -117,29 +117,29 @@ These changes compile successfully but alter runtime behavior. Review each one a
 - **OpenAPI documents default to 3.2:** set `OpenApiVersion` to `OpenApi3_1` if consumers require 3.1.
 - **Hidden `.validation-message` placeholders (Blazor static SSR):** a valid field now renders an empty `.validation-message` element with the `hidden` attribute. Scripts, CSS, and UI tests that treat its presence as "invalid" must use `.validation-message:not([hidden])`.
 
-1. **DeflateStream/GZipStream empty payload** — Now writes headers and footers even for empty payloads. Update checks for zero-length output.
+1. **DeflateStream/GZipStream empty payload:** Now writes headers and footers even for empty payloads. Update checks for zero-length output.
 
-2. **TAR header checksum validation** — TAR-reading APIs now verify checksums. Corrupted or hand-crafted TAR files may now fail to read.
+2. **TAR header checksum validation:** TAR-reading APIs now verify checksums. Corrupted or hand-crafted TAR files may now fail to read.
 
-3. **ZipArchive.CreateAsync eager loading** — `ZipArchive.CreateAsync` eagerly loads entries. May affect memory usage for large archives.
+3. **ZipArchive.CreateAsync eager loading:** `ZipArchive.CreateAsync` eagerly loads entries. May affect memory usage for large archives.
 
-4. **DSA removed from macOS** — DSA cryptographic operations throw on macOS. Use a different algorithm (RSA, ECDSA).
+4. **DSA removed from macOS:** DSA cryptographic operations throw on macOS. Use a different algorithm (RSA, ECDSA).
 
 5. **Minimum hardware requirements:** the x86/x64 baseline moved to `x86-64-v2`, and older CPUs fail at startup. The Arm64 minimum is unchanged. Verify x86/x64 deployment targets.
 
 6. **A failing `BackgroundService` fails `RunAsync`:** stopping the host on an unhandled `ExecuteAsync()` exception is not new. In .NET 11, `RunAsync`, `StopAsync`, and `WaitForShutdownAsync` then throw, so the process exits with a non-zero code instead of 0. Usually no code change is needed; update scripts and orchestrators that relied on exit code 0.
 
-7. **ZipArchive CRC32 validation** — ZIP reads validate CRC32 checksums; corrupt or truncated archives throw `InvalidDataException`.
+7. **ZipArchive CRC32 validation:** ZIP reads validate CRC32 checksums; corrupt or truncated archives throw `InvalidDataException`.
 
-8. **TarWriter emits HardLink entries** — Hard-linked files are written as `HardLink` entries instead of duplicated data; consumers must handle them.
+8. **TarWriter emits HardLink entries:** Hard-linked files are written as `HardLink` entries instead of duplicated data; consumers must handle them.
 
-9. **AIA certificate downloads disabled** — Server-side client-certificate validation no longer downloads intermediate CAs via AIA by default. Pre-install the full chain or have clients send intermediates.
+9. **AIA certificate downloads disabled:** Server-side client-certificate validation no longer downloads intermediate CAs via AIA by default. Pre-install the full chain or have clients send intermediates.
 
-10. **Blazor Virtualize OverscanCount default changed** — Default `OverscanCount` changed from 3 to 15. Set explicitly if performance-sensitive. `QuickGrid` now keeps paging and sorting in the URL; several grids on one page need distinct `QueryParameterNameOptions`.
+10. **Blazor Virtualize OverscanCount default changed:** Default `OverscanCount` changed from 3 to 15. Set explicitly if performance-sensitive. `QuickGrid` now keeps paging and sorting in the URL; several grids on one page need distinct `QueryParameterNameOptions`.
 
 11. **EF Core provider packages:** Entra ID auth needs `Microsoft.Data.SqlClient.Extensions.Azure`, `SqlVector<T>` is no longer loaded by default, and SQLitePCLRaw bundles such as `bundle_e_sqlcipher` are unmaintained.
 
-12. **NativeAOT Unix native library `lib` prefix** — Output filenames now include `lib` prefix on Linux/macOS (e.g., `libMyLib.so`).
+12. **NativeAOT Unix native library `lib` prefix:** Output filenames now include `lib` prefix on Linux/macOS (e.g., `libMyLib.so`).
 
 13. **Automatic cross-origin CSRF protection (ASP.NET Core):** `WebApplication.CreateBuilder` adds middleware that checks `Sec-Fetch-Site` and `Origin` on form-handling endpoints. Apps that run `app.UseAntiforgery()` keep their .NET 10 behavior. Without token validation (for example after removing `UseAntiforgery()`), cross-origin form posts return `400 Bad Request`; allow legitimate callers with a CORS policy that calls `.AllowCredentials()`.
 

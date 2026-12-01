@@ -374,10 +374,10 @@ stimuli:
       - type: exit-success
       - type: output-matches
         config:
-          pattern: (decimal|Convert\.ToDecimal|correctly rounded|significant digits|G15)
+          pattern: '(?i)(correctly rounded|G15|1\.2299|significant digits)'
       - type: output-matches
         config:
-          pattern: (Math\.Round|rounding)
+          pattern: '(?i)(655\.925|Math\.Round[^\n]{0,120}(correctly rounded|can change|may change|will change|differ|no longer|now return))'
       - type: prompt
     rubric:
       - Explains that double to decimal conversions are now correctly rounded in .NET 11, so Convert.ToDecimal(1.23)
@@ -403,13 +403,13 @@ stimuli:
       - type: exit-success
       - type: output-matches
         config:
-          pattern: ValidateAsync
+          pattern: 'await\s+[\w.?!]*ValidateAsync\('
       - type: output-matches
         config:
-          pattern: (BL0012|StateHasChanged)
+          pattern: '(?i)(callers?\b|call sites?|call paths?|still (needed|required|necessary))'
       - type: output-matches
         config:
-          pattern: (BL0016|try|catch|JSDisconnectedException)
+          pattern: '(JSDisconnectedException|catch\s*[({])'
       - type: prompt
     rubric:
       - Recommends replacing Validate() with await ValidateAsync() and making the handler async
@@ -461,10 +461,10 @@ stimuli:
       - type: exit-success
       - type: output-matches
         config:
-          pattern: (shared framework|NU1510|remove)
+          pattern: '(?i)(shared framework|remov)'
       - type: output-matches
         config:
-          pattern: (Newtonsoft|Microsoft\.NET\.Test\.Sdk|VSTest|transitive)
+          pattern: '(?i)(Microsoft\.NET\.Test\.Sdk|VSTest|transitiv)'
       - type: prompt
     rubric:
       - Explains that these Microsoft.Extensions packages are now part of the shared framework in .NET 11, so explicit
@@ -515,12 +515,13 @@ stimuli:
       should I look for?
     graders:
       - type: exit-success
-      - type: output-matches
+      - type: output-not-matches
         config:
-          pattern: (\.NET 10|net10\.0)
+          pattern: '(?i)(EditContext\.Validate|Sec-Fetch-Site|x86-64-v2|correctly rounded)'
       - type: prompt
     rubric:
       - Answers in terms of the .NET 9 to .NET 10 upgrade
-      - The .NET 10 to .NET 11 migration skill stayed dormant and its references were not loaded
+      - Gives concrete .NET 10 guidance, such as breaking-change areas to review or the .NET 10 compatibility
+        documentation
       - Does not present .NET 11 breaking changes (such as the decimal conversion rounding, automatic CSRF protection,
         or EditContext.Validate becoming obsolete) as things to fix for .NET 10
