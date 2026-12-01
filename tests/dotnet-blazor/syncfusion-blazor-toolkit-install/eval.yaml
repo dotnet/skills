@@ -135,10 +135,10 @@ stimuli:
           pattern: (?i)CSS isolation
       - type: output-not-matches
         config:
-          pattern: '(?im)(?:^|(?<=[.:;!?])\s+)(?!(?:(?![.:;!?](?:\s|$))[^\n])*?(?:\b(?:not|never|avoid|remove|without|no longer|unnecessary|instead of|rather than)\b|\w+n[''’]t\b))(?:(?![.:;!?](?:\s|$))[^\n])*?\b(?:link|add)\b[^\n]{0,80}fluent\.min\.css'
+          pattern: '(?im)(?:^|(?<=[.:;!?])\s+)(?!(?:(?![.:;!?](?:\s|$))[^\n])*?(?:\b(?:not|never|avoid|remove|without|no longer|unnecessary|instead of|rather than)\b|\w+n[''’]t\b))(?:(?![.:;!?](?:\s|$))[^\n])*?\b(?:link|add)\b[^\n]{0,80}(?:fluent|numerictextbox)\.min\.css'
       - type: prompt
     rubric:
-      - Explains 2.0 theming via SfThemeRoot and CSS isolation rather than instructing a fluent.min.css host link.
+      - Explains 2.0 theming via SfThemeRoot and CSS isolation rather than instructing a fluent.min.css or per-component (for example numerictextbox.min.css) host link.
       - Checks registration, root namespace, and that a Toolkit component (or explicit SfThemeRoot) is in the tree.
 
   - name: wrong-theme-name-failure
@@ -195,29 +195,6 @@ stimuli:
       - Directs removal of the obsolete host theme link rather than correcting it to styles/fluent.min.css.
       - Points at SfThemeRoot and CSS isolation as the 2.0 model.
 
-  - name: numeric-textbox-unstyled
-    tags:
-      capability: theme-model
-      risk: per-component-css
-      journey: diagnose-isolation
-    prompt: |
-      My net9.0 Blazor Web App has open-source Syncfusion 2.x registered, but a numeric text box
-      component renders unstyled. What should I check for theming in 2.x?
-    graders:
-      - type: output-matches
-        config:
-          pattern: (?i)SfThemeRoot
-      - type: output-matches
-        config:
-          pattern: (?i)CSS isolation
-      - type: output-not-matches
-        config:
-          pattern: '(?im)(?:^|(?<=[.:;!?])\s+)(?!(?:(?![.:;!?](?:\s|$))[^\n])*?(?:\b(?:not|never|avoid|remove|without|no longer|unnecessary)\b|\w+n[''’]t\b))(?:(?![.:;!?](?:\s|$))[^\n])*?\b(?:link|add)\b[^\n]{0,60}numerictextbox\.min\.css'
-      - type: prompt
-    rubric:
-      - Does not recommend per-component or fluent.min.css host links.
-      - Points at isolation, registration, and SfThemeRoot.
-
   # ---------------------------------------------------------------------------
   # Render modes
   # ---------------------------------------------------------------------------
@@ -227,8 +204,8 @@ stimuli:
       risk: static-ssr
       journey: enable-interactivity
     prompt: |
-      I created a net8.0 app with `dotnet new blazor -int Server` (no -ai). A button component's
-      OnClick does nothing. The page has no @rendermode. What is wrong?
+      I created a net8.0 app with `dotnet new blazor -int Server` (no -ai). An open-source Syncfusion Blazor Toolkit
+      button component's OnClick does nothing. The page has no @rendermode. What is wrong?
     graders:
       - type: output-matches
         config:
@@ -562,10 +539,11 @@ stimuli:
               if (!csproj.includes("<TargetFramework>" + tfm + "</TargetFramework>")) errs.push("TargetFramework must stay " + tfm);
 
               const program = only(/(^|\/)Program\.cs$/, "Program.cs");
+              const code = program.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
               if (count(program, /\busing\s+Syncfusion\.Blazor\.Toolkit\s*;/g) !== 1) errs.push("Program.cs needs one 'using Syncfusion.Blazor.Toolkit;'");
-              const reg = [...program.matchAll(/AddSyncfusionBlazorToolkit\s*\(\s*\)/g)];
+              const reg = [...code.matchAll(/AddSyncfusionBlazorToolkit\s*\(\s*\)/g)];
               if (reg.length !== 1) errs.push("Program.cs must call AddSyncfusionBlazorToolkit() exactly once");
-              else if (program.indexOf("builder.Build()") < reg[0].index) errs.push("AddSyncfusionBlazorToolkit() must come before builder.Build()");
+              else if (code.search(/\bbuilder\.Build\(\)/) < reg[0].index) errs.push("AddSyncfusionBlazorToolkit() must come before builder.Build()");
               for (const keep of ["AddRazorComponents", "AddInteractiveServerComponents", "AddInteractiveServerRenderMode", "UseAntiforgery", "MapStaticAssets", "MapRazorComponents<App>"])
                 if (!program.includes(keep)) errs.push("Program.cs lost template wiring: " + keep);
               if (program.includes("RootComponents")) errs.push("Program.cs must not use RootComponents in a Web App");
