@@ -351,7 +351,7 @@ jobs:
 
       - name: Setup .NET SDK
         if: steps.cache-validator.outputs.cache-hit != 'true'
-        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v5
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v5
         with:
           global-json-file: global.json
 
@@ -584,6 +584,22 @@ jobs:
             echo "Found $EVAL_COUNT eval specs"
           fi
 
+      - name: Record evaluated content commit
+        if: steps.find-evals.outputs.has_evals == 'true'
+        env:
+          BOUND_SHA: ${{ inputs.head_sha }}
+          ENTRY_NAME: ${{ matrix.entry.name }}
+        run: |
+          set -euo pipefail
+          CONTENT_SHA="$(git rev-parse HEAD)"
+          if [ -n "$BOUND_SHA" ] && [ "$CONTENT_SHA" != "$BOUND_SHA" ]; then
+            echo "::error::Evaluated checkout does not match gate-bound commit"
+            exit 1
+          fi
+          mkdir -p "artifacts/TestResults/vally/$ENTRY_NAME"
+          jq -n --arg source_sha "$CONTENT_SHA" '{source_sha: $source_sha}' \
+            > "artifacts/TestResults/vally/$ENTRY_NAME/source-commit.json"
+
       - name: Resolve evaluation models
         id: eval-models
         if: steps.find-evals.outputs.has_evals == 'true'
@@ -665,6 +681,7 @@ jobs:
             "$RUNNER_TEMP/evaluation-tools/"
           cp "$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/sdk-startup.mjs" \
             "$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/vally.mjs" \
+            "$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/runtime-identity.mjs" \
             "$RUNNER_TEMP/evaluation-tools/"
           npm ci \
             --prefix "$RUNNER_TEMP/evaluation-tools" \
@@ -697,6 +714,46 @@ jobs:
           mkdir -p "$RUNNER_TEMP/trusted-validator"
           tar -xzf "$RUNNER_TEMP/trusted-validator-archive/skill-validator-dist.tar.gz" \
             -C "$RUNNER_TEMP/trusted-validator"
+
+      # Infrastructure fix, not a skill-content fix: `vally experiment run
+      # --workers 5` (and the native agent lane's parallel scenarios) launch
+      # several concurrent *first* `dotnet` invocations. Each one runs the CLI
+      # first-use configurer, whose NuGet MigrationRunner takes the named mutex
+      # `NuGet-Migrations`; concurrent creation races on /tmp/.dotnet/shm and
+      # crashes fixture setup (`mkdir(...) == -1; errno == EEXIST`), leaving an
+      # unmatched trial. Run first-use serially here for every SDK on PATH (no
+      # setup-dotnet runs in this job, so these are the runner-image SDKs that
+      # fixture global.json files roll forward onto). The sentinel is per SDK
+      # version: dotnet/sdk src/Cli/Microsoft.DotNet.Configurer/
+      # FirstTimeUseNoticeSentinel.cs (`{Product.Version}.dotnetFirstUseSentinel`).
+      # `--info`/`--version` skip first-use (FirstRunExperience.cs `Terminating`
+      # option early-return; 8.0 Program.cs InfoOption/VersionOption branches),
+      # so use a cheap real subcommand; DotnetFirstTimeUseConfigurer.Configure()
+      # then runs MigrationRunner.Run() and creates the sentinel.
+      - name: Warm up .NET SDK first-use state
+        if: steps.find-evals.outputs.has_evals == 'true'
+        env:
+          DOTNET_NOLOGO: "1"
+        run: |
+          set -euo pipefail
+          mapfile -t sdk_versions < <(dotnet --list-sdks | awk '{print $1}')
+          if [ ${#sdk_versions[@]} -eq 0 ]; then
+            echo "::error::dotnet --list-sdks reported no installed SDKs"
+            exit 1
+          fi
+          dotnet_user_dir="${DOTNET_CLI_HOME:-$HOME}/.dotnet"
+          for sdk_version in "${sdk_versions[@]}"; do
+            warmup_dir=$(mktemp -d "$RUNNER_TEMP/dotnet-first-use.XXXXXX")
+            printf '{ "sdk": { "version": "%s", "rollForward": "disable" } }\n' "$sdk_version" \
+              > "$warmup_dir/global.json"
+            (cd "$warmup_dir" && dotnet nuget locals global-packages --list > /dev/null)
+            rm -rf "$warmup_dir"
+            if [ ! -f "$dotnet_user_dir/$sdk_version.dotnetFirstUseSentinel" ]; then
+              echo "::error::First-use sentinel missing for .NET SDK $sdk_version after warm-up"
+              exit 1
+            fi
+            echo "Initialized .NET SDK $sdk_version first-use state"
+          done
 
       - name: Select available Copilot token from pool
         id: select-token
@@ -764,6 +821,7 @@ jobs:
           trap 'rm -f "$PROBE_LOG"; rm -rf "$PROBE_HOME"' EXIT
           saw_timed_out=false
           saw_unavailable=false
+          saw_model_unavailable=false
 
           for ((candidate_index = 0; candidate_index < ${#PAT_NUMBERS[@]}; candidate_index++)); do
             candidate_number="${PAT_NUMBERS[$candidate_index]}"
@@ -778,6 +836,7 @@ jobs:
               # Capability detection covers Haiku and future models without a
               # hard-coded model list.
               effort_args=(--effort=low)
+              model_unavailable=false
               while true; do
                 set +e
                 (
@@ -796,6 +855,86 @@ jobs:
                 probe_status=$?
                 set -e
 
+                if [ "$probe_status" -ne 0 ]; then
+                  # Check for model-access diagnostics before any other retry
+                  # path, so mixed errors cannot be hidden by a later success.
+                  # Status 0 permits model retry; 42 means no marker was found.
+                  model_classification=0
+                  node -e '
+                    const fs = require("node:fs");
+                    function classify(path, model) {
+                      const limit = 16384;
+                      const marker = Buffer.from("from --model flag is not available.");
+                      const log = Buffer.alloc(limit + 1);
+                      const fd = fs.openSync(path, "r");
+                      try {
+                        let size = 0;
+                        while (size < log.length) {
+                          const n = fs.readSync(fd, log, size, log.length - size, null);
+                          if (n === 0) break;
+                          size += n;
+                        }
+                        const prefix = log.subarray(0, size);
+                        if (size > limit) {
+                          if (prefix.includes(marker)) return 1;
+                          // Keep a marker-length overlap while scanning the rest.
+                          let carry = marker.length - 1;
+                          const chunk = Buffer.alloc(limit + carry);
+                          prefix.copy(chunk, 0, size - carry, size);
+                          for (;;) {
+                            const n = fs.readSync(fd, chunk, carry, limit, null);
+                            if (n === 0) return 42;
+                            const length = carry + n;
+                            if (chunk.subarray(0, length).includes(marker)) return 1;
+                            carry = Math.min(marker.length - 1, length);
+                            chunk.copyWithin(0, length - carry, length);
+                          }
+                        }
+                        if (!prefix.includes(marker)) return 42;
+
+                        let text;
+                        try {
+                          text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(prefix);
+                        } catch {
+                          return 1;
+                        }
+                        const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+                        const timestamp = "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z";
+                        // The exact serialized shape also rejects duplicate keys.
+                        const startupEvent = new RegExp(
+                          `^[{]"type":"session[.]mcp_server_status_changed",` +
+                          `"data":[{]"serverName":"github-mcp-server","status":"(?:pending|connected)"[}],` +
+                          `"ephemeral":true,"id":"${uuid}","timestamp":"${timestamp}","parentId":"${uuid}"[}]$`
+                        );
+                        const diagnostic = `Error: Model "${model}" from --model flag is not available.`;
+                        const lf = String.fromCharCode(10);
+                        const cr = String.fromCharCode(13);
+                        const tab = String.fromCharCode(9);
+                        let diagnostics = 0;
+                        for (let line of text.split(lf)) {
+                          if (line.endsWith(cr)) line = line.slice(0, -1);
+                          if ([...line].every(char => char === " " || char === tab)) continue;
+                          if (line === diagnostic) diagnostics++;
+                          else if (startupEvent.exec(line)?.[0] !== line) return 1;
+                        }
+                        return diagnostics === 1 ? 0 : 1;
+                      } finally {
+                        fs.closeSync(fd);
+                      }
+                    }
+                    process.exitCode = classify(process.argv[1], process.argv[2]);
+                  ' "$PROBE_LOG" "$probe_model" || model_classification=$?
+                  case "$model_classification" in
+                    0) model_unavailable=true; break ;;
+                    42) ;;
+                    *)
+                      echo "::error::Copilot PAT pool entry $candidate_number failed its $probe_model availability probe with an unexpected non-rate-limit error (exit $probe_status); mixed or unrecognized model-unavailable output or classifier failure; refusing to hide a service or configuration failure"
+                      cat "$PROBE_LOG"
+                      exit "$probe_status"
+                      ;;
+                  esac
+                fi
+
                 if [ "$probe_status" -ne 0 ] \
                   && [ ${#effort_args[@]} -gt 0 ] \
                   && grep -Fq "does not support reasoning effort configuration" "$PROBE_LOG"; then
@@ -808,6 +947,13 @@ jobs:
 
               if [ "$probe_status" -eq 0 ]; then
                 continue
+              fi
+
+              if [ "$model_unavailable" = true ]; then
+                echo "::warning::Copilot PAT pool entry $candidate_number cannot use requested model $probe_model; trying another entry"
+                candidate_rejected=true
+                saw_model_unavailable=true
+                break
               fi
 
               if [ "$probe_status" -eq 124 ]; then
@@ -849,7 +995,9 @@ jobs:
             exit 0
           done
 
-          if [ "$saw_unavailable" = true ]; then
+          if [ "$saw_model_unavailable" = true ]; then
+            echo "::error::No healthy Copilot PAT pool entry was found for requested models (${PROBE_MODELS[*]}); configured entries lacked model access, were unavailable, rate-limited, or timed out"
+          elif [ "$saw_unavailable" = true ]; then
             echo "::error::No healthy Copilot PAT pool entry was found; at least one configured entry was unavailable and the remaining entries were unavailable, rate-limited, or timed out"
           elif [ "$saw_timed_out" = true ]; then
             echo "::error::No healthy Copilot PAT pool entry was found; configured entries were rate-limited or timed out"
@@ -1071,6 +1219,32 @@ jobs:
             fi
           fi
 
+          # Record the runtime that trials actually start (the SDK bundles its
+          # own runtime, distinct from the @github/copilot CLI used by the
+          # token probe) and a hash of the tool schema each model is offered.
+          # The adapter stamps this on every verdict so a model-specific
+          # behavior change can be attributed to the model, the runtime, or the
+          # tool surface. Mirror Vally's isolated COPILOT_HOME and run outside
+          # the evaluated checkout. Provenance is diagnostic: never fail on it.
+          RUNTIME_IDENTITY="$GITHUB_WORKSPACE/$RESULTS_DIR/runtime-identity.json"
+          IDENTITY_HOME=$(mktemp -d)
+          if ! (
+            cd "$RUNNER_TEMP"
+            COPILOT_HOME="$IDENTITY_HOME" timeout --signal=TERM --kill-after=15s 5m \
+              node "$RUNNER_TEMP/evaluation-tools/runtime-identity.mjs" \
+                --output "$RUNTIME_IDENTITY" \
+                --model "$MODEL" \
+                --model "$JUDGE_MODEL"
+          ); then
+            echo "::warning::Runtime identity capture failed for $PLUGIN; verdicts will omit runtime and tool-schema identity"
+            rm -f "$RUNTIME_IDENTITY"
+          fi
+          rm -rf "$IDENTITY_HOME"
+          IDENTITY_ARGS=()
+          if [ -s "$RUNTIME_IDENTITY" ]; then
+            IDENTITY_ARGS=(--execution-context "$RUNTIME_IDENTITY")
+          fi
+
           VALLY_LOG="$RUNNER_TEMP/vally-$PLUGIN.log"
           set +e
           vally experiment run "$EXPERIMENT_FILE" \
@@ -1110,12 +1284,13 @@ jobs:
             exit 1
           fi
 
-          # A single agent session can time out transiently while every other
-          # trial succeeds. Retry only that eval/variant, then repeat once only
-          # when exact timeout slots remain unresolved. Each pass replaces only
-          # matching failed slots; successful original and recovered slots stay
-          # frozen. Persistent or non-timeout failures remain in the original
-          # JSONL and fail the measurement-validity gate below.
+          # A single agent session can hit a recognized transient executor
+          # failure while every other trial succeeds. Retry only that
+          # eval/variant, then repeat once only when exact retryable slots remain
+          # unresolved. Each pass replaces only matching failed slots;
+          # successful original and recovered slots stay frozen. Persistent or
+          # unrecognized failures remain in the original JSONL and fail the
+          # measurement-validity gate below.
           # A slot whose executor evidence is complete but whose comparison judge
           # stalled is recovered later, inside adapt.mjs, by re-judging just that
           # slot from these preserved trajectories.
@@ -1133,7 +1308,7 @@ jobs:
           EXECUTOR_RETRY_STATUS=$?
           set -e
           if [ "$EXECUTOR_RETRY_STATUS" -ne 0 ]; then
-            echo "::warning::Executor timeout recovery exited $EXECUTOR_RETRY_STATUS; adapting original and any atomically recovered records"
+            echo "::warning::Executor transient recovery exited $EXECUTOR_RETRY_STATUS; adapting original and any atomically recovered records"
           fi
 
           # Run the retained skill-validator overfitting judge over the same
@@ -1165,6 +1340,8 @@ jobs:
           # compare` per skill (in the adapter) to produce the per-skill
           # results.json downstream jobs consume. The adapter auto-detects the
           # `plugin` variant when present. `vally` is on PATH here.
+          # Native session logs under RUN_DIR and the executor-retry tree supply
+          # the observed runtime, provider, effort, and context tier per trial.
           # Comparisons are serial and depend on a remote judge. Bound this
           # phase more tightly than the whole evaluation step so a stalled
           # comparison returns control before the step-level watchdog.
@@ -1178,6 +1355,8 @@ jobs:
               --expected-evals "$RUNNER_TEMP/evaluation-expected-evals.txt" \
               --model "$MODEL" \
               --judge-model "$JUDGE_MODEL" \
+              --session-log-root "$RESULTS_DIR/_executor-retry" \
+              "${IDENTITY_ARGS[@]}" \
               "${OVERFIT_ARGS[@]}"
           ADAPT_STATUS=$?
           set -e

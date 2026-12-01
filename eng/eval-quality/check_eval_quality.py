@@ -86,6 +86,7 @@ Usage:  python eng/eval-quality/check_eval_quality.py [--strict] [--all]
 from __future__ import annotations
 
 import argparse
+import atexit
 import copy
 import functools
 import glob
@@ -93,12 +94,15 @@ import json
 import math
 import os
 from pathlib import PurePosixPath, PureWindowsPath
+import queue
 import re
 import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import xml.etree.ElementTree as ET
 
 try:
@@ -727,27 +731,51 @@ def check_symlink_containment(path: str, root: str) -> None:
     validate(path)
 
 
+FIXTURE_ENVIRONMENT_KEYS = ("environment", "agent_environment", "grading_environment")
+
+
+def agent_environment(scope: dict):
+    """Return the environment an agent receives; Vally treats `agent_environment`
+    as the preferred name for `environment`."""
+    return scope.get("agent_environment") or scope.get("environment")
+
+
+def environment_file_entries(environment) -> list:
+    if not isinstance(environment, dict):
+        return []
+    entries = environment.get("files") or []
+    return entries if isinstance(entries, list) else []
+
+
+def agent_environment_files(scope: dict) -> list:
+    return environment_file_entries(agent_environment(scope))
+
+
 def check_fixtures(spec: str, doc: dict, tracked: set[str]) -> None:
     base = os.path.dirname(spec)
-    fixture_groups = [("suite", doc.get("environment"))]
-    fixture_groups.extend(
-        (f"stimulus {stim.get('name')!r}", stim.get("environment"))
-        for stim in doc.get("stimuli") or []
-    )
-    for owner, environment in fixture_groups:
+    scopes = [("suite", doc)]
+    scopes.extend(
+        (f"stimulus {stim.get('name')!r}", stim) for stim in doc.get("stimuli") or [])
+    fixture_groups = [
+        (owner, key, scope.get(key))
+        for owner, scope in scopes
+        for key in FIXTURE_ENVIRONMENT_KEYS
+    ]
+    for owner, key, environment in fixture_groups:
+        where = owner if key == "environment" else f"{owner} {key}"
         for entry in (environment or {}).get("files") or []:
             src = entry.get("src")
             dest = entry.get("dest")
             if not isinstance(dest, str) or not dest.strip():
                 errors.append(
-                    f"{spec}: {owner} environment.files mapping requires "
+                    f"{spec}: {owner} {key}.files mapping requires "
                     "a non-empty string dest")
                 continue
             try:
                 path_within(base, dest)
             except ValueError as exc:
                 errors.append(
-                    f"{spec}: {owner} has unsafe fixture dest {dest!r}: {exc}")
+                    f"{spec}: {where} has unsafe fixture dest {dest!r}: {exc}")
                 continue
             if not src:
                 continue
@@ -756,30 +784,48 @@ def check_fixtures(spec: str, doc: dict, tracked: set[str]) -> None:
                 check_symlink_containment(resolved, fixture_containment_root(resolved, base))
             except (OSError, ValueError) as exc:
                 errors.append(
-                    f"{spec}: {owner} has unsafe fixture src {src!r}: {exc}")
+                    f"{spec}: {where} has unsafe fixture src {src!r}: {exc}")
                 continue
             if not os.path.exists(resolved):
-                errors.append(f"{spec}: {owner} references missing fixture {src}")
+                errors.append(f"{spec}: {where} references missing fixture {src}")
                 continue
             fixture_files = files_under(resolved)
             if (os.path.isdir(resolved)
                     and not any(os.path.isfile(f) and not os.path.islink(f)
                                 for f in fixture_files)):
                 errors.append(
-                    f"{spec}: {owner} references fixture directory {src!r} "
+                    f"{spec}: {where} references fixture directory {src!r} "
                     "without materializable tracked content; git does not preserve "
                     "empty directories or empty symlink targets")
                 continue
             untracked = [f for f in fixture_files if f not in tracked]
             if untracked:
                 errors.append(
-                    f"{spec}: {owner} references fixture files not tracked by git "
+                    f"{spec}: {where} references fixture files not tracked by git "
                     f"(they will not exist in CI): {untracked[:3]}")
 
 
 def check_references(spec: str, doc: dict, tracked: set[str]) -> None:
     base = os.path.dirname(spec)
+    suite_environment = agent_environment(doc)
+    suite_destinations = {
+        entry["dest"]
+        for entry in environment_file_entries(suite_environment)
+        if isinstance(entry, dict) and isinstance(entry.get("dest"), str)
+    }
     for stim in doc.get("stimuli") or []:
+        duplicates = sorted(
+            entry["dest"]
+            for entry in agent_environment_files(stim)
+            if isinstance(entry, dict)
+            and isinstance(entry.get("dest"), str)
+            and entry["dest"] in suite_destinations
+        )
+        if duplicates and not os.path.basename(base).startswith("agent."):
+            errors.append(
+                f"{spec}: '{stim.get('name')}' redeclares suite environment file "
+                f"destination(s) {duplicates}; Vally rejects duplicate file entries "
+                "and loads none of the eval's stimuli")
         grader_types = {g.get("type") for g in (stim.get("graders") or [])
                         if isinstance(g, dict)}
         if (stim.get("golden_patch")
@@ -790,8 +836,9 @@ def check_references(spec: str, doc: dict, tracked: set[str]) -> None:
                 "but no golden_trajectory to provide the reference response")
         if (stim.get("golden_trajectory")
                 and not stim.get("golden_patch")
-                and (stim.get("environment") or {}).get("files")
-                and stimulus_requires_patch(spec, stim)):
+                and (environment_file_entries(suite_environment)
+                     or agent_environment_files(stim))
+                and stimulus_requires_patch(spec, stim, suite_environment)):
             missing_workspace_change_references.append(
                 f"{spec}: {stim.get('name')!r}")
 
@@ -807,7 +854,9 @@ def check_references(spec: str, doc: dict, tracked: set[str]) -> None:
                         oversized_inline_references.append(
                             f"{spec}: {stim.get('name')!r}")
                 elif isinstance(reference["inline"], str):
-                    check_patch_applies(spec, stim, patch_text=reference["inline"])
+                    check_patch_applies(
+                        spec, stim, patch_text=reference["inline"],
+                        suite_environment=suite_environment)
                 continue
             if not reference.get("path"):
                 continue
@@ -851,7 +900,8 @@ def check_references(spec: str, doc: dict, tracked: set[str]) -> None:
                     nested_response_references.append(
                         f"{spec}: {stim.get('name')!r} -> {source}")
             elif key == "golden_patch":
-                check_patch_applies(spec, stim, resolved)
+                check_patch_applies(
+                    spec, stim, resolved, suite_environment=suite_environment)
 
 
 def sanitize_image_ref(reference: str) -> str:
@@ -1134,16 +1184,33 @@ def vally_regex_parts(pattern: str) -> tuple[str, int]:
 
 
 JAVASCRIPT_REGEX_SCRIPT = r"""
-const fs = require("fs");
-const { pattern, flags, output } = JSON.parse(fs.readFileSync(0, "utf8"));
-try {
-  const regex = new RegExp(pattern, flags);
-  process.stdout.write(output === null ? "true" : String(regex.test(output)));
-} catch (error) {
-  process.stderr.write(error instanceof Error ? error.message : String(error));
-  process.exitCode = 2;
-}
+const readline = require("readline");
+const lines = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+lines.on("line", line => {
+  let request;
+  try {
+    request = JSON.parse(line);
+    if (!request || !Number.isSafeInteger(request.id)
+        || typeof request.pattern !== "string"
+        || typeof request.flags !== "string"
+        || (request.output !== null && typeof request.output !== "string")) {
+      throw new Error("invalid JavaScript regex request");
+    }
+    const regex = new RegExp(request.pattern, request.flags);
+    const result = request.output === null ? true : regex.test(request.output);
+    process.stdout.write(JSON.stringify({ id: request.id, ok: true, result }) + "\n");
+  } catch (error) {
+    process.stdout.write(JSON.stringify({
+      id: request && Number.isSafeInteger(request.id) ? request.id : null,
+      ok: false,
+      error: error instanceof Error ? error.message : String(error),
+    }) + "\n");
+  }
+});
 """
+
+JAVASCRIPT_REGEX_TIMEOUT_SECONDS = 5
+JAVASCRIPT_REGEX_STDERR_LIMIT = 8192
 
 
 def _javascript_regex_flags(flags: int) -> str:
@@ -1157,27 +1224,245 @@ def _javascript_regex_flags(flags: int) -> str:
     return result
 
 
+class _JavaScriptRegexWorker:
+    """Run checks through one Node process.
+
+    After fork, inherited workers are unsupported. The child must exec or use
+    os._exit rather than finalize inherited buffered pipes and thread locks.
+    """
+
+    def __init__(
+            self,
+            command: str = "node",
+            script: str = JAVASCRIPT_REGEX_SCRIPT,
+            timeout: float = JAVASCRIPT_REGEX_TIMEOUT_SECONDS) -> None:
+        self._command = command
+        self._script = script
+        self._timeout = timeout
+        self._lock = threading.Lock()
+        self._process: subprocess.Popen | None = None
+        self._responses: queue.Queue[bytes | None] | None = None
+        self._stdin_thread: threading.Thread | None = None
+        self._stdout_thread: threading.Thread | None = None
+        self._stderr_thread: threading.Thread | None = None
+        self._stderr = bytearray()
+        self._stderr_lock = threading.Lock()
+        self._owner_pid = os.getpid()
+        self._request_id = 0
+
+    def _read_stdout(
+            self,
+            stream,
+            responses: queue.Queue[bytes | None]) -> None:
+        try:
+            while line := stream.readline():
+                responses.put(line)
+        finally:
+            responses.put(None)
+
+    def _read_stderr(self, stream) -> None:
+        while chunk := stream.read(1024):
+            with self._stderr_lock:
+                self._stderr.extend(chunk)
+                if len(self._stderr) > JAVASCRIPT_REGEX_STDERR_LIMIT:
+                    del self._stderr[:-JAVASCRIPT_REGEX_STDERR_LIMIT]
+
+    def _stderr_text(self) -> str:
+        with self._stderr_lock:
+            return bytes(self._stderr).decode("utf-8", errors="replace").strip()
+
+    def _start_locked(self) -> None:
+        if self._process is not None:
+            if self._process.poll() is None:
+                return
+            self._reset_locked(force=True)
+
+        self._process = None
+        self._responses = queue.Queue()
+        with self._stderr_lock:
+            self._stderr.clear()
+        try:
+            process = subprocess.Popen(
+                [self._command, "-e", self._script],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE)
+        except FileNotFoundError as exc:
+            self._responses = None
+            raise re.error(
+                "Node.js is required to validate Vally JavaScript regexes") from exc
+
+        self._process = process
+        self._stdout_thread = threading.Thread(
+            target=self._read_stdout,
+            args=(process.stdout, self._responses),
+            daemon=True)
+        self._stderr_thread = threading.Thread(
+            target=self._read_stderr,
+            args=(process.stderr,),
+            daemon=True)
+        self._stdout_thread.start()
+        self._stderr_thread.start()
+
+    def _reset_locked(self, force: bool) -> None:
+        process = self._process
+        stdin_thread = self._stdin_thread
+        stdout_thread = self._stdout_thread
+        stderr_thread = self._stderr_thread
+        self._process = None
+        self._responses = None
+        self._stdin_thread = None
+        self._stdout_thread = None
+        self._stderr_thread = None
+        if process is None:
+            return
+        force = force or (stdin_thread is not None and stdin_thread.is_alive())
+        if not force and process.stdin is not None:
+            try:
+                process.stdin.close()
+            except OSError:
+                pass
+        if force and process.poll() is None:
+            try:
+                if stdin_thread is not None and stdin_thread.is_alive():
+                    process.kill()
+                else:
+                    process.terminate()
+            except OSError:
+                pass
+        try:
+            process.wait(timeout=1)
+        except subprocess.TimeoutExpired:
+            try:
+                process.terminate()
+                process.wait(timeout=1)
+            except (OSError, subprocess.TimeoutExpired):
+                try:
+                    process.kill()
+                    process.wait(timeout=1)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+        if stdin_thread is not None and stdin_thread.ident is not None:
+            stdin_thread.join(timeout=1)
+        if force and process.stdin is not None and (
+                stdin_thread is None or not stdin_thread.is_alive()):
+            try:
+                process.stdin.close()
+            except OSError:
+                pass
+        for thread in (stdout_thread, stderr_thread):
+            if thread is not None:
+                thread.join(timeout=1)
+        for stream, thread in ((process.stdout, stdout_thread),
+                               (process.stderr, stderr_thread)):
+            if stream is not None and (thread is None or not thread.is_alive()):
+                stream.close()
+
+    def close(self) -> None:
+        if self._owner_pid != os.getpid():
+            return
+        with self._lock:
+            self._reset_locked(force=False)
+
+    def test(self, pattern: str, flags: int, output: str | None) -> bool:
+        if self._owner_pid != os.getpid():
+            raise re.error(
+                "JavaScript regex worker cannot be used after fork; start a fresh process")
+        self._lock.acquire()
+        try:
+            deadline = time.monotonic() + self._timeout
+            for attempt in range(2):
+                if time.monotonic() >= deadline:
+                    raise re.error("JavaScript regex validation timed out")
+                self._start_locked()
+                process = self._process
+                responses = self._responses
+                assert process is not None and process.stdin is not None
+                assert responses is not None
+                self._request_id += 1
+                request_id = self._request_id
+                payload = json.dumps({
+                    "id": request_id,
+                    "pattern": pattern,
+                    "flags": _javascript_regex_flags(flags),
+                    "output": output,
+                }, separators=(",", ":")).encode("ascii") + b"\n"
+                write_errors: list[OSError | ValueError] = []
+
+                def write_request() -> None:
+                    try:
+                        process.stdin.write(payload)
+                        process.stdin.flush()
+                    except (OSError, ValueError) as exc:
+                        write_errors.append(exc)
+
+                self._stdin_thread = threading.Thread(target=write_request, daemon=True)
+                try:
+                    self._stdin_thread.start()
+                    self._stdin_thread.join(timeout=max(0, deadline - time.monotonic()))
+                except BaseException:
+                    self._reset_locked(force=True)
+                    raise
+                if self._stdin_thread.is_alive():
+                    self._reset_locked(force=True)
+                    raise re.error("JavaScript regex validation timed out")
+                self._stdin_thread = None
+                if write_errors:
+                    self._reset_locked(force=True)
+                    error = self._stderr_text()
+                    if attempt == 0:
+                        continue
+                    raise re.error(
+                        error or "JavaScript regex worker exited unexpectedly")
+
+                try:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise queue.Empty
+                    response_line = responses.get(timeout=remaining)
+                except queue.Empty as exc:
+                    self._reset_locked(force=True)
+                    raise re.error("JavaScript regex validation timed out") from exc
+                if response_line is None:
+                    self._reset_locked(force=True)
+                    error = self._stderr_text()
+                    if attempt == 0:
+                        continue
+                    raise re.error(
+                        error or "JavaScript regex worker exited unexpectedly")
+
+                try:
+                    response = json.loads(response_line.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    self._reset_locked(force=True)
+                    raise re.error(
+                        "JavaScript regex worker returned an invalid response") from exc
+                if not isinstance(response, dict) or response.get("id") != request_id:
+                    self._reset_locked(force=True)
+                    raise re.error(
+                        "JavaScript regex worker returned an invalid response")
+                if response.get("ok") is not True:
+                    error = response.get("error")
+                    raise re.error(
+                        error if isinstance(error, str) and error
+                        else "JavaScript RegExp rejected the pattern")
+                result = response.get("result")
+                if not isinstance(result, bool):
+                    self._reset_locked(force=True)
+                    raise re.error(
+                        "JavaScript regex worker returned an invalid response")
+                return result
+            raise AssertionError("unreachable")
+        finally:
+            self._lock.release()
+
+
+_javascript_regex_worker = _JavaScriptRegexWorker()
+atexit.register(_javascript_regex_worker.close)
+
+
 def _javascript_regex_test(pattern: str, flags: int, output: str | None) -> bool:
-    try:
-        result = subprocess.run(
-            ["node", "-e", JAVASCRIPT_REGEX_SCRIPT],
-            input=json.dumps({
-                "pattern": pattern,
-                "flags": _javascript_regex_flags(flags),
-                "output": output,
-            }),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            timeout=5)
-    except FileNotFoundError as exc:
-        raise re.error(
-            "Node.js is required to validate Vally JavaScript regexes") from exc
-    except subprocess.TimeoutExpired as exc:
-        raise re.error("JavaScript regex validation timed out") from exc
-    if result.returncode != 0:
-        raise re.error(result.stderr.strip() or "JavaScript RegExp rejected the pattern")
-    return result.stdout == "true"
+    return _javascript_regex_worker.test(pattern, flags, output)
 
 
 @functools.lru_cache(maxsize=None)
@@ -1350,9 +1635,17 @@ def check_required_vally_inputs(spec: str, doc: dict) -> None:
                 "lowercase kebab-case")
 
 
-def materialize_declared_files(spec: str, stim: dict, workspace: str) -> None:
-    """Copy fixture inputs to the same destination layout used by Vally."""
-    entries = (stim.get("environment") or {}).get("files") or []
+def materialize_declared_files(
+        spec: str, stim: dict, workspace: str, suite_environment=None) -> None:
+    """Copy fixture inputs to the same destination layout used by Vally.
+
+    Vally merges suite-level `environment.files` into every stimulus workspace,
+    so suite entries are materialized before the stimulus's own entries.
+    """
+    entries = (
+        environment_file_entries(suite_environment)
+        + agent_environment_files(stim)
+    )
     base = os.path.dirname(spec)
     for entry in entries:
         source = repository_source_path(base, entry["src"])
@@ -1435,7 +1728,8 @@ def grader_passes_on_fixture(grader: dict, workspace: str) -> bool | None:
     return negate
 
 
-def stimulus_requires_patch(spec: str, stim: dict) -> bool:
+def stimulus_requires_patch(
+        spec: str, stim: dict, suite_environment=None) -> bool:
     """Return whether the expected workspace differs from the declared fixture."""
     graders = stim.get("graders") or []
     for grader in graders:
@@ -1452,7 +1746,7 @@ def stimulus_requires_patch(spec: str, stim: dict) -> bool:
 
     try:
         with tempfile.TemporaryDirectory(prefix="eval-fixture-baseline-") as workspace:
-            materialize_declared_files(spec, stim, workspace)
+            materialize_declared_files(spec, stim, workspace, suite_environment)
             return any(
                 grader_passes_on_fixture(grader, workspace) is not True
                 for grader in file_graders
@@ -1463,15 +1757,18 @@ def stimulus_requires_patch(spec: str, stim: dict) -> bool:
 
 def check_patch_applies(
         spec: str, stim: dict, patch: str | None = None,
-        *, patch_text: str | None = None) -> None:
+        *, patch_text: str | None = None, suite_environment=None) -> None:
     """Materialize declared fixture inputs and prove the golden patch applies."""
-    entries = (stim.get("environment") or {}).get("files") or []
+    entries = (
+        environment_file_entries(suite_environment)
+        + agent_environment_files(stim)
+    )
     if not entries:
         return  # Command-generated workspaces cannot be reconstructed statically.
 
     try:
         with tempfile.TemporaryDirectory(prefix="eval-golden-patch-") as workspace:
-            materialize_declared_files(spec, stim, workspace)
+            materialize_declared_files(spec, stim, workspace, suite_environment)
             subprocess.run(
                 ["git", "init", "-q"], cwd=workspace, capture_output=True,
                 text=True, check=True)

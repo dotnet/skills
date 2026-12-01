@@ -6,6 +6,7 @@ on:
       - ".github/workflows/evaluation.yml"
       - ".github/workflows/evaluation-run.yml"
       - ".github/workflows/evaluation-workflow-tests.yml"
+      - ".github/workflows/fork-infra-check.yml"
       - ".github/workflows/pr-triage.yml"
       - ".github/aw/actions-lock.json"
       - ".github/aw/shared/devops-health.lock.md"
@@ -19,22 +20,29 @@ on:
       - ".github/workflows/*.lock.yml"
       - ".github/scripts/**"
       - "eng/evaluation-tools/**"
+      - "eng/run-skill-evals.sh"
       - "eng/evaluation/test_token_failover.py"
       - "eng/evaluation/test_pr_triage_retry.py"
+      - "eng/evaluation/change-classification.ps1"
       - "eng/evaluation/find-targets.ps1"
       - "eng/evaluation/path-safety.ps1"
       - "eng/evaluation/workflow-targets.ps1"
       - "eng/evaluation/test_workflow_targets.py"
+      - "eng/evaluation/weekly-eval-insights.js"
+      - "eng/evaluation/weekly-eval-insights.test.js"
       - "eng/dashboard/**"
       - "eng/vally-adapter/**"
       - "eng/skill-validator/src/**"
       - "tests/**/eval.yaml"
+      - "tests/**/fixtures/grading/**"
+      - "tests/dotnet/dotnet-breaking-changes/**"
   push:
     branches: [main]
     paths:
       - ".github/workflows/evaluation.yml"
       - ".github/workflows/evaluation-run.yml"
       - ".github/workflows/evaluation-workflow-tests.yml"
+      - ".github/workflows/fork-infra-check.yml"
       - ".github/workflows/pr-triage.yml"
       - ".github/aw/actions-lock.json"
       - ".github/aw/shared/devops-health.lock.md"
@@ -48,16 +56,21 @@ on:
       - ".github/workflows/*.lock.yml"
       - ".github/scripts/**"
       - "eng/evaluation-tools/**"
+      - "eng/run-skill-evals.sh"
       - "eng/evaluation/test_token_failover.py"
       - "eng/evaluation/test_pr_triage_retry.py"
+      - "eng/evaluation/change-classification.ps1"
       - "eng/evaluation/find-targets.ps1"
       - "eng/evaluation/path-safety.ps1"
       - "eng/evaluation/workflow-targets.ps1"
       - "eng/evaluation/test_workflow_targets.py"
+      - "eng/evaluation/weekly-eval-insights.js"
+      - "eng/evaluation/weekly-eval-insights.test.js"
       - "eng/dashboard/**"
       - "eng/vally-adapter/**"
       - "eng/skill-validator/src/**"
       - "tests/**/eval.yaml"
+      - "tests/**/fixtures/grading/**"
   workflow_dispatch:
 
 permissions:
@@ -79,7 +92,14 @@ jobs:
           node-version: 22
 
       - name: Run adapter fault-injection and report tests
-        run: node --test eng/vally-adapter/*.test.mjs eng/dashboard/*.test.js
+        run: >-
+          node --test
+          eng/vally-adapter/*.test.mjs
+          eng/dashboard/*.test.js
+          eng/evaluation/weekly-eval-insights.test.js
+
+      - name: Run eval grader-script regression tests
+        run: node --test tests/*/*/fixtures/grading/*.test.mjs
 
   evaluation-tools:
     runs-on: ubuntu-latest
