@@ -80,6 +80,21 @@ test('keeps same-named checks from different workflows visible without suite ide
   assert.match(body, /\[x\] external: success/);
 });
 
+test('keeps same-named checks from different workflows visible even when they share a suite ID', () => {
+  const run = id => `https://github.com/dotnet/skills/actions/runs/${id}`;
+  const app = { id: 1, slug: 'github-actions' };
+  const body = render({ runWorkflows: new Map([['1', 100], ['2', 200], ['3', 300]]), checks: [
+    { id: 1, name: 'gate', app, check_suite: { id: 9 }, details_url: `${run(1)}/job/1`, status: 'completed', conclusion: 'failure' },
+    { id: 2, name: 'gate', app, check_suite: { id: 9 }, details_url: `${run(2)}/job/2`, status: 'completed', conclusion: 'success' },
+    { id: 3, name: 'lint', app, check_suite: { id: 9 }, details_url: `${run(3)}/job/3`, status: 'completed', conclusion: 'failure' },
+    { id: 4, name: 'lint', app, check_suite: { id: 9 }, details_url: `${run(3)}/job/4`, status: 'completed', conclusion: 'success' },
+  ] });
+  assert.match(body, /\[ \] gate: failure/);
+  assert.match(body, /\[x\] gate: success/);
+  assert.match(body, /\[x\] lint: success/);
+  assert.doesNotMatch(body, /lint: failure/);
+});
+
 test('bounds escaped tasks and validation while retaining review and links', () => {
   const body = render({ pr: { ...pr, body: `- [ ] ${'_'.repeat(20000)}\n- [x] Short` },
     checks: Array.from({ length: 1000 }, (_, id) => ({ id, name: `check-${id}-${'_'.repeat(100)}`, status: 'queued' })) });

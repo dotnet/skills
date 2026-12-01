@@ -77,9 +77,11 @@ function renderChecklist({ pr, checks, statuses, review, unresolved, runWorkflow
         runWorkflows.get(checkRun) === evaluationWorkflow &&
         evaluation.created_at && check.started_at &&
         Date.parse(check.started_at) < Date.parse(evaluation.created_at)) continue;
-    // Collapse only reruns within one suite; without a suite identity, keep every check visible.
-    const suite = check.check_suite?.id ?? (checkRun && `run:${checkRun}`) ?? `check:${check.id}`;
-    const key = `${check.app?.id}:${suite}:${check.name}`;
+    // Collapse only reruns of the same suite, run, and workflow; without any identity, keep every check visible.
+    const identity = [check.check_suite?.id, checkRun, checkRun && runWorkflows.get(checkRun)];
+    const key = identity.some(part => part != null)
+      ? JSON.stringify([check.app?.id, ...identity, check.name])
+      : `check:${check.id}`;
     if (!latest.has(key) || latest.get(key).id < check.id) latest.set(key, check);
   }
   const validation = [];
