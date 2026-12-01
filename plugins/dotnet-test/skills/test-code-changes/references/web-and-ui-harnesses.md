@@ -64,9 +64,9 @@ editor.Find("[role=status]").MarkupMatches("""<p role="status">Shipped</p>""");
 ## Browser fixtures
 
 Reuse the existing Playwright fixture's host and page rather than adding another browser stack.
-If the user's test-run scope allows it, try one existing browser test to see whether the fixture
-can run. Don't rely on the default browser cache: browsers may be installed elsewhere (for
-example, through `PLAYWRIGHT_BROWSERS_PATH`).
+If browser behavior matters and you're unsure the fixture can run here, try one relevant existing
+browser test if the user's test-run scope allows it, and tell a setup failure from an application
+assertion failure.
 
 If the fixture can't run here (for example, its browser can't be installed), add a regression
 test where the repo's suite can exercise the same behavior one layer down: an in-process request,

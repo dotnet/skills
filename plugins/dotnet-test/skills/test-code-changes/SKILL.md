@@ -40,13 +40,13 @@ repository; those edits predate the task. Then locate the tests and decide where
   solution file and `*.Tests` naming. Keep every referencing test project, not just the first.
 - Open one neighboring test file and its fixture or helper to identify the harness
   (`WebApplicationFactory`/`TestServer`, bUnit, a Playwright fixture, Verify snapshots, or a custom
-  base class) and how its tests decide pass or fail: expected or snapshot files, a shared case
-  source (`TheoryData`, `MemberData`, `ClassData` or a `*Source` class), or literal values.
+  base class) and how its tests decide pass or fail: expected or snapshot files, shared case data
+  (such as `TheoryData` or a `*Source` class), or literal values.
 
 ### 2. Choose where the tests go, in this order
 
-1. Extend the nearest test class and reuse its fixture. If neighboring tests read a shared case
-   source, add the new cases there when they fit every test that reads it.
+1. Extend the nearest test class and reuse its fixture. If neighboring tests read shared case
+   data, add the new cases there when they fit every test that reads it.
 2. If the test project holds only a placeholder (`UnitTest1`, `Assert.True(true)`), add a
    behavior-named file to it.
 3. If no test project covers the changed project, that alone is no reason to skip tests: create one
@@ -83,14 +83,14 @@ If that file is missing, continue with the order above and say so in the handoff
 
 ### 3. Inventory the request
 
-Before the first test edit, or right after writing the red-first test below, write draft
-`Requirement coverage:` lines in a visible progress note, then make your next tool call in the same
-turn. For each request item, quote a few words and map it to a planned test, an existing test
-whose assertion proves it, or `Not covered: <reason>`. Use this checklist for request items now
-and for diff-only items in step 4:
+When the decision table calls for new tests, write draft `Requirement coverage:` lines in a
+visible progress note before the first test edit (or right after writing the red-first test).
+Make your next tool call in the same turn; the note is your checklist even if `code-testing` loads.
+For each request item below, quote a few words and map it to a planned test, an existing test
+whose assertion proves it, or `Not covered: <reason>`. Add diff-only items in step 4:
 
-- each distinct behavior shown in a repro or example, including cases that already pass; each
-  example the request gives gets its own case, even when a broader case seems to include it;
+- each distinct behavior shown in a repro or example, including cases that already pass; map every
+  example to evidence, and add a separate case only where it can regress independently;
 - each "also" or second symptom;
 - each "still", "keep", "must not" or "not supported" statement: a case proving that behavior holds;
 - each equivalence class the request or task-owned diff implies: when an example stands for a class
@@ -98,29 +98,27 @@ and for diff-only items in step 4:
   guards), test another member; an example is not a contract for members it doesn't cover;
 - boundaries the change introduces: empty, zero, limit, limit ± 1.
 
-**Red-first:** For a bug the existing code can reach, write the regression test before editing
-production code. Use step 5's rules and, if the user's test-run scope allows it, check that the
-test fails for the reported behavior. A pass on the original code doesn't reproduce the report.
-If the test won't build or reproduce the bug, don't delay the fix; keep the test and finish it
-after the fix, matching the reported conditions.
+**Red-first:** For a bug fix, reuse an existing reproducer or add one if the table calls for new
+tests and a runnable seam is at hand. Give the reproducer one focused pre-fix run if the user's
+test-run scope allows it. If you can't confirm a failure for the reported behavior, proceed with
+the fix and report red as unverified.
 
 ### 4. Sweep your diff and extend the list
 
-Sweep the diff before writing tests other than the red-first test. Do this once the production
-change compiles, or before writing a lower-layer test from step 2 if the app can't build here.
-Read `git diff <starting-commit>` hunk by hunk, plus new files. Use the pre-task snapshot to
-exclude earlier edits, not your own edits to the same files. Add a line for each behavior a hunk
-changes, including later fixes; mechanical hunks (renames, imports, formatting) need none:
+Once the production change compiles (or is complete if it can't build here), sweep the diff
+before writing tests other than the red-first test. Read `git diff <starting-commit>` hunk by hunk,
+plus new files. Use the pre-task snapshot to exclude earlier edits, not your own edits to the
+same files. Map each changed behavior as in step 3, including later fixes. Skip mechanical hunks
+(renames, imports, formatting):
 
-- For each condition, guard, fallback or catch you added or changed: the new or changed path
-  through each distinct kind of input or caller that reaches it (for a catch, each kind of
-  operation in the `try` that can trigger the catch), and a contrast that should keep its old
-  result, if one remains. Use the accepted-value rule below for widening or narrowing contrasts.
+- For each condition, guard, fallback or catch you added or changed: the new or changed path, with
+  a case for each caller, input kind or failure source (for a catch, an operation in the `try`)
+  that can regress independently, and a contrast that should keep its old result, if one remains.
 - For each error or rejection branch you wrote: a test that triggers it. For rejected input, use
   an input that breaks just the rule that triggers the rejection; keep the rest well-formed.
-- For accepted values you widened or narrowed (a character, type or option): the changed member
-  in each place the changed check applies. If a contrast remains, test a place that still rejects
-  the value when widening, or a value that is still accepted when narrowing.
+- For an accepted set you widened or narrowed, test the changed member wherever the check can
+  regress independently. Also test an unchanged neighbor if one remains: a value or context
+  still rejected after widening or still accepted after narrowing.
 - For each changed member, check its siblings: other overloads, other implementations of the same
   interface, the sync or async twin, other callers of a changed shared helper, other syntax or entry
   points that reach the changed code, and the reverse transition (set, then clear). Cover each
@@ -137,13 +135,15 @@ as parsed values; assert raw text only when the representation itself is the req
   rendered markup or event effect. When the full output is predictable, assert all of it; a
   presence, non-null, type-only or `Contains` check is not enough.
 - Decide pass or fail the way neighboring tests do. Where they use expected or snapshot files,
-  generate candidates with the repository's mechanism and accept them only after checking them
-  against the request. For other checks, take expected values from the request or use literals;
-  never derive them from the code under test. Never check an output only against another output
-  of the changed code; when two forms must match, also assert one form's content.
+  generate candidates with the repository's mechanism. Check requested changes against the request
+  and all other output against independent evidence (an approved file, contract or pre-change
+  baseline). If you can't verify the whole candidate, assert the specified behavior directly.
+  For other checks, take expected values from the request or use literals; never derive them from
+  the code under test. Never check an output only against another output of the changed code;
+  when two forms must match, also assert one form's content.
 - Keep one behavior per test method, named for its scenario and result, including browser and
-  HTTP flows (a flow that also checks validation or another user is several tests). Put inputs
-  that differ only by data in data rows. Beyond the listed cases, skip inputs that repeat a branch.
+  HTTP flows. Put inputs that differ only by data in data rows. Beyond the listed cases, skip
+  inputs that repeat a branch.
 - Don't wait on real timers with fixed sleeps: use the app's `TimeProvider` or a fake clock, or
   poll with a deadline. Don't assert exact order or ids from shared state another test mutates.
 
@@ -166,9 +166,10 @@ project:
   change breaks an expectation the request says stays ("still", "keep", "regardless") or doesn't
   ask to change, fix the code.
 - Don't get green by deleting, skipping or loosening a failing test, including one you just wrote,
-  or by switching off a harness check (such as skipping output verification). Find why it fails:
-  fix the code if the requested behavior is wrong, or the test's input if it doesn't reach the
-  case. If it still fails, report the failure.
+  or by switching off a harness check (such as skipping output verification). Find why it fails.
+  The contract is the request plus existing expectations it doesn't ask to change. Fix your code
+  only if it violates the contract. Correct your new test only if its setup or expectation is
+  wrong. Report unresolved failures.
 - Review each snapshot `.received` diff before accepting it, then remove leftover `.received` files.
 
 ### 8. Verify at the right breadth
