@@ -23,7 +23,11 @@ async function resolvePullRequests({ github, context }) {
   return prs.map(pr => pr.number);
 }
 
-function renderChecklist({ pr, checks, statuses, review, unresolved }) {
+function actionsRunId(url) {
+  return url?.match(/^https:\/\/github\.com\/[^/]+\/[^/]+\/actions\/runs\/(\d+)(?:\/|$)/)?.[1];
+}
+
+function renderChecklist({ pr, checks, statuses, review, unresolved, runWorkflows = new Map() }) {
   const escape = value => String(value).replace(/[\r\n]/g, ' ').replace(/&/g, '&amp;')
     .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\\/g, '&#92;')
     .replace(/\[/g, '&#91;').replace(/\]/g, '&#93;').replace(/\*/g, '&#42;')
@@ -61,16 +65,21 @@ function renderChecklist({ pr, checks, statuses, review, unresolved }) {
     }
   }
   const evaluation = latestStatuses.get('evaluation-status');
-  const evaluationRun = evaluation?.target_url?.match(/^(https:\/\/github\.com\/[^/]+\/[^/]+\/actions\/runs\/\d+)(?:\/|$)/)?.[1];
+  const evaluationRun = actionsRunId(evaluation?.target_url);
+  const evaluationWorkflow = evaluationRun && runWorkflows.get(evaluationRun);
   const latest = new Map();
   for (const check of checks) {
     if (check.app?.slug === 'github-actions' && check.name.startsWith(CHECKLIST_JOB_PREFIX)) continue;
-    const checkRun = check.details_url?.match(/^(https:\/\/github\.com\/[^/]+\/[^/]+\/actions\/runs\/\d+)(?:\/|$)/)?.[1];
+    const checkRun = actionsRunId(check.details_url);
+    // Only hide failures from an older run of the same workflow that posted evaluation-status.
     if (check.app?.slug === 'github-actions' && check.name.startsWith('evaluate / ') &&
-        evaluationRun && checkRun && evaluation.created_at && check.started_at &&
-        Date.parse(check.started_at) < Date.parse(evaluation.created_at) &&
-        checkRun !== evaluationRun) continue;
-    const key = `${check.app?.id}:${check.check_suite?.id}:${check.name}`;
+        evaluationWorkflow && checkRun && checkRun !== evaluationRun &&
+        runWorkflows.get(checkRun) === evaluationWorkflow &&
+        evaluation.created_at && check.started_at &&
+        Date.parse(check.started_at) < Date.parse(evaluation.created_at)) continue;
+    // Collapse only reruns within one suite; without a suite identity, keep every check visible.
+    const suite = check.check_suite?.id ?? (checkRun && `run:${checkRun}`) ?? `check:${check.id}`;
+    const key = `${check.app?.id}:${suite}:${check.name}`;
     if (!latest.has(key) || latest.get(key).id < check.id) latest.set(key, check);
   }
   const validation = [];
@@ -153,12 +162,26 @@ async function updateChecklist({ github, context, core, number }) {
     cursor = result.reviewThreads.pageInfo.hasNextPage ? result.reviewThreads.pageInfo.endCursor : null;
   } while (cursor);
 
+  const evaluation = statuses.filter(status => status.context === 'evaluation-status').sort((a, b) => b.id - a.id)[0];
+  const runIds = new Set([actionsRunId(evaluation?.target_url), ...checks
+    .filter(check => check.app?.slug === 'github-actions' && check.name.startsWith('evaluate / '))
+    .map(check => actionsRunId(check.details_url))].filter(Boolean));
+  const runWorkflows = new Map();
+  for (const runId of runIds) {
+    try {
+      const { data: run } = await github.rest.actions.getWorkflowRun({ ...repo, run_id: Number(runId) });
+      runWorkflows.set(runId, run.workflow_id);
+    } catch (error) {
+      core.warning(`Could not identify workflow run ${runId}; keeping its checks visible: ${error.message}`);
+    }
+  }
+
   const { data: current } = await github.rest.pulls.get({ ...repo, pull_number: number });
   if (current.state !== 'open' || current.head.sha !== pr.head.sha || current.base.sha !== pr.base.sha) {
     core.info('PR changed while collecting checklist data; leaving the next event to refresh it.');
     return;
   }
-  const body = renderChecklist({ pr: current, checks, statuses, review, unresolved });
+  const body = renderChecklist({ pr: current, checks, statuses, review, unresolved, runWorkflows });
   const existing = comments.find(comment => comment.user.login === BOT && comment.body?.startsWith(MARKER));
   if (existing) {
     if (existing.body !== body) await github.rest.issues.updateComment({ ...repo, comment_id: existing.id, body });

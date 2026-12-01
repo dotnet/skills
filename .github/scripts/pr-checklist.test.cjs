@@ -24,8 +24,8 @@ test('checklist shows pending author, validation, and review actions with exact-
 
 test('newest reruns and commit statuses win, with separate check app identities', () => {
   const body = render({ checks: [
-    { id: 4, name: 'lint', app: { id: 1 }, status: 'completed', conclusion: 'success' },
-    { id: 1, name: 'lint', app: { id: 1 }, status: 'completed', conclusion: 'failure' },
+    { id: 4, name: 'lint', app: { id: 1 }, check_suite: { id: 7 }, status: 'completed', conclusion: 'success' },
+    { id: 1, name: 'lint', app: { id: 1 }, check_suite: { id: 7 }, status: 'completed', conclusion: 'failure' },
     { id: 3, name: 'lint', app: { id: 2 }, status: 'in_progress' },
     { id: 5, name: 'optional', status: 'completed', conclusion: 'skipped' },
   ], statuses: [{ ...success, id: 1, state: 'failure' }, success] });
@@ -50,17 +50,34 @@ test('preserves same-named checks from different suites and excludes checklist j
   assert.doesNotMatch(body, /PR checklist \/ update: in&#95;progress/);
 });
 
-test('supersedes only older evaluation jobs from a different known run', () => {
+test('supersedes only older evaluation jobs from another run of the same workflow', () => {
   const run = id => `https://github.com/dotnet/skills/actions/runs/${id}`;
-  const body = render({ statuses: [{ ...success, created_at: '2026-01-02T00:00:00Z', target_url: run(2) }], checks: [
+  const body = render({ runWorkflows: new Map([['1', 100], ['2', 100], ['3', 100], ['6', 200]]),
+    statuses: [{ ...success, created_at: '2026-01-02T00:00:00Z', target_url: run(2) }], checks: [
     { id: 1, name: 'evaluate / vally (old)', app: { slug: 'github-actions' }, started_at: '2026-01-01T00:00:00Z', details_url: `${run(1)}/job/1`, status: 'completed', conclusion: 'failure' },
     { id: 2, name: 'evaluate / vally (current)', app: { slug: 'github-actions' }, started_at: '2026-01-01T00:00:00Z', details_url: `${run(2)}/job/2`, status: 'completed', conclusion: 'failure' },
     { id: 3, name: 'evaluate / vally (newer)', app: { slug: 'github-actions' }, started_at: '2026-01-03T00:00:00Z', details_url: `${run(3)}/job/3`, status: 'completed', conclusion: 'failure' },
     { id: 4, name: 'evaluate / vally (unknown)', app: { slug: 'github-actions' }, status: 'completed', conclusion: 'failure' },
     { id: 5, name: 'unrelated', app: { slug: 'github-actions' }, started_at: '2026-01-01T00:00:00Z', details_url: `${run(1)}/job/5`, status: 'completed', conclusion: 'failure' },
+    { id: 6, name: 'evaluate / vally (other workflow)', app: { slug: 'github-actions' }, started_at: '2026-01-01T00:00:00Z', details_url: `${run(6)}/job/6`, status: 'completed', conclusion: 'failure' },
+    { id: 7, name: 'evaluate / vally (unidentified workflow)', app: { slug: 'github-actions' }, started_at: '2026-01-01T00:00:00Z', details_url: `${run(7)}/job/7`, status: 'completed', conclusion: 'failure' },
   ] });
   assert.doesNotMatch(body, /vally \(old\)/);
-  for (const name of ['current', 'newer', 'unknown', 'unrelated']) assert.ok(body.includes(name));
+  for (const name of ['current', 'newer', 'unknown', 'unrelated', 'other workflow', 'unidentified workflow']) assert.ok(body.includes(name), name);
+});
+
+test('keeps same-named checks from different workflows visible without suite identity', () => {
+  const run = id => `https://github.com/dotnet/skills/actions/runs/${id}`;
+  const body = render({ checks: [
+    { id: 1, name: 'gate', app: { id: 1, slug: 'github-actions' }, details_url: `${run(1)}/job/1`, status: 'completed', conclusion: 'failure' },
+    { id: 2, name: 'gate', app: { id: 1, slug: 'github-actions' }, details_url: `${run(2)}/job/2`, status: 'completed', conclusion: 'success' },
+    { id: 3, name: 'external', app: { id: 2 }, status: 'completed', conclusion: 'failure' },
+    { id: 4, name: 'external', app: { id: 2 }, status: 'completed', conclusion: 'success' },
+  ] });
+  assert.match(body, /\[ \] gate: failure/);
+  assert.match(body, /\[x\] gate: success/);
+  assert.match(body, /\[ \] external: failure/);
+  assert.match(body, /\[x\] external: success/);
 });
 
 test('bounds escaped tasks and validation while retaining review and links', () => {
@@ -97,6 +114,11 @@ function client(overrides = {}) {
   const rest = {
     pulls: { get: async () => ({ data: pr }), listFiles: 'files', list: 'prs' },
     checks: { listForRef: 'checks' },
+    actions: { getWorkflowRun: async ({ run_id }) => {
+      reads.push({ method: 'getWorkflowRun', run_id });
+      if (!(run_id in (overrides.workflows ?? {}))) throw new Error('not found');
+      return { data: { workflow_id: overrides.workflows[run_id] } };
+    } },
     repos: { listCommitStatusesForRef: 'statuses' },
     issues: {
       listComments: 'comments',
@@ -118,8 +140,25 @@ function client(overrides = {}) {
       } } } };
     },
   };
-  return { github, writes, reads, context: { repo }, core: { info: () => {} }, number: pr.number };
+  return { github, writes, reads, context: { repo }, core: { info: () => {}, warning: () => {} }, number: pr.number };
 }
+
+test('looks up workflow identity before superseding evaluation jobs', async () => {
+  const run = id => `https://github.com/dotnet/skills/actions/runs/${id}`;
+  const statuses = [{ ...success, created_at: '2026-01-02T00:00:00Z', target_url: run(2) }];
+  const checks = [
+    { id: 1, name: 'evaluate / vally (same)', app: { slug: 'github-actions' }, started_at: '2026-01-01T00:00:00Z', details_url: `${run(1)}/job/1`, status: 'completed', conclusion: 'failure' },
+    { id: 3, name: 'evaluate / vally (other)', app: { slug: 'github-actions' }, started_at: '2026-01-01T00:00:00Z', details_url: `${run(3)}/job/3`, status: 'completed', conclusion: 'failure' },
+    { id: 4, name: 'evaluate / vally (lookup failed)', app: { slug: 'github-actions' }, started_at: '2026-01-01T00:00:00Z', details_url: `${run(4)}/job/4`, status: 'completed', conclusion: 'failure' },
+  ];
+  const run1 = client({ checks, statuses, workflows: { 1: 100, 2: 100, 3: 200 } });
+  await updateChecklist(run1);
+  const body = run1.writes[0].body;
+  assert.doesNotMatch(body, /vally \(same\)/);
+  assert.match(body, /\[ \] evaluate \/ vally \(other\): failure/);
+  assert.match(body, /\[ \] evaluate \/ vally \(lookup failed\): failure/);
+  assert.deepEqual(run1.reads.filter(read => read.method === 'getWorkflowRun').map(read => read.run_id).sort(), [1, 2, 3, 4]);
+});
 
 test('creates a single checklist, updates only the bot-owned comment, and skips unchanged content', async () => {
   const first = client();

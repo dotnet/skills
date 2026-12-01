@@ -51,6 +51,7 @@ jobs:
     if: needs.resolve.outputs.prs != '[]'
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
       checks: read
       statuses: read
