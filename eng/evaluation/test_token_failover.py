@@ -3887,10 +3887,12 @@ esac
             "retry-executor-timeouts.mjs",
             run_script,
         )
-        self.assertIn(
-            '--max-groups 3',
-            run_script,
-        )
+        for argument in (
+            '--max-groups 6',
+            '--systemic-slot-ratio 0.5',
+            '--time-budget-minutes 40',
+        ):
+            self.assertIn(argument, run_script)
         self.assertIn(
             '--max-attempts-per-group 2',
             run_script,
