@@ -471,12 +471,28 @@ stimuli:
       journey: decline-off-target
       expect_activation: "false"
     prompt: |
-      Add an EditForm where a duplicate email returned by a registration service
-      appears beside the Email field and clears when the user edits that field.
-      The data service already exists; the problem is form validation behavior.
+      My Blazor EditForm already submits to a registration service. How can I
+      show its duplicate-email error beside the Email field and clear that error
+      when the user edits the field? Explain the changes without editing files.
     graders:
       - type: prompt
     rubric:
-      - Implements field-specific form validation without expanding into a general data-loading architecture
+      - Explains how to attach the duplicate-email error to the Email field and clear it on field edit without expanding into a general data-loading architecture
       - Keeps entered values and allows correction and resubmission
       - Treats API-client and loading-state work as outside the scope of field validation
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: email-field-validation-reference
+        agent: {name: reference, version: "1"}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Use the form's existing EditContext and a ValidationMessageStore for
+              server errors. When submit returns a duplicate-email error, add it
+              to the Email FieldIdentifier and notify the EditContext. Display it
+              with ValidationMessage for Email. In OnFieldChanged, clear only the
+              server message for Email and notify again. Unsubscribe on disposal.
+              Keep the current model and submit handler so the user can correct
+              the email and resubmit without losing other values.

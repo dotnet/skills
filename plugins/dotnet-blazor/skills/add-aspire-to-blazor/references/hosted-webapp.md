@@ -1,8 +1,5 @@
 # Hosted Blazor Web App + Aspire (server-hosted YARP + browser telemetry)
 
-The snippets use [.NET 11 RTM and Aspire 17](compatibility.md). The Blazor AppHost integration
-remains experimental.
-
 For a **Blazor Web App** (`Microsoft.NET.Sdk.Web` server calling `AddRazorComponents()`, any interactivity: Server, WebAssembly, or Auto). The web app joins the AppHost as a **server project**. On this path the **server** reaches the API and pushes configuration to the browser: it hosts a **YARP reverse proxy** (bound from config the AppHost emits) so the interactive-WASM client reaches the API and the OTLP dashboard **same-origin**, and it pushes service-discovery + OTLP config to the client with `WithBrowserOptions` (delivered via the Blazor-Configuration DOM comment — no `/_blazor/_configuration` endpoint and no gateway).
 
 Work through the capabilities below and add only what the solution is missing. The moving parts that make browser telemetry work here are the AppHost's `ProxyBlazorService`/`ProxyBlazorTelemetry` calls, the server's YARP proxy bound from the host-emitted config, and the server's `WithBrowserOptions` push.
@@ -22,47 +19,22 @@ unauthenticated request is rejected. Same-origin routing does not enforce author
 Project and resource names here (`WebApp`/`WebApp.Client`, `ClientServiceDefaults`, `your-api`, `webapp`) are illustrative — map them to the solution's actual names and paths.
 
 ## Contents
-- [Client service defaults (hosted mode)](#client-service-defaults-hosted-mode)
+- [Shared WebAssembly client setup](wasm-client.md)
 - [Server: YARP proxy + browser config push](#server-yarp-proxy--browser-config-push)
-- [Service discovery to the API](#service-discovery-to-the-api)
 - [The AppHost: proxy the API and its telemetry](#the-apphost-proxy-the-api-and-its-telemetry)
-- [Browser telemetry: the HTTP OTLP endpoint](#the-dashboards-http-otlp-endpoint)
 - [Validate](#validate)
 
-## Client service defaults (hosted mode)
-
-**Present when** a `*-servicedefaults` WebAssembly library generated in **hosted mode** exists, the `.Client` project references it, and its `Program.cs` calls `AddBlazorClientServiceDefaults()`.
-
-**Add it** with `dotnet new blazorwasm-servicedefaults --hosted`. Hosted configuration flows
-from the server via the Blazor-Configuration DOM comment. The standalone variant adds a JS
-initializer that fetches `/_blazor/_configuration`; do not reuse it here. Leave the generated
-`AddBlazorClientServiceDefaults()` extension in `Microsoft.Extensions.Hosting` as generated.
-
-```bash
-dotnet new blazorwasm-servicedefaults --hosted -o ClientServiceDefaults
-dotnet add WebApp/WebApp.Client/WebApp.Client.csproj reference ClientServiceDefaults/ClientServiceDefaults.csproj
-```
-
-In `WebApp.Client/Program.cs`, surface the host-pushed env vars into configuration and add the defaults:
-
-```csharp
-using Microsoft.Extensions.Hosting;
-
-// The host pushes browser config (service discovery + OTLP endpoint) via WithBrowserOptions,
-// delivered as environment variables. Service discovery and telemetry read IConfiguration.
-builder.Configuration.AddEnvironmentVariables();
-
-// Aspire client service defaults: OpenTelemetry (logs/metrics/traces) + service discovery.
-builder.AddBlazorClientServiceDefaults();
-```
-
-The generated defaults already wire component instrumentation. The .NET 11 WASM host starts
-registered hosted services, so do not manually resolve telemetry providers or recreate the
-preview's `BackgroundExportHandler`.
+Follow the [shared WebAssembly client setup](wasm-client.md) using the `--hosted` template.
+Do not add the standalone configuration initializer: the server supplies those values
+through `WithBrowserOptions`.
 
 ## Server: YARP proxy + browser config push
 
-This is the piece unique to the hosted path, and the one most likely missing. **Present when** the server registers `AddReverseProxy().LoadFromConfig(...).AddServiceDiscoveryDestinationResolver()`, calls `MapReverseProxy()`, and pushes browser config with `MapRazorComponents<App>()…WithBrowserOptions(...)`.
+Check the server for YARP registration against `ReverseProxy` configuration,
+`AddServiceDiscoveryDestinationResolver()`, `MapReverseProxy()`, and
+`WithBrowserOptions()` on the Razor component endpoint chain. Follow any existing
+helper calls to check their implementation. Keep working setup and add only the missing
+package references or helper calls shown below.
 
 **Server `.csproj`** — reference `ServiceDefaults`, add the YARP packages, and keep the template's `Components.WebAssembly.Server` reference:
 
@@ -79,13 +51,13 @@ This is the piece unique to the hosted path, and the one most likely missing. **
 </ItemGroup>
 ```
 
-**Server `Program.cs`** — merge these changes into the existing startup file. Register YARP
-from the AppHost's `ReverseProxy` configuration, map it only when registered, then pass the
-AppHost's `Client:ConfigResponse` environment values to the browser. Preserve the existing
-HTTPS and middleware policy:
+**Server `Program.cs`** — add missing service defaults and call the helpers below. Keep the
+existing middleware and render-mode registrations. Place `AddAspireBlazorProxy()` before
+`Build()`, `MapAspireBlazorProxy()` after `Build()`, and `WithAspireBrowserConfiguration()`
+at the end of the existing Razor component endpoint chain:
 
 ```csharp
-using System.Text.Json;
+using WebApp;
 using WebApp.Components;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -97,15 +69,7 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents()
     .AddInteractiveWebAssemblyComponents();
 
-// YARP reverse proxy so the WASM client reaches the API and the OTLP dashboard same-origin.
-// Bound from the "ReverseProxy" config emitted by ProxyBlazorService / ProxyBlazorTelemetry.
-var reverseProxy = builder.Configuration.GetSection("ReverseProxy");
-if (reverseProxy.Exists())
-{
-    builder.Services.AddReverseProxy()
-        .LoadFromConfig(reverseProxy)
-        .AddServiceDiscoveryDestinationResolver();
-}
+builder.AddAspireBlazorProxy();
 
 var app = builder.Build();
 
@@ -114,60 +78,93 @@ app.MapDefaultEndpoints();       // /health and /alive
 // Keep existing error handling, HTTPS, and antiforgery middleware here.
 app.MapStaticAssets();
 
-if (reverseProxy.Exists())
-{
-    app.MapReverseProxy();
-}
-
-// Parse the host-emitted "Client:ConfigResponse" JSON ({ "webAssembly": { "environment": {...} } }).
-// A literal "__ORIGIN__/" prefix becomes a same-origin path.
-var browserEnvironment = ParseBrowserEnvironment(app.Configuration["Client:ConfigResponse"]);
+app.MapAspireBlazorProxy();
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()
     .AddInteractiveWebAssemblyRenderMode()
     .AddAdditionalAssemblies(typeof(WebApp.Client._Imports).Assembly)
-    // Push the host-emitted browser configuration (service discovery + OTLP endpoint) to the WASM
-    // client as environment variables, delivered via the Blazor-Configuration DOM comment.
-    .WithBrowserOptions(options =>
-    {
-        foreach (var (key, value) in browserEnvironment)
-        {
-            options.InteractiveWebAssembly.EnvironmentVariables[key] = value;
-        }
-    });
+    .WithAspireBrowserConfiguration(app.Configuration);
 
 app.Run();
+```
 
-static IReadOnlyDictionary<string, string> ParseBrowserEnvironment(string? configResponse)
+**Server `AspireBlazorExtensions.cs`** — add this file next to the server's `Program.cs`.
+Replace `WebApp` with the server project's namespace. Keep proxy setup and configuration
+parsing in this file, not in `Program.cs`.
+
+```csharp
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace WebApp;
+
+internal static class AspireBlazorExtensions
 {
-    var result = new Dictionary<string, string>(StringComparer.Ordinal);
-    if (string.IsNullOrEmpty(configResponse))
+    public static void AddAspireBlazorProxy(this WebApplicationBuilder builder)
     {
-        return result;
-    }
-
-    using var document = JsonDocument.Parse(configResponse);
-    if (document.RootElement.TryGetProperty("webAssembly", out var webAssembly) &&
-        webAssembly.TryGetProperty("environment", out var environment))
-    {
-        foreach (var item in environment.EnumerateObject())
+        var reverseProxy = builder.Configuration.GetSection("ReverseProxy");
+        if (reverseProxy.Exists())
         {
-            if (item.NameEquals("OTEL_EXPORTER_OTLP_HEADERS"))
-            {
-                continue;
-            }
-
-            var value = item.Value.GetString()
-                ?? throw new InvalidOperationException($"Browser setting '{item.Name}' must be a string.");
-            const string originToken = "__ORIGIN__";
-            result[item.Name] = value.StartsWith(originToken + "/", StringComparison.Ordinal)
-                ? value[originToken.Length..]
-                : value;
+            builder.Services.AddReverseProxy()
+                .LoadFromConfig(reverseProxy)
+                .AddServiceDiscoveryDestinationResolver();
         }
     }
 
-    return result;
+    public static void MapAspireBlazorProxy(this WebApplication app)
+    {
+        if (app.Configuration.GetSection("ReverseProxy").Exists())
+        {
+            app.MapReverseProxy();
+        }
+    }
+
+    public static RazorComponentsEndpointConventionBuilder WithAspireBrowserConfiguration(
+        this RazorComponentsEndpointConventionBuilder endpoints, IConfiguration configuration)
+    {
+        var environment = ParseBrowserEnvironment(configuration["Client:ConfigResponse"]);
+        return endpoints.WithBrowserOptions(options =>
+        {
+            foreach (var (key, value) in environment)
+            {
+                options.InteractiveWebAssembly.EnvironmentVariables[key] = value;
+            }
+        });
+    }
+
+    private static IReadOnlyDictionary<string, string> ParseBrowserEnvironment(string? configResponse)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (string.IsNullOrEmpty(configResponse))
+        {
+            return result;
+        }
+
+        using var document = JsonDocument.Parse(configResponse);
+        if (document.RootElement.TryGetProperty("webAssembly", out var webAssembly) &&
+            webAssembly.TryGetProperty("environment", out var environment))
+        {
+            const string originToken = "__ORIGIN__";
+            foreach (var item in environment.EnumerateObject())
+            {
+                if (item.NameEquals("OTEL_EXPORTER_OTLP_HEADERS"))
+                {
+                    continue;
+                }
+
+                var value = item.Value.GetString()
+                    ?? throw new InvalidOperationException($"Browser setting '{item.Name}' must be a string.");
+                result[item.Name] = value.StartsWith(originToken + "/", StringComparison.Ordinal)
+                    ? value[originToken.Length..]
+                    : value;
+            }
+        }
+
+        return result;
+    }
 }
 ```
 
@@ -176,34 +173,14 @@ The .NET 11 RTM member is `InteractiveWebAssembly.EnvironmentVariables`; only th
 Aspire JSON still uses `webAssembly.environment`. Don't add the obsolete
 `UseWebAssemblyDebugging()` middleware or `inspectUri` settings from older templates.
 
-Do not pass dashboard headers or secrets to the client. If the traces show that forwarding
-OTLP causes repeated telemetry traffic, exclude only the confirmed telemetry ingress and
-dashboard destination from instrumentation. Compose existing filters; don't drop all `/v1/`
-requests, which could hide real API traces, or weaken HTTPS.
-
-## Service discovery to the API
-
-Only applies if the app calls an API. **Present when** the server's render-path client and the WASM client both target `https+http://<name>` — no hardcoded host:port.
-
-Register the same named client in the server and `WebApp.Client` startup code so the
-component can resolve it during prerendering and in the browser:
-
-```csharp
-builder.Services.AddHttpClient("your-api", client =>
-{
-    client.BaseAddress = new Uri("https+http://your-api");
-});
-```
-
-Inject `IHttpClientFactory` and call `CreateClient("your-api")` in both runtimes. Server
-discovery resolves the API resource; host-pushed browser discovery resolves the same-origin
-YARP route. If the component instead injects a typed client, register that same type in both
-runtimes.
+Do not pass dashboard headers or secrets to the client.
 
 ## The AppHost: proxy the API and its telemetry
 
-**Present when** the server project is registered in the AppHost, references the API, and calls
-`ProxyBlazorService(api)` and `ProxyBlazorTelemetry()` for its browser client.
+Check the AppHost for the server project registration and `ProxyBlazorTelemetry()`.
+For each AppHost-managed API the app calls, check `WithReference(api)` for server calls
+and `ProxyBlazorService(api)` for browser calls. Add only the missing registrations or
+calls; skip API wiring when there is no managed API.
 
 Use the existing project or file-based AppHost with the
 [Aspire 17 package references or directives](standalone-gateway.md#the-apphost-wasm-project--gateway).
@@ -243,23 +220,15 @@ The browser's OTLP endpoint is relative (`/_otlp`). Deliver only the browser con
 registration, `WithReference`, and `ProxyBlazorService`, but keep
 `webApp.ProxyBlazorTelemetry()` when browser telemetry is wanted.
 
-## The dashboard's HTTP OTLP endpoint
-
-Check the browser configuration for `OTEL_EXPORTER_OTLP_ENDPOINT=/_otlp`. If it is missing,
-verify `ProxyBlazorTelemetry()` and follow
-[Dashboard endpoint troubleshooting](compatibility.md#dashboard-endpoint-troubleshooting).
-
 ## Validate
 
-Run `aspire run`, then open the dashboard from the printed `?t=<token>` link and check the
-pieces you wired:
+Run the [shared validation steps](../SKILL.md#step-5--run-the-apphost-and-verify-each-signal).
+Open the AppHost-advertised HTTPS URL without adding a gateway sub-path.
 
-1. **Resources** — `webapp` and the API (if present) both **Running**.
-2. **App** — open the `webapp` endpoint; the home page renders directly (no sub-path, no base-href edit on this path).
-3. **Service discovery (server)** — open a server-rendered page that calls the API; the data fills. The webapp **Structured Logs** show `Start processing HTTP request GET https+http://your-api/… → 200`.
-4. **Service discovery (browser)** — open an interactive-WASM page that calls the API; the data fills, and the browser network tab shows `GET /_api/your-api/… → 200` (proxied same-origin through YARP).
-5. **Server traces + metrics** — one distributed trace `webapp → your-api`; both resources expose the standard instruments.
-6. **Browser telemetry** — verify successful `POST /_otlp/v1/{logs,traces,metrics}` from a
-   browser actually running the WASM client. On Aspire 17 the client source is named
-   `webapp (client)`, separate from the server. Confirm matching entries in the dashboard and
-   leave the page open through the metric export interval.
+- **Server API discovery:** If configured, open a server-rendered page that calls the
+  API. Confirm the data renders and the trace contains server and API spans.
+- **Browser:** Open a route that actually runs WebAssembly. Trigger an interaction,
+  then look for POSTs to `/_otlp/v1/logs`, `/_otlp/v1/traces`, and `/_otlp/v1/metrics`.
+  Use `webapp (client)` as the telemetry source for a server resource named `webapp`.
+- **Browser API discovery:** If configured, confirm a successful same-origin request
+  under `/_api/your-api/` and a trace containing browser, server, and API spans.

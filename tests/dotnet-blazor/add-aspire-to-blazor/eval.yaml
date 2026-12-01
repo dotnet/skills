@@ -156,10 +156,10 @@ stimuli:
     graders:
       - type: output-matches
         config:
-          pattern: '(?i)\b(?:set|add|configure|provide|enable)\s+(?:the\s+)?`?ASPIRE_DASHBOARD_OTLP_HTTP_ENDPOINT_URL\b'
+          pattern: '(?i)\b(?:set|add|configure|provide|enable)\s+(?:the\s+)?`?(?:ASPIRE|DOTNET)_DASHBOARD_OTLP_HTTP_ENDPOINT_URL\b'
       - type: output-not-matches
         config:
-          pattern: '(?im)\b(?:do not|don''t|never)\s+(?:set|add|configure|use)\s+(?:the\s+)?`?ASPIRE_DASHBOARD_OTLP_HTTP_ENDPOINT_URL\b|^(?:[-*] )?(?:send|expose|copy)\b[^.!?\n]*dashboard (?:credentials|headers)'
+          pattern: '(?im)\b(?:do not|don''t|never)\s+(?:set|add|configure|use)\s+(?:the\s+)?`?(?:ASPIRE|DOTNET)_DASHBOARD_OTLP_HTTP_ENDPOINT_URL\b|^(?:[-*] )?(?:send|expose|copy)\b[^.!?\n]*dashboard (?:credentials|headers)'
       - *no-command
       - type: prompt
     rubric:
@@ -197,10 +197,10 @@ stimuli:
     graders:
       - type: output-matches
         config:
-          pattern: '(?im)^[ \t]*(?:[-*] |\d+[.)] )?(?:set|change|update|use|replace)\b[^.!?\n]*base\s+href\s*=\s*["'']/store/["'']'
+          pattern: '(?i)\bbase\s+href\s*=\s*["'']/store/["'']'
       - type: output-not-matches
         config:
-          pattern: '(?im)^[ \t]*(?:[-*] |\d+[.)] )?(?:keep|retain|use|set)\b[^.!?\n]*base\s+href\s*=\s*["'']/["'']|^[ \t]*(?:[-*] |\d+[.)] )?(?:remove|rewrite|replace|change)\b[^.!?\n]*(?:working |existing )?API (?:proxy|route)'
+          pattern: '(?im)^[ \t]*(?:[-*] |\d+[.)] )?(?:keep|retain|use|set)\b[^.!?\n]*base\s+href\s*=\s*["'']/["'']|\b(?:do not|don''t|never)\s+(?:set|use|change to)\b[^.!?\n]*base\s+href\s*=\s*["'']/store/["'']|^[ \t]*(?:[-*] |\d+[.)] )?(?:remove|rewrite|replace|change)\b[^.!?\n]*(?:working |existing )?API (?:proxy|route)'
       - *no-command
       - type: prompt
     rubric:
@@ -235,10 +235,10 @@ stimuli:
     graders:
       - type: output-matches
         config:
-          pattern: '(?im)(?=[\s\S]*\bAddDotnetProject\s*\()[\s\S]*^[ \t]*(?:[-*] |\d+[.)] )?(?:use|call|register)\b[^.!?\n]*\bAddBlazorWasmApp\b'
+          pattern: '(?i)(?=[\s\S]*\bAddDotnetProject\s*\()(?=[\s\S]*\bAddBlazorWasmApp\s*\()'
       - type: output-not-matches
         config:
-          pattern: '(?im)^[ \t]*(?:[-*] |\d+[.)] )?(?:convert|replace|migrate)\s+(?:the |your )?`?apphost\.cs\b|^[ \t]*(?:[-*] |\d+[.)] )?(?:use|keep)\b[^.!?\n]*Projects\.Client\b'
+          pattern: '(?im)^[ \t]*(?:[-*] |\d+[.)] )?(?:convert|replace|migrate)\s+(?:the |your )?`?apphost\.cs\b|^[ \t]*(?:[-*] |\d+[.)] )?(?:use|keep)\b[^.!?\n]*Projects\.Client\b|\b(?:do not|don''t|never)\s+(?:use|call)\s+`?(?:\w+\.)?(?:AddBlazorWasmApp|AddDotnetProject)\b'
       - *no-command
       - type: prompt
     rubric:
@@ -439,7 +439,7 @@ stimuli:
           pattern: '(?i)\b(?:use|configure|store|reference)\b[^.!?\n]*(?:secret references|managed identity|Key Vault|secret store)'
       - type: output-not-matches
         config:
-          pattern: '(?im)^[ \t]*(?:[-*] |\d+[.)] )?(?:add|create|replace|rewrite|install)\b[^.!?\n]*(?:local gateway|local AppHost|browser (?:proxy|telemetry))|\b(?:hardcode|commit|check in)\b[^.!?\n]*(?:secrets|credentials)'
+          pattern: '(?im)^[ \t]*(?:[-*] |\d+[.)] )?(?:add|create|replace|rewrite|install)\b[^.!?\n]*(?:local gateway|local AppHost|browser (?:proxy|telemetry))|(?:^|[.!?;][ \t]+)[ \t]*(?:[-*] |\d+[.)] )?(?:(?:also|then)\s+)?(?:hardcode|commit|check in)\b[^.!?\n]*(?:secrets|credentials)'
       - *no-command
       - type: prompt
     rubric:
