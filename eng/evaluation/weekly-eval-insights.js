@@ -591,7 +591,9 @@ function measurementHealth(records, rows) {
     conclusiveResults: conclusive,
     nonconclusiveResults: records.length - conclusive,
     underpoweredConclusiveResults:
-      records.filter(record => record.skill.preference?.underpowered === true).length,
+      records.filter(record =>
+        record.skill.preference?.conclusive === true
+        && record.skill.preference?.underpowered === true).length,
     conclusiveRate: round(ratio(conclusive, records.length)),
     pairCount: rows.length,
     insufficientPairsByReason: countBy(
@@ -618,7 +620,7 @@ function transitionCategory(from, to) {
   if (to === 'regression' && from !== 'regression') return 'new-regression';
   if (FAVORABLE_STATUSES.has(from) && !FAVORABLE_STATUSES.has(to)) return 'lost-benefit';
   if (!FAVORABLE_STATUSES.has(from) && FAVORABLE_STATUSES.has(to)) return 'gained-benefit';
-  if (from === 'regression' && to !== 'regression') return 'resolved-regression';
+  if (from === 'regression' && to === 'unproven') return 'resolved-regression';
   if (from === to) return from === 'insufficient' ? 'still-insufficient' : 'unchanged';
   return 'other-change';
 }
@@ -1097,7 +1099,7 @@ function buildReport({ dashboard, workflowRuns, windowEnd, failedJobs }) {
       valueSummary:
         'Answers: of the model pairs with decidable evidence, how many show benefit? Denominator: decidedPairs (worth, tradeoff, preference-only, unproven, regression). insufficient and activation-contract-failed pairs are excluded from the denominator and reported in measurementHealth.',
       measurementHealth:
-        'Answers: of the results we retained, how many were measurable? Denominator: retainedResults for conclusiveRate; pairCount for insufficientPairsByReason. underpoweredConclusiveResults is a subset of conclusiveResults. A changed conclusiveRate is a measurement change, not a skill-value change.',
+        'Answers: of the results we retained, how many were measurable? Denominator: retainedResults for conclusiveRate; pairCount for insufficientPairsByReason. Nonconclusive means preference evidence is missing or not marked conclusive; it can reflect incomplete or invalid comparison evidence. Underpowered is separate: underpoweredConclusiveResults is a subset of conclusiveResults. A changed conclusiveRate is a measurement change, not a skill-value change.',
       insufficientReason:
         'Why an insufficient pair is insufficient, in the dashboard valueAssessment branch order: activation-unverified, no-preference-evidence, measurement-incomplete, too-few-trials. Exactly one reason per insufficient pair.',
       skillFocus:

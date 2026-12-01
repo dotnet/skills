@@ -722,7 +722,9 @@ test('insufficient pairs get one reason in dashboard branch order, and value is 
       entry('2026-10-17T00:00:00Z', skill({ skill: 'flat', preference: { ...preference, direction: 'none' } })),
       entry('2026-10-17T00:00:00Z', skill({ skill: 'no-activation', activationContract: null, preference: null })),
       entry('2026-10-17T00:00:00Z', skill({ skill: 'no-preference', preference: null })),
-      entry('2026-10-17T00:00:00Z', skill({ skill: 'incomplete', preference: { ...preference, conclusive: false } })),
+      entry('2026-10-17T00:00:00Z', skill({
+        skill: 'incomplete', preference: { ...preference, conclusive: false, underpowered: true },
+      })),
       entry('2026-10-17T00:00:00Z', skill({ skill: 'sparse', preference: { ...preference, underpowered: true } })),
     ] },
     workflowRuns: [], windowEnd: '2026-10-21T17:00:00Z',
@@ -810,6 +812,32 @@ test('status transitions categorize matched pairs and flag revision changes', ()
     ['gained', 'gained-benefit', true],
   ]);
   assert.equal(transitions.revisionChangedPairs, 1);
+});
+
+test('regression transitions need decided evidence before they count as resolved', () => {
+  const preference = skill().preference;
+  const worse = { ...preference, direction: 'worse', netWin: -1 };
+  const current = [
+    ['missing', { preference: null }, 'insufficient', 'other-change'],
+    ['activation', { activationContract: { evaluated: true, passed: false } },
+      'activation-contract-failed', 'other-change'],
+    ['neutral', { preference: { ...preference, direction: 'none' } },
+      'unproven', 'resolved-regression'],
+    ['favorable', {}, 'worth', 'gained-benefit'],
+  ];
+  const entries = current.flatMap(([name, overrides]) => [
+    entry('2026-10-10T00:00:00Z', skill({ skill: name, preference: worse })),
+    entry('2026-10-17T00:00:00Z', skill({ skill: name, ...overrides })),
+  ]);
+  const report = buildReport({
+    dashboard: { entries }, workflowRuns: [], windowEnd: '2026-10-21T17:00:00Z',
+  });
+  const changes = new Map(report.comparison.statusTransitions.changes.map(change =>
+    [change.skill, [change.from, change.to, change.category]]));
+  for (const [name, , status, category] of current) {
+    assert.deepEqual(changes.get(name), ['regression', status, category]);
+  }
+  assert.equal(report.comparison.statusTransitions.categories['resolved-regression'], 1);
 });
 
 test('infrastructure issues list workflow causes with fixed tracking, then measurement gaps', () => {

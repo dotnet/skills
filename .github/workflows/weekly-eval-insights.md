@@ -648,9 +648,11 @@ denominators, so do not merge them or chart them together.
    `nonconclusiveResults`, `underpoweredConclusiveResults`, `conclusiveRate`
    as a percentage, insufficient pairs per `insufficientPairsByReason`, and
    `activationContractFailedPairs`. Explain in one sentence that the
-   denominator is retained results. A nonconclusive result is a retained
-   result whose preference comparison had too few decisive trials to reach a
-   statistical decision. It is not a broken or wrong result.
+   denominator is retained results. A nonconclusive result has missing
+   preference evidence or a comparison not marked conclusive; the evidence
+   may be incomplete or invalid. Underpowered comparisons are a separate
+   category: they can be conclusive but have too few trials for a reliable
+   statistical decision.
 
 Then give a short context table, current and prior side by side: official
 workflow run count and conclusions, executor and judge models, average
