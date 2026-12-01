@@ -2,13 +2,11 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const skillValue = require('../dashboard/skill-value.js');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RANKING_SIZE = 5;
-const MIN_POWERED_RESULTS_FOR_RANKING = 5;
-const BELOW_BASELINE_THRESHOLD = -0.05;
 const MAX_RUN_REFERENCES = 14;
-const MIN_PAIRED_SCENARIOS_FOR_COST_RANKING = 5;
 
 function parseArgs(args) {
   const values = {};
@@ -345,98 +343,66 @@ function compareSkillNames(left, right) {
   return left.plugin.localeCompare(right.plugin) || left.skill.localeCompare(right.skill);
 }
 
-function rankingEntry(skill) {
-  return {
-    plugin: skill.plugin,
-    skill: skill.skill,
-    publishedResults: skill.publishedResults,
-    poweredConclusiveResults: skill.poweredConclusiveResults,
-    differentiatedResults: skill.differentiatedResults,
-    differentiationRate: skill.differentiationRate,
-    treatmentPassRate: skill.treatmentPassRate,
-    baselinePassRate: skill.baselinePassRate,
-    passRateLift: skill.passRateLift,
-    completionRegressionResults: skill.completionRegressionResults,
-    preferenceLossResults: skill.preferenceLossResults,
-    activationFailures: skill.activationFailures,
-    publishedInvalidResults: skill.publishedInvalidResults,
-    tokenOverheadRatio: skill.tokenOverheadRatio,
-    durationOverheadRatio: skill.durationOverheadRatio,
-  };
+function modelPairKey(row) {
+  return JSON.stringify([row.plugin, row.skill, row.model, row.judge]);
 }
 
-function costEntry(skill) {
-  return {
-    plugin: skill.plugin,
-    skill: skill.skill,
-    pairedScenarioCount: skill.pairedScenarioCount,
-    averageTreatmentTokens: skill.averageTreatmentTokens,
-    averageBaselineTokens: skill.averageBaselineTokens,
-    tokenOverheadRatio: skill.tokenOverheadRatio,
-    averageTreatmentDurationMs: skill.averageTreatmentDurationMs,
-    averageBaselineDurationMs: skill.averageBaselineDurationMs,
-    durationOverheadRatio: skill.durationOverheadRatio,
-    passRateLift: skill.passRateLift,
-    activationRate: skill.activationRate,
-  };
+function dashboardRows(entries, startMs, endMs) {
+  return skillValue.aggregate(entries.filter(entry =>
+    Number.isFinite(entry.date) && entry.date >= startMs && entry.date < endMs))
+    .map(row => {
+      const assessment = skillValue.valueAssessment(row);
+      return {
+        plugin: row.plugin,
+        skill: row.skill,
+        model: row.model,
+        judge: row.judge,
+        date: row.date,
+        commit: revisionId(row),
+        assessment,
+        baseline: row.baseline,
+        treatment: row.treatment,
+        hasPass: row.hasPass,
+        passTotal: row.passTotal,
+        baseFail: row.baseFail,
+        treatFail: row.treatFail,
+        tokenOverheadRatio: assessment.cost ? assessment.cost.tokenRatio - 1 : null,
+        durationOverheadRatio: assessment.cost ? assessment.cost.timeRatio - 1 : null,
+        activationRate: row.activation,
+      };
+    });
 }
 
-function rankCost(allSkills) {
-  const costed = allSkills.filter(skill =>
-    skill.pairedScenarioCount >= MIN_PAIRED_SCENARIOS_FOR_COST_RANKING
-    && skill.tokenOverheadRatio !== null);
+function rankCost(rows) {
+  const costed = rows.filter(row => row.assessment.cost !== null);
   return {
     highestTokenOverhead: [...costed]
       .sort((left, right) =>
         right.tokenOverheadRatio - left.tokenOverheadRatio || compareSkillNames(left, right))
-      .slice(0, RANKING_SIZE)
-      .map(costEntry),
+      .slice(0, RANKING_SIZE),
     lowestTokenOverhead: [...costed]
       .sort((left, right) =>
         left.tokenOverheadRatio - right.tokenOverheadRatio || compareSkillNames(left, right))
-      .slice(0, RANKING_SIZE)
-      .map(costEntry),
+      .slice(0, RANKING_SIZE),
   };
 }
 
-function rankSkills(allSkills) {
-  const rankable = allSkills.filter(skill =>
-    skill.poweredConclusiveResults >= MIN_POWERED_RESULTS_FOR_RANKING);
-  const liftOr = (skill, fallback) => skill.passRateLift ?? fallback;
-  const hasRegressionEvidence = skill =>
-    skill.completionRegressionResults > 0 || skill.preferenceLossResults > 0;
-
+function rankSkills(rows) {
+  const favorable = new Set(['worth', 'tradeoff', 'preference-only']);
+  const byEffect = (left, right) =>
+    (right.assessment.evidence?.netWin ?? 0) - (left.assessment.evidence?.netWin ?? 0)
+    || modelPairKey(left).localeCompare(modelPairKey(right));
   return {
-    mostDifferentiated: rankable
-      .filter(skill => !hasRegressionEvidence(skill) && skill.differentiatedResults > 0)
-      .sort((left, right) =>
-        right.differentiationRate - left.differentiationRate
-        || right.differentiatedResults - left.differentiatedResults
-        || liftOr(right, Number.NEGATIVE_INFINITY) - liftOr(left, Number.NEGATIVE_INFINITY)
-        || compareSkillNames(left, right))
-      .slice(0, RANKING_SIZE)
-      .map(rankingEntry),
-    excludedFromMostDifferentiated: rankable
-      .filter(skill => hasRegressionEvidence(skill) && skill.differentiatedResults > 0)
-      .sort((left, right) =>
-        right.differentiationRate - left.differentiationRate || compareSkillNames(left, right))
-      .map(rankingEntry),
-    leastDifferentiated: [...rankable]
-      .sort((left, right) =>
-        left.differentiationRate - right.differentiationRate
-        || liftOr(left, Number.POSITIVE_INFINITY) - liftOr(right, Number.POSITIVE_INFINITY)
-        || right.completionRegressionResults - left.completionRegressionResults
-        || compareSkillNames(left, right))
-      .slice(0, RANKING_SIZE)
-      .map(rankingEntry),
-    treatmentBelowBaseline: rankable
-      .filter(skill => skill.passRateLift !== null && skill.passRateLift <= BELOW_BASELINE_THRESHOLD)
-      .sort((left, right) => left.passRateLift - right.passRateLift || compareSkillNames(left, right))
-      .map(rankingEntry),
-    insufficientEvidence: allSkills
-      .filter(skill => skill.poweredConclusiveResults < MIN_POWERED_RESULTS_FOR_RANKING)
-      .sort(compareSkillNames)
-      .map(rankingEntry),
+    mostDifferentiated: rows.filter(row => favorable.has(row.assessment.status))
+      .sort(byEffect).slice(0, RANKING_SIZE),
+    leastDifferentiated: rows
+      .filter(row => ['unproven', 'regression'].includes(row.assessment.status))
+      .sort((left, right) => byEffect(right, left)).slice(0, RANKING_SIZE),
+    treatmentBelowBaseline: rows.filter(row => row.assessment.status === 'regression')
+      .sort((left, right) => byEffect(right, left)),
+    insufficientEvidence: rows.filter(row => row.assessment.status === 'insufficient'),
+    activationContractFailures: rows
+      .filter(row => row.assessment.status === 'activation-contract-failed'),
   };
 }
 
@@ -462,6 +428,7 @@ function aggregateJudges(records) {
 
 function aggregateWindow(entries, startMs, endMs) {
   const records = collectRecords(entries, startMs, endMs);
+  const byModelPair = dashboardRows(entries, startMs, endMs);
   const overall = aggregateSkill(records);
   const plugins = [];
 
@@ -516,6 +483,7 @@ function aggregateWindow(entries, startMs, endMs) {
     )),
     models: [...new Set(records.map(record => record.model).filter(Boolean))].sort(),
     judgeModels: [...new Set(records.map(record => record.judgeModel).filter(Boolean))].sort(),
+    byModelPair,
     treatmentPassRate: overall.treatmentPassRate,
     baselinePassRate: overall.baselinePassRate,
     passRateLift: overall.passRateLift,
@@ -564,8 +532,8 @@ function aggregateWindow(entries, startMs, endMs) {
         .sort((left, right) =>
           left.publishedResultReliabilityRate - right.publishedResultReliabilityRate)
         .slice(0, 10),
-      ...rankSkills(allSkills),
-      ...rankCost(allSkills),
+      ...rankSkills(byModelPair),
+      ...rankCost(byModelPair),
     },
   };
 }
@@ -692,6 +660,11 @@ function buildReport({ dashboard, workflowRuns, windowEnd, failedJobs }) {
   if (!Number.isFinite(endMs)) throw new Error(`Invalid --window-end value: ${windowEnd}`);
   const startMs = endMs - (7 * DAY_MS);
   const previousStartMs = startMs - (7 * DAY_MS);
+  const current = aggregateWindow(dashboard.entries ?? [], startMs, endMs);
+  const previous = aggregateWindow(dashboard.entries ?? [], previousStartMs, startMs);
+  const previousPairs = new Set(previous.byModelPair.map(modelPairKey));
+  const currentPairs = new Set(current.byModelPair.map(modelPairKey));
+  const pairIdentity = ({ plugin, skill, model, judge }) => ({ plugin, skill, model, judge });
 
   return {
     schemaVersion: 1,
@@ -716,19 +689,29 @@ function buildReport({ dashboard, workflowRuns, windowEnd, failedJobs }) {
       judgeBreakdown:
         'Differentiation depends on the judge model. byJudge reports each judge separately so judge population changes are not read as skill improvement.',
       skillRanking:
-        `Rankings use skills with at least ${MIN_POWERED_RESULTS_FOR_RANKING} conclusive, sufficiently powered results. Most differentiated sorts by differentiation rate, then differentiated count, then pass-rate lift, and excludes skills with any completion regression or preference loss (listed separately). Least differentiated sorts by differentiation rate ascending, then pass-rate lift ascending. Treatment below baseline lists skills with pass-rate lift at or below ${BELOW_BASELINE_THRESHOLD * 100} percentage points. Rankings mix judge models.`,
+        'Use byModelPair: the dashboard aggregate and valueAssessment functions select the latest result per plugin, skill, executor model, and judge model in each window. Status labels and evidence gates are identical to the dashboard. Most differentiated contains worth, tradeoff, and preference-only; least differentiated contains unproven and regression. Sort by latest preference netWin, not completion pass rate. Insufficient evidence and activation-contract-failed are separate, never ranked as poor skills.',
+      modelPairComparison:
+        'comparison lists pair identities; look up their evidence in current.byModelPair and previous.byModelPair. Only comparison.matched pairs may have week-over-week trends. New and missing pairs are coverage changes, not improvement or regression. Matching model pairs does not control changes in skill revision, scenarios, graders, or infrastructure. Window-wide and byJudge totals remain descriptive diagnostics, not controlled trends.',
       resourceDeduplication:
         'Resource metrics remove judge views with the same plugin, skill, executor model, and stable evaluation execution ID. Legacy entries without an execution ID remain separate.',
       resourceOverhead:
-        `Average tokens and wall-clock time per trial with the skill (treatment) and without it (baseline), weighted by trial count. Overhead ratio is (treatment - baseline) / baseline; positive means the skill used more. Tokens include input (with cache reads) and output. Cost rankings use skills with at least ${MIN_PAIRED_SCENARIOS_FOR_COST_RANKING} paired trials. Activation rate is scenarios where the skill was loaded divided by scenarios where it was expected to load; scenarios where the skill should stay dormant are excluded.`,
+        'Use byModelPair for skill-value and resource comparisons: latest paired baseline and treatment arms, with the dashboard costMultiplier sample and availability gates. Headline tokens use the existing tokens field (input plus output); never add cacheRead or cacheWrite. Cache telemetry is separate diagnostic detail. Overhead ratio is (treatment - baseline) / baseline. Window-wide resource means are historical diagnostics, not dashboard value assessments or like-for-like trends. Activation rate excludes scenarios where activation was not expected. Tokens are not billed cost.',
       aiCredits:
         'Unavailable: official evaluation CI does not emit authoritative AI Credits. Token telemetry is reported without estimating credits.',
       failureCauses:
         'Each failed job in a failed scheduled run is assigned one fixed category from its failure annotations, in a fixed priority order. Raw annotation text is not reported. A run can have several causes.',
     },
     workflowRuns: aggregateRuns(workflowRuns, startMs, endMs, failedJobs),
-    current: aggregateWindow(dashboard.entries ?? [], startMs, endMs),
-    previous: aggregateWindow(dashboard.entries ?? [], previousStartMs, startMs),
+    current,
+    previous,
+    comparison: {
+      matched: current.byModelPair.filter(row => previousPairs.has(modelPairKey(row)))
+        .map(pairIdentity),
+      added: current.byModelPair.filter(row => !previousPairs.has(modelPairKey(row)))
+        .map(pairIdentity),
+      missing: previous.byModelPair.filter(row => !currentPairs.has(modelPairKey(row)))
+        .map(pairIdentity),
+    },
     aiCredits: {
       available: false,
       value: null,

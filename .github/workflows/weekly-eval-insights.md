@@ -560,6 +560,16 @@ malformed, or internally inconsistent, call `noop` with the exact limitation.
 
 - Use the metric contract in the evidence file. Do not replace it with an
   intuitive or approximate definition.
+- Use `byModelPair[].assessment.status` for skill-value labels, exactly as
+  supplied by the dashboard: `worth`, `tradeoff`, `preference-only`, `unproven`,
+  `regression`, `insufficient`, and `activation-contract-failed`. Do not invent
+  confidence labels or derive recommendations from completion pass rates.
+- Compare weeks only through `comparison.matched`, preserving plugin, skill,
+  executor model, and judge model. These are pair identities; look up each
+  pair's evidence in `current.byModelPair` and `previous.byModelPair`.
+  Treat `comparison.added` and
+  `comparison.missing` as coverage changes. Matching model pairs does not
+  control changes in skill revision, scenarios, graders, or infrastructure.
 - Differentiate treatment from control only when the official paired evidence
   meets every recorded statistical, practical-significance, and activation
   condition.
@@ -606,7 +616,7 @@ Show current and prior values side by side where comparable. Include:
   preference loss result counts, plus native completion regressions
 - published-result reliability and differentiation rates
 - treatment pass rate, baseline pass rate, and pass-rate lift in percentage
-  points; these are the primary indicators of skill value
+  points as reliability diagnostics, not the skill-value decision
 - expected evaluation coverage status
 - AI Credits status, with total or average token telemetry when useful
 
@@ -615,14 +625,12 @@ added, so they do not show whether skills got better. Include these
 GitHub-renderable fenced `mermaid` charts using `xychart-beta`, in percent with
 one decimal place:
 
-1. Treatment versus baseline pass rate: bars for treatment pass rate and
-   baseline pass rate for the prior and current windows. State the pass-rate
-   lift (`passRateLift`) in percentage points below the chart.
-2. Differentiation rate by judge model: one bar per `current.byJudge` entry.
-   Add prior-window values only for judges present in both windows. State
-   below the chart that differentiation rates are comparable only within the
-   same judge model, and that a change in the judge mix can move the overall
-   rate without any skill change.
+1. Treatment versus baseline pass rate: show diagnostic values for one
+   `comparison.matched` pair, naming its skill, executor, and judge. Use its
+   explicit pass counts only when `hasPass` is true in both windows.
+2. Differentiation rate by judge model: one bar per `current.byJudge` entry,
+   as a current population description only, not a week-over-week trend.
+   The same judge alone does not make different executor populations comparable.
 
 Use only exact values from the evidence file. Omit a chart and state the gap
 when its values are missing. Name the windows and units. Use no links, click
@@ -646,48 +654,46 @@ Do not invent causes from job names.
 
 ### Most and least differentiated skills versus baseline
 
-Explain in one sentence that baseline is the same task run without the skill,
-and that differentiation rate is differentiated results divided by conclusive
-results. Then give compact tables with skill (plugin/skill), differentiation
-rate, treatment pass rate, baseline pass rate, pass-rate lift in percentage
-points, and token and time overhead (`tokenOverheadRatio`,
+Explain that baseline is the same task run without the skill. Use the latest
+dashboard evidence per skill/executor/judge pair, not a pooled skill verdict.
+Give compact tables with skill (plugin/skill), executor, judge, dashboard status,
+preference net win (`assessment.evidence.netWin`), and token and time overhead (`tokenOverheadRatio`,
 `durationOverheadRatio`) as signed percentages:
 
 - **Most differentiated**: `current.signals.mostDifferentiated`, in order.
-- **Excluded despite high differentiation**: up to three entries from
-  `current.signals.excludedFromMostDifferentiated`, with the completion
-  regression or preference loss count that caused the exclusion.
 - **Least differentiated**: `current.signals.leastDifferentiated`, in order.
 - **Treatment below baseline**: every entry in
-  `current.signals.treatmentBelowBaseline`. Mark these for investigation of a
-  skill or measurement defect.
+  `current.signals.treatmentBelowBaseline`. These have the dashboard's
+  `regression` status, not merely a negative completion pass-rate delta.
 
-Then list the skills in `current.signals.insufficientEvidence` on one line as
-insufficient evidence. State that rankings mix judge models and use the minimum
-sample size from the metric contract.
+List `current.signals.insufficientEvidence` as insufficient evidence, and
+`current.signals.activationContractFailures` separately. Preserve the executor
+and judge for each entry. Neither category belongs in the least-differentiated
+ranking. Native completion regressions remain separate operational warnings.
 
 ### Cost of skills: tokens and time
 
 Explain in one sentence that this section compares the resources a task uses
-with the skill (treatment) and without it (baseline), and that a skill is
-worth its cost when its pass-rate lift justifies its overhead. Then give:
+with the skill (treatment) and without it (baseline). Use the dashboard's status
+to describe the quality/resource tradeoff, never completion pass-rate lift.
+Headline tokens are input plus output; cache reads and writes are separate
+diagnostics and must not be added to headline tokens. Then give:
 
-- a compact table for the prior and current windows: average tokens per trial
-  for treatment and baseline, the input, output, and cache-read split from
-  `treatmentTokenSplit` and `baselineTokenSplit`, token overhead, average time
-  per trial in seconds for treatment and baseline, time overhead, and
-  activation rate
+- a compact table from up to five `comparison.matched` pairs: latest treatment
+  and baseline tokens and time per trial for each window, token and time
+  overhead, and activation rate. Name each skill, executor, and judge. Use the
+  assessment's cost availability gate; show unavailable rather than a zero
 - a GitHub-renderable fenced `mermaid` `xychart-beta` bar chart of token
-  overhead and time overhead in percent for the prior and current windows,
-  with a zero baseline that shows savings as negative values
+  overhead and time overhead in percent for one matched pair across both
+  windows, naming its skill, executor, and judge, with savings as negative
+  values. Omit it if either assessment has no cost evidence
 - **Highest token overhead**: `current.signals.highestTokenOverhead`, in order
 - **Lowest token overhead**: `current.signals.lowestTokenOverhead`, in order
 
-Each ranking table has skill, paired trials, treatment and baseline tokens,
-token overhead, treatment and baseline seconds, time overhead, and pass-rate
-lift in percentage points. Mark a skill with high overhead and pass-rate lift
-at or below zero as a candidate for trimming, and a skill with negative
-overhead and positive lift as efficient. Report tokens, not cost; never
+Each ranking table has skill, executor, judge, dashboard status, baseline and
+treatment sample counts, treatment and baseline tokens, token overhead,
+treatment and baseline seconds, and time overhead. Do not replace a dashboard
+status with a conclusion based only on cost or completion pass rate. Report tokens, not cost; never
 convert tokens to AI Credits or dollars.
 
 ### Executive insights
@@ -716,15 +722,14 @@ State when there is not enough historical evidence to establish a trend.
 
 Group by plugin. For every skill with evidence in the current window, include:
 
+- dashboard status counts across its model pairs, not one pooled value verdict
 - retained published result count
-- treatment pass rate
-- differentiation rate
-- average treatment duration
-- token use and token overhead versus baseline
-- published-result reliability
-- key status such as consistently differentiating, flaky, invalid,
+- treatment pass rate, differentiation rate, average treatment duration, token
+  use, and published-result reliability as window diagnostics only
+- operational warnings such as flaky, invalid,
   model-sensitive, consistently passing, underpowered, timeout, activation
-  failure, native completion regression, preference loss, or no credible change
+  failure, native completion regression, or preference loss, separate from the
+  dashboard status
 
 Use compact tables. Put large plugin sections in `<details>` blocks, with blank
 lines around the summary and table so GitHub renders the Markdown. Use full

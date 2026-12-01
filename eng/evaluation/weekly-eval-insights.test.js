@@ -639,18 +639,24 @@ test('differentiation is split by judge and pass-rate lift is reported', () => {
   assert.equal(report.current.passRateLift, 0.4);
 });
 
-test('skill rankings exclude regressions and require enough powered results', () => {
-  const skillEntries = (name, count, overrides) => Array.from({ length: count }, (_, index) =>
-    entry(`2026-10-1${index % 5 + 5}T00:00:00Z`, skill({ skill: name, ...overrides(index) })));
+test('skill rankings use latest dashboard status per pair, not pooled pass rates or run counts', () => {
   const neutral = { ...skill().preference, direction: 'none' };
   const report = buildReport({
     dashboard: {
       entries: [
-        ...skillEntries('strong', 5, () => ({})),
-        ...skillEntries('regressed', 5, index => ({ completionRegressed: index === 0 })),
-        ...skillEntries('flat', 5, () => ({ preference: neutral, treatmentFail: 6 })),
-        ...skillEntries('worse', 5, () => ({ preference: neutral, treatmentFail: 9 })),
-        ...skillEntries('sparse', 4, () => ({})),
+        entry('2026-10-16T00:00:00Z', skill({ skill: 'strong', preference: neutral })),
+        entry('2026-10-17T00:00:00Z', skill({ skill: 'strong' })),
+        entry('2026-10-17T00:00:00Z', skill({ skill: 'flat', preference: neutral, treatmentFail: 9 })),
+        entry('2026-10-17T00:00:00Z', skill({
+          skill: 'worse',
+          preference: { ...skill().preference, direction: 'worse', netWin: -1 },
+        })),
+        entry('2026-10-17T00:00:00Z', skill({
+          skill: 'sparse', preference: { ...skill().preference, underpowered: true },
+        })),
+        entry('2026-10-17T00:00:00Z', skill({
+          skill: 'activation', activationContract: { evaluated: true, passed: false },
+        })),
       ],
     },
     workflowRuns: [],
@@ -659,10 +665,74 @@ test('skill rankings exclude regressions and require enough powered results', ()
   const names = list => list.map(item => item.skill);
 
   assert.deepEqual(names(report.current.signals.mostDifferentiated), ['strong']);
-  assert.deepEqual(names(report.current.signals.excludedFromMostDifferentiated), ['regressed']);
   assert.deepEqual(names(report.current.signals.leastDifferentiated).slice(0, 2), ['worse', 'flat']);
   assert.deepEqual(names(report.current.signals.treatmentBelowBaseline), ['worse']);
   assert.deepEqual(names(report.current.signals.insufficientEvidence), ['sparse']);
+  assert.deepEqual(names(report.current.signals.activationContractFailures), ['activation']);
+});
+
+test('weekly assessments, model grouping, and resource values match the dashboard directly', () => {
+  const dashboard = require('../dashboard/skill-value.js');
+  const entries = [
+    entry('2026-10-16T00:00:00Z', skill({ treatment: { n: 10, timeMs: 2000, tokens: 500 } })),
+    entry('2026-10-17T00:00:00Z', skill({
+      treatment: { n: 10, timeMs: 800, tokens: 80, cacheRead: 1000000, cacheWrite: 500000 },
+    })),
+    entry('2026-10-17T00:00:00Z', skill({
+      treatment: { n: 10, timeMs: 1800, tokens: 180 },
+    }), 'other-executor'),
+    entry('2026-10-17T00:00:00Z', skill({
+      baseline: { n: 4, timeMs: 1000, tokens: 100 },
+    }), 'executor', 'other-judge'),
+    entry('2026-10-17T00:00:00Z', skill({
+      activationContract: null,
+    }), 'missing-activation'),
+    entry('2026-10-17T00:00:00Z', skill({
+      preference: { ...skill().preference, practicalPassed: false },
+    }), 'no-practical-effect'),
+  ];
+  const report = buildReport({
+    dashboard: { entries }, workflowRuns: [], windowEnd: '2026-10-21T17:00:00Z',
+  });
+  const expected = dashboard.aggregate(entries);
+  assert.equal(report.current.byModelPair.length, expected.length);
+  for (const [index, row] of report.current.byModelPair.entries()) {
+    const source = expected[index];
+    assert.deepEqual(row.assessment, dashboard.valueAssessment(source));
+    assert.deepEqual(row.baseline, source.baseline);
+    assert.deepEqual(row.treatment, source.treatment);
+    assert.deepEqual([row.plugin, row.skill, row.model, row.judge],
+      [source.plugin, source.skill, source.model, source.judge]);
+  }
+  const original = report.current.byModelPair.find(row => row.model === 'executor' && row.judge === 'judge');
+  assert.equal(original.assessment.status, 'worth');
+  assert.equal(original.treatment.tokens, 80);
+  assert.ok(Math.abs(original.tokenOverheadRatio + 0.2) < 1e-10);
+  assert.equal(original.date, Date.parse('2026-10-17T00:00:00Z'));
+  assert.equal(original.history, undefined);
+  assert.deepEqual(new Set(report.current.byModelPair.map(row => row.assessment.status)),
+    new Set(['worth', 'tradeoff', 'preference-only', 'insufficient', 'unproven']));
+});
+
+test('week comparisons match full model pairs and separate new and missing coverage', () => {
+  const report = buildReport({
+    dashboard: { entries: [
+      entry('2026-10-10T00:00:00Z', skill()),
+      entry('2026-10-10T00:00:00Z', skill(), 'old-executor'),
+      entry('2026-10-17T00:00:00Z', skill()),
+      entry('2026-10-17T00:00:00Z', skill(), 'new-executor'),
+      entry('2026-10-17T00:00:00Z', skill(), 'executor', 'new-judge'),
+      { ...entry('2026-10-17T00:00:00Z', skill()), plugin: 'other-plugin' },
+      entry('2026-10-17T00:00:00Z', skill({ skill: 'other-skill' })),
+    ] },
+    workflowRuns: [], windowEnd: '2026-10-21T17:00:00Z',
+  });
+  assert.equal(report.comparison.matched.length, 1);
+  assert.deepEqual(report.comparison.matched[0],
+    { plugin: 'plugin', skill: 'example', model: 'executor', judge: 'judge' });
+  assert.equal(report.comparison.added.length, 4);
+  assert.equal(report.comparison.missing.length, 1);
+  assert.equal(report.comparison.missing[0].model, 'old-executor');
 });
 
 test('resource overhead compares treatment with baseline and ranks by token overhead', () => {
