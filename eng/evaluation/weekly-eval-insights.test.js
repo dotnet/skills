@@ -840,8 +840,42 @@ test('infrastructure issues list workflow causes with fixed tracking, then measu
   assert.deepEqual(items[1].tracking, { url: 'https://github.com/dotnet/skills/pull/1417', scope: 'fix' });
   assert.equal(items[0].tracking, null);
   assert.equal(items[2].tracking, null);
-  assert.equal(items[1].evidence, '1 failed job(s) in 1 of 1 scheduled run(s)');
+  assert.equal(items[1].evidence, '1 failed job(s) in 1 of 1 scheduled run(s), last seen 2026-10-17T00:00:00.000Z');
   assert.ok(items.every(item => item.impact));
+  assert.ok(items.every(item => item.state === 'open'));
+});
+
+test('infrastructure causes resolve only when every occurrence predates the tracking fix merge', () => {
+  const probe = 'Copilot PAT pool entry 5 failed its judge availability probe with an unexpected non-rate-limit error';
+  const build = createdAt => buildReport({
+    dashboard: { entries: [] },
+    workflowRuns: [
+      { id: 1, created_at: '2026-11-24T07:09:41Z', conclusion: 'failure', html_url: 'https://github.com/dotnet/skills/actions/runs/1' },
+      { id: 2, created_at: createdAt, conclusion: 'failure', html_url: 'https://github.com/dotnet/skills/actions/runs/2' },
+    ],
+    failedJobs: [
+      { runId: 1, messages: [probe] },
+      { runId: 1, messages: [probe] },
+      { runId: 2, messages: ['Could not resolve AGENTVIZ branch main'] },
+    ],
+    windowEnd: '2026-11-30T23:00:00Z',
+  }).infrastructureIssues.items;
+
+  const resolved = build('2026-11-25T00:00:00Z');
+  assert.deepEqual(resolved.map(item => [item.category, item.state]), [
+    ['replay-viewer-unavailable', 'open'],
+    ['judge-availability-probe', 'resolved'],
+  ]);
+  assert.equal(resolved[1].tracking.url, 'https://github.com/dotnet/skills/pull/1403');
+  assert.match(resolved[1].evidence, /last seen 2026-11-24T07:09:41\.000Z$/);
+
+  const recurred = buildReport({
+    dashboard: { entries: [] },
+    workflowRuns: [{ id: 3, created_at: '2026-11-27T00:00:00Z', conclusion: 'failure', html_url: 'https://github.com/dotnet/skills/actions/runs/3' }],
+    failedJobs: [{ runId: 3, messages: [probe] }],
+    windowEnd: '2026-11-30T23:00:00Z',
+  }).infrastructureIssues.items;
+  assert.deepEqual(recurred.map(item => [item.category, item.state]), [['judge-availability-probe', 'recurred-after-fix']]);
 });
 
 test('week comparisons match full model pairs and separate new and missing coverage', () => {

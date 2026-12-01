@@ -822,7 +822,8 @@ const FAILURE_CATEGORIES = [
     category: 'judge-availability-probe',
     description: 'A Copilot token failed the judge model availability probe with a non-rate-limit error.',
     impact: 'The job publishes no results for its targets, so coverage drops; retained results are unaffected.',
-    tracking: null,
+    // #1403 replaced the unavailable gpt-5.6-terra judge. A probe failure after its merge is a new problem.
+    tracking: { url: 'https://github.com/dotnet/skills/pull/1403', scope: 'fix', mergedAt: '2026-11-24T09:20:17Z' },
     pattern: /availability probe/i,
   },
   {
@@ -904,16 +905,28 @@ function infrastructureIssues(workflowRuns, current, missingPairs) {
   const byCategory = new Map(FAILURE_CATEGORIES.map(item => [item.category, item]));
   const workflowIssues = workflowRuns.failureCauses.map(cause => {
     const definition = byCategory.get(cause.category);
+    const tracking = definition?.tracking ?? null;
+    const lastSeenMs = Date.parse(cause.lastSeenAt ?? '');
+    const mergedMs = Date.parse(tracking?.mergedAt ?? '');
+    let state = 'open';
+    if (Number.isFinite(mergedMs) && Number.isFinite(lastSeenMs)) {
+      state = lastSeenMs < mergedMs ? 'resolved' : 'recurred-after-fix';
+    }
     return {
       kind: 'workflow-failure',
       category: cause.category,
       description: cause.description,
       count: cause.jobCount,
-      evidence: `${cause.jobCount} failed job(s) in ${cause.runCount} of ${workflowRuns.count} scheduled run(s)`,
+      evidence: `${cause.jobCount} failed job(s) in ${cause.runCount} of ${workflowRuns.count} scheduled run(s)` +
+        (cause.lastSeenAt ? `, last seen ${cause.lastSeenAt}` : ''),
       impact: definition?.impact ?? 'Unknown; inspect the failed job annotations.',
-      tracking: definition?.tracking ?? null,
+      tracking,
+      state,
     };
   });
+  // Resolved causes still appear, but after everything that needs an update.
+  const openWorkflowIssues = workflowIssues.filter(item => item.state !== 'resolved');
+  const resolvedWorkflowIssues = workflowIssues.filter(item => item.state === 'resolved');
   const health = current.measurementHealth;
   const gapCounts = [
     ['nonconclusive-results', health.nonconclusiveResults,
@@ -935,9 +948,10 @@ function infrastructureIssues(workflowRuns, current, missingPairs) {
       evidence,
       impact: MEASUREMENT_GAPS[category].impact,
       tracking: null,
+      state: 'open',
     }))
     .sort((left, right) => right.count - left.count || left.category.localeCompare(right.category));
-  const all = [...workflowIssues, ...gapIssues];
+  const all = [...openWorkflowIssues, ...gapIssues, ...resolvedWorkflowIssues];
   return {
     total: all.length,
     items: all.slice(0, FOCUS_SIZE),
@@ -1000,12 +1014,23 @@ function aggregateRuns(runs, startMs, endMs, failedJobs) {
     conclusions[key] = (conclusions[key] ?? 0) + 1;
   }
   const failures = aggregateFailedJobs(failedJobs, new Set(selected.map(run => Number(run.id))));
+  const lastSeen = {};
+  for (const run of selected) {
+    const created = Date.parse(run.created_at);
+    if (!Number.isFinite(created)) continue;
+    for (const category of Object.keys(failures.byRun[Number(run.id)] ?? {})) {
+      if (!(category in lastSeen) || created > lastSeen[category]) lastSeen[category] = created;
+    }
+  }
   return {
     count: selected.length,
     conclusions,
     averageDurationMs: round(mean(completedDurations), 1),
     failedJobsAvailable: failures.available,
-    failureCauses: failures.causes,
+    failureCauses: failures.causes.map(cause => ({
+      ...cause,
+      lastSeenAt: cause.category in lastSeen ? new Date(lastSeen[cause.category]).toISOString() : null,
+    })),
     references: selected
       .filter(run => run.html_url)
       .sort((left, right) => Date.parse(right.created_at) - Date.parse(left.created_at))
@@ -1080,7 +1105,7 @@ function buildReport({ dashboard, workflowRuns, windowEnd, failedJobs }) {
       statusTransitions:
         'For comparison.matched pairs only: previous status to current status. Categories in priority order: new-regression, lost-benefit, gained-benefit, resolved-regression, other-change, still-insufficient, unchanged. Favorable means worth, tradeoff, or preference-only. revisionChanged is true when the skill commit differs, null when unknown; a transition with a changed revision can come from skill, scenario, or grader changes.',
       infrastructureIssues:
-        'At most 10 items: workflow failure causes by failed-job count, then measurement gaps by count. tracking is a fixed link maintained in code, or null when no owner is tracked. Never invent a tracking link.',
+        'At most 10 items: open workflow failure causes by failed-job count, then measurement gaps by count, then resolved causes. tracking is a fixed link maintained in code, or null when no owner is tracked. state is open, resolved (every occurrence predates the tracking fix merge), or recurred-after-fix. Never invent a tracking link.',
     },
     workflowRuns: runs,
     current,

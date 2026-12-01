@@ -626,7 +626,10 @@ is larger than the rows shown, state "N of M shown".
    `infrastructureIssues.items`, in order (total `infrastructureIssues.total`).
    Columns: issue (`category`), kind, evidence (verbatim), effect (`impact`),
    and tracking. For tracking, link `tracking.url` with its `scope` ("fix" or
-   "partial fix"). When `tracking` is null, write "not tracked" and add a
+   "partial fix"). When `state` is `resolved`, write "resolved by" before the
+   link and do not recommend action. When `state` is `recurred-after-fix`,
+   write "recurred after" before the link and recommend reopening it. When
+   `tracking` is null, write "not tracked" and add a
    recommendation to file an issue.
 
 ### High-level stats
