@@ -46,8 +46,9 @@ Classify scope **before editing**:
 - **Own change** (tests for a production change this task requests or has made,
   whatever the edit order): treat as focused regardless of how many production
   files the change touched, unless the user asked for broad or comprehensive
-  tests. For a .NET production change, follow `test-code-changes` (when
-  available) for placement, contrast cases, and the final run.
+  tests. For focused .NET own-change work, follow `test-code-changes` (when
+  available) for placement, the request inventory and diff sweep, the final
+  run, and the handoff.
 
 For either scope, run the narrowest relevant test command to a clean exit
 unless the user says not to run tests. For own-change tests, that narrow run is
@@ -66,11 +67,13 @@ Always apply [Report-safe test names and result validation](unit-test-generation
 including when the caller supplies conventions. Pass this contract to delegated
 implementers/testers; preserve edge-case data and validate configured reports,
 not just console output.
-Keep the handoff proportional: for one to three focused requirements, use a
+Keep the handoff proportional. For focused .NET own-change work, the handoff
+in the **Own change** rule takes precedence when the sibling skill is available.
+Otherwise, for one to three focused requirements, use a
 compact bullet list under a **Requirement coverage** label that names the tests
 and successful command; for broader or multi-requirement work, use a
-`Requirement | Evidence` table. Each requested behavior must cite an exact test
-name.
+`Requirement | Evidence` table. Cite exact test names or report missing
+evidence as required by the applicable handoff.
 
 Before sending a broad-scope final response, check that the response itself
 contains `| Requirement | Evidence |` and exact test names for every behavioral
@@ -317,9 +320,8 @@ Do not report completion until all of these are true:
    do the equivalent review inline — re-read each generated assertion against
    the source — without spawning extra passes.
 
-The final response must provide requirement-by-requirement evidence. Use compact
-bullets under a **Requirement coverage** label for one to three focused
-requirements; use a `Requirement | Evidence` table for broader scopes.
+The final response must provide requirement-by-requirement evidence in the
+handoff format specified in the execution contract above.
 Behavioral evidence cites exact generated test names. Non-behavioral evidence
 cites the relevant project file, validation command, or coverage report. A
 generic list of tested areas is not a substitute.

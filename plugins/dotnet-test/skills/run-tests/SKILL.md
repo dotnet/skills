@@ -300,6 +300,17 @@ large or slow, run the covering classes plus one broader scope (their namespace,
 or the most affected project unfiltered), and state the scope. A project with
 tens of thousands of tests counts as very large.
 
+Before calling a failure in that run unrelated, rerun the same failing tests by
+name with and without the change and report both results. Stash only your own
+uncommitted change, and only if `HEAD` is the baseline, the worktree holds no
+other changes, and build output is git-ignored. Use `git stash --include-untracked`,
+then `git stash pop --index` immediately after the baseline run. Otherwise use
+`git worktree add --detach <path> <pre-change-commit>` and remove the temporary
+worktree and its generated outputs afterwards. Report a failure as pre-existing
+only if the same failure reproduces on the baseline, and as a regression if it
+reproduces only with the change. If you can't make a comparable run, report
+attribution as unverified.
+
 If an external service (database, broker, browser) is unreachable before or
 during test execution, report the affected phase, then run the part within the
 requested scope that does not need it (repository fakes, in-memory providers, or
