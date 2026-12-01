@@ -94,7 +94,7 @@ function classify(skill) {
   if (skill.completionRegressed === true) return 'completion-regression';
   if (skill.targetActivationFailed === true) return 'activation-failed';
   if (skill.activationContract?.passed === false) return 'activation-failed';
-  if (!skill.preference || skill.preference.conclusive !== true) return 'invalid';
+  if (!skill.preference || skill.preference.conclusive !== true) return 'nonconclusive';
   if (!hasNativeOutcomeEvidence(skill)) return 'native-outcome-unverified';
   if (skill.activationContract?.evaluated !== true) return 'activation-unverified';
   if (skill.preference.underpowered === true) return 'underpowered';
@@ -177,7 +177,7 @@ function aggregateSkill(records) {
   const preferenceLossResults = records.filter(record => isPreferenceLoss(record.skill)).length;
   const completionRegressionResults =
     records.filter(record => record.skill.completionRegressed === true).length;
-  const publishedInvalidResults = publishedResults - publishedConclusiveResults;
+  const publishedNonconclusiveResults = publishedResults - publishedConclusiveResults;
   const underpoweredResults = records.filter(record => record.skill.preference?.underpowered === true).length;
   const poweredConclusiveResults = records.filter(record =>
     record.skill.preference?.conclusive === true
@@ -258,7 +258,7 @@ function aggregateSkill(records) {
   return {
     publishedResults,
     publishedConclusiveResults,
-    publishedInvalidResults,
+    publishedNonconclusiveResults,
     underpoweredResults,
     poweredConclusiveResults,
     differentiatedResults,
@@ -360,6 +360,7 @@ function dashboardRows(entries, startMs, endMs) {
         date: row.date,
         commit: revisionId(row),
         assessment,
+        insufficientReason: assessment.status === 'insufficient' ? insufficientReason(row) : null,
         baseline: row.baseline,
         treatment: row.treatment,
         hasPass: row.hasPass,
@@ -403,6 +404,276 @@ function rankSkills(rows) {
     insufficientEvidence: rows.filter(row => row.assessment.status === 'insufficient'),
     activationContractFailures: rows
       .filter(row => row.assessment.status === 'activation-contract-failed'),
+  };
+}
+
+const FAVORABLE_STATUSES = new Set(['worth', 'tradeoff', 'preference-only']);
+const FOCUS_SIZE = 10;
+const INSUFFICIENT_REASONS = [
+  'activation-unverified',
+  'no-preference-evidence',
+  'measurement-incomplete',
+  'too-few-trials',
+];
+
+// Mirrors the insufficient branches of skillValue.valueAssessment, in the same order.
+// Callers use it only when the dashboard status is already 'insufficient'.
+function insufficientReason(row) {
+  if (row.activationContract?.evaluated !== true || row.activationContract.passed !== true) {
+    return 'activation-unverified';
+  }
+  if (!row.preference) return 'no-preference-evidence';
+  if (!row.preference.conclusive) return 'measurement-incomplete';
+  if (row.preference.underpowered) return 'too-few-trials';
+  return null;
+}
+
+const ATTENTION_ISSUES = [
+  'completion-regression',
+  'regression',
+  'activation-contract-failed',
+  'unproven',
+  'insufficient',
+];
+
+const NEXT_STEPS = {
+  'completion-regression':
+    'Investigate the objective completion regression first; it overrides preference evidence.',
+  regression:
+    'Review the losing scenarios and the skill guidance; treatment was credibly worse than baseline.',
+  'activation-contract-failed':
+    'Fix the skill description routing or the eval activation expectation.',
+  unproven:
+    'Check that scenarios test guidance the model lacks without the skill. Do not retire the skill on this result alone.',
+  'insufficient:activation-unverified': 'Add or repair activation contract evidence in the eval.',
+  'insufficient:no-preference-evidence': 'Restore preference grading output for this pair.',
+  'insufficient:measurement-incomplete':
+    'Repair or rerun the measurement; preference evidence was not conclusive.',
+  'insufficient:too-few-trials': 'Add paired trials or scenarios.',
+};
+
+function pairEvidence(row) {
+  const evidence = row.assessment.evidence;
+  return {
+    model: row.model,
+    judge: row.judge,
+    status: row.assessment.status,
+    insufficientReason: row.insufficientReason,
+    netWin: evidence?.netWin ?? null,
+    wins: evidence?.wins ?? null,
+    ties: evidence?.ties ?? null,
+    losses: evidence?.losses ?? null,
+    pValue: evidence?.pValue ?? null,
+    alpha: evidence?.alpha ?? null,
+    tokenOverheadRatio: row.tokenOverheadRatio,
+    durationOverheadRatio: row.durationOverheadRatio,
+  };
+}
+
+function countBy(items, keySelector) {
+  const counts = {};
+  for (const item of items) {
+    const key = keySelector(item);
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return counts;
+}
+
+function byNetWin(direction) {
+  return (left, right) =>
+    direction * ((left.assessment.evidence?.netWin ?? 0) - (right.assessment.evidence?.netWin ?? 0))
+    || modelPairKey(left).localeCompare(modelPairKey(right));
+}
+
+function skillFocus(rows, legacySkills) {
+  const completionRegressions = new Map(legacySkills
+    .filter(skill => skill.completionRegressionResults > 0)
+    .map(skill => [JSON.stringify([skill.plugin, skill.skill]), skill.completionRegressionResults]));
+  const doingWell = [];
+  const needsAttention = [];
+
+  for (const [key, pairs] of groupBy(rows, row => JSON.stringify([row.plugin, row.skill]))) {
+    const statusCounts = countBy(pairs, pair => pair.assessment.status);
+    const withStatus = status => pairs.filter(pair => pair.assessment.status === status);
+    const favorable = pairs.filter(pair => FAVORABLE_STATUSES.has(pair.assessment.status));
+    const completionRegressionResults = completionRegressions.get(key) ?? 0;
+    const summary = {
+      plugin: pairs[0].plugin,
+      skill: pairs[0].skill,
+      pairCount: pairs.length,
+      statusCounts,
+      completionRegressionResults,
+    };
+
+    let issue = null;
+    let affected = [];
+    if (completionRegressionResults > 0) {
+      issue = 'completion-regression';
+    } else if (withStatus('regression').length > 0) {
+      issue = 'regression';
+      affected = withStatus('regression').sort(byNetWin(1));
+    } else if (withStatus('activation-contract-failed').length > 0) {
+      issue = 'activation-contract-failed';
+      affected = withStatus('activation-contract-failed');
+    } else if (favorable.length === 0 && withStatus('unproven').length > 0) {
+      issue = 'unproven';
+      affected = withStatus('unproven').sort(byNetWin(1));
+    } else if (favorable.length === 0) {
+      issue = 'insufficient';
+      affected = withStatus('insufficient');
+    }
+
+    if (issue === null) {
+      const best = [...favorable].sort(byNetWin(-1))[0];
+      doingWell.push({
+        ...summary,
+        favorablePairs: favorable.length,
+        bestPair: pairEvidence(best),
+      });
+      continue;
+    }
+
+    let reason = null;
+    if (issue === 'insufficient') {
+      const reasons = countBy(affected, pair => pair.insufficientReason);
+      reason = INSUFFICIENT_REASONS
+        .reduce((top, candidate) => ((reasons[candidate] ?? 0) > (reasons[top] ?? 0) ? candidate : top));
+    }
+    needsAttention.push({
+      ...summary,
+      issue,
+      insufficientReason: reason,
+      nextStep: NEXT_STEPS[reason ? `${issue}:${reason}` : issue],
+      affectedPairs: issue === 'completion-regression' ? null : affected.length,
+      examplePair: affected.length > 0 ? pairEvidence(affected[0]) : null,
+    });
+  }
+
+  doingWell.sort((left, right) =>
+    right.favorablePairs - left.favorablePairs
+    || (right.statusCounts.worth ?? 0) - (left.statusCounts.worth ?? 0)
+    || (right.bestPair.netWin ?? 0) - (left.bestPair.netWin ?? 0)
+    || compareSkillNames(left, right));
+  needsAttention.sort((left, right) =>
+    ATTENTION_ISSUES.indexOf(left.issue) - ATTENTION_ISSUES.indexOf(right.issue)
+    || (right.affectedPairs ?? right.completionRegressionResults)
+      - (left.affectedPairs ?? left.completionRegressionResults)
+    || compareSkillNames(left, right));
+
+  return {
+    skillCount: doingWell.length + needsAttention.length,
+    doingWellTotal: doingWell.length,
+    doingWell: doingWell.slice(0, FOCUS_SIZE),
+    needsAttentionTotal: needsAttention.length,
+    needsAttentionByIssue: countBy(needsAttention, item => item.issue),
+    needsAttention: needsAttention.slice(0, FOCUS_SIZE),
+  };
+}
+
+function valueSummary(rows) {
+  const statusCounts = countBy(rows, row => row.assessment.status);
+  const decided = rows.filter(row =>
+    !['insufficient', 'activation-contract-failed'].includes(row.assessment.status));
+  const favorable = rows.filter(row => FAVORABLE_STATUSES.has(row.assessment.status));
+  return {
+    pairCount: rows.length,
+    statusCounts,
+    decidedPairs: decided.length,
+    favorablePairs: favorable.length,
+    favorableRateOfDecided: round(ratio(favorable.length, decided.length)),
+  };
+}
+
+function measurementHealth(records, rows) {
+  const conclusive = records.filter(record => record.skill.preference?.conclusive === true).length;
+  return {
+    retainedResults: records.length,
+    conclusiveResults: conclusive,
+    nonconclusiveResults: records.length - conclusive,
+    underpoweredConclusiveResults:
+      records.filter(record => record.skill.preference?.underpowered === true).length,
+    conclusiveRate: round(ratio(conclusive, records.length)),
+    pairCount: rows.length,
+    insufficientPairsByReason: countBy(
+      rows.filter(row => row.assessment.status === 'insufficient'),
+      row => row.insufficientReason,
+    ),
+    activationContractFailedPairs:
+      rows.filter(row => row.assessment.status === 'activation-contract-failed').length,
+    preferenceOnlyPairs: rows.filter(row => row.assessment.status === 'preference-only').length,
+  };
+}
+
+const TRANSITION_CATEGORIES = [
+  'new-regression',
+  'lost-benefit',
+  'gained-benefit',
+  'resolved-regression',
+  'other-change',
+  'still-insufficient',
+  'unchanged',
+];
+
+function transitionCategory(from, to) {
+  if (to === 'regression' && from !== 'regression') return 'new-regression';
+  if (FAVORABLE_STATUSES.has(from) && !FAVORABLE_STATUSES.has(to)) return 'lost-benefit';
+  if (!FAVORABLE_STATUSES.has(from) && FAVORABLE_STATUSES.has(to)) return 'gained-benefit';
+  if (from === 'regression' && to !== 'regression') return 'resolved-regression';
+  if (from === to) return from === 'insufficient' ? 'still-insufficient' : 'unchanged';
+  return 'other-change';
+}
+
+function statusTransitions(currentRows, previousRows) {
+  const previousByKey = new Map(previousRows.map(row => [modelPairKey(row), row]));
+  const categories = Object.fromEntries(TRANSITION_CATEGORIES.map(category => [category, 0]));
+  const matrix = new Map();
+  const changes = [];
+  let revisionChanged = 0;
+  let revisionUnknown = 0;
+  for (const row of currentRows) {
+    const prior = previousByKey.get(modelPairKey(row));
+    if (!prior) continue;
+    const from = prior.assessment.status;
+    const to = row.assessment.status;
+    const category = transitionCategory(from, to);
+    categories[category] += 1;
+    const matrixKey = `${from}\u0000${to}`;
+    matrix.set(matrixKey, (matrix.get(matrixKey) ?? 0) + 1);
+    const changedRevision = row.commit && prior.commit ? row.commit !== prior.commit : null;
+    if (changedRevision === true) revisionChanged += 1;
+    if (changedRevision === null) revisionUnknown += 1;
+    if (!['unchanged', 'still-insufficient'].includes(category)) {
+      changes.push({
+        plugin: row.plugin,
+        skill: row.skill,
+        model: row.model,
+        judge: row.judge,
+        from,
+        to,
+        category,
+        revisionChanged: changedRevision,
+        previousNetWin: prior.assessment.evidence?.netWin ?? null,
+        currentNetWin: row.assessment.evidence?.netWin ?? null,
+      });
+    }
+  }
+  changes.sort((left, right) =>
+    TRANSITION_CATEGORIES.indexOf(left.category) - TRANSITION_CATEGORIES.indexOf(right.category)
+    || modelPairKey(left).localeCompare(modelPairKey(right)));
+  return {
+    matchedPairs: Object.values(categories).reduce((sum, count) => sum + count, 0),
+    categories,
+    revisionChangedPairs: revisionChanged,
+    revisionUnknownPairs: revisionUnknown,
+    matrix: [...matrix.entries()]
+      .map(([key, count]) => {
+        const [from, to] = key.split('\u0000');
+        return { from, to, count };
+      })
+      .sort((left, right) => right.count - left.count
+        || left.from.localeCompare(right.from) || left.to.localeCompare(right.to)),
+    changesTotal: changes.length,
+    changes: changes.slice(0, 50),
   };
 }
 
@@ -466,7 +737,7 @@ function aggregateWindow(entries, startMs, endMs) {
     publishedResults: records.length,
     publishedConclusiveResults:
       records.filter(record => record.skill.preference?.conclusive === true).length,
-    publishedInvalidResults:
+    publishedNonconclusiveResults:
       records.filter(record => record.skill.preference?.conclusive !== true).length,
     underpoweredResults: records.filter(record => record.skill.preference?.underpowered === true).length,
     differentiatedResults: records.filter(record => isDifferentiated(record.skill)).length,
@@ -484,6 +755,9 @@ function aggregateWindow(entries, startMs, endMs) {
     models: [...new Set(records.map(record => record.model).filter(Boolean))].sort(),
     judgeModels: [...new Set(records.map(record => record.judgeModel).filter(Boolean))].sort(),
     byModelPair,
+    valueSummary: valueSummary(byModelPair),
+    measurementHealth: measurementHealth(records, byModelPair),
+    skillFocus: skillFocus(byModelPair, allSkills),
     treatmentPassRate: overall.treatmentPassRate,
     baselinePassRate: overall.baselinePassRate,
     passRateLift: overall.passRateLift,
@@ -540,43 +814,135 @@ function aggregateWindow(entries, startMs, endMs) {
 
 // Ordered: the probe message contains "non-rate-limit", and the pool-exhaustion message lists
 // rate limiting only as one possible cause, so both must match before explicit rate limits.
+// Tracking links are maintained here, not discovered by the report agent, so the report
+// cannot invent them. Update them when a tracking pull request or issue changes.
+const PIPELINE_RELIABILITY_PR = 'https://github.com/dotnet/skills/pull/1417';
 const FAILURE_CATEGORIES = [
   {
     category: 'judge-availability-probe',
     description: 'A Copilot token failed the judge model availability probe with a non-rate-limit error.',
+    impact: 'The job publishes no results for its targets, so coverage drops; retained results are unaffected.',
+    tracking: null,
     pattern: /availability probe/i,
   },
   {
     category: 'copilot-pool-exhausted',
     description: 'No Copilot token in the pool was healthy: tokens lacked model access, were unavailable, were rate-limited, or timed out.',
+    impact: 'The job publishes no results for its targets, so coverage drops; retained results are unaffected.',
+    tracking: null,
     pattern: /No healthy Copilot PAT pool entry was found/i,
   },
   {
     category: 'rate-limit',
     description: 'The model service rate-limited the evaluation.',
+    impact: 'Affected targets can publish fewer trials or no results.',
+    tracking: null,
     pattern: /(?<!non-)rate[- ]limit/i,
   },
   {
     category: 'comparison-watchdog',
-    description: 'The comparison watchdog expired, so partial results are invalid.',
+    description: 'The comparison watchdog expired, so partial results are discarded.',
+    impact: 'The shard publishes no results, so coverage drops; retained results are unaffected.',
+    tracking: { url: PIPELINE_RELIABILITY_PR, scope: 'partial' },
     pattern: /watchdog expired/i,
   },
   {
     category: 'evaluation-step-timeout',
     description: 'The evaluation step exceeded its time limit.',
+    impact: 'The shard publishes no results, so coverage drops; retained results are unaffected.',
+    tracking: { url: PIPELINE_RELIABILITY_PR, scope: 'fix' },
     pattern: /has timed out after/i,
   },
   {
     category: 'result-accounting-mismatch',
     description: 'Adapter results did not reconcile with the pre-run evaluation manifest, usually because stimuli timed out.',
+    impact: 'The job publishes no results for its targets, so coverage drops; retained results are unaffected.',
+    tracking: { url: PIPELINE_RELIABILITY_PR, scope: 'fix' },
     pattern: /accounting did not reconcile/i,
   },
   {
     category: 'replay-viewer-unavailable',
     description: 'The dashboard deployed, but the replay viewer source could not be resolved.',
+    impact: 'None on evaluation data: results and the dashboard publish; only the run is marked failed.',
+    tracking: { url: PIPELINE_RELIABILITY_PR, scope: 'fix' },
     pattern: /replay source|AGENTVIZ/i,
   },
 ];
+
+const MEASUREMENT_GAPS = {
+  'nonconclusive-results': {
+    description: 'Retained results whose preference evidence was not conclusive.',
+    impact: 'These results cannot support any skill-value status.',
+  },
+  'insufficient:activation-unverified': {
+    description: 'Model pairs without a passing, evaluated activation contract.',
+    impact: 'Value cannot be judged until activation evidence exists.',
+  },
+  'insufficient:no-preference-evidence': {
+    description: 'Model pairs with no preference evidence in the latest result.',
+    impact: 'Value cannot be judged for these pairs.',
+  },
+  'insufficient:measurement-incomplete': {
+    description: 'Model pairs whose latest preference evidence was not conclusive.',
+    impact: 'Value cannot be judged until the measurement is repaired or rerun.',
+  },
+  'insufficient:too-few-trials': {
+    description: 'Model pairs with conclusive but underpowered preference evidence.',
+    impact: 'Value cannot be judged until more paired trials exist.',
+  },
+  'missing-pairs': {
+    description: 'Model pairs present last week with no result this week.',
+    impact: 'Week-over-week progress is unknown for these pairs.',
+  },
+  'preference-only-without-cost': {
+    description: 'Favorable pairs without at least 5 token and time samples per arm.',
+    impact: 'Benefit cannot be weighed against token and time cost.',
+  },
+};
+
+function infrastructureIssues(workflowRuns, current, missingPairs) {
+  const byCategory = new Map(FAILURE_CATEGORIES.map(item => [item.category, item]));
+  const workflowIssues = workflowRuns.failureCauses.map(cause => {
+    const definition = byCategory.get(cause.category);
+    return {
+      kind: 'workflow-failure',
+      category: cause.category,
+      description: cause.description,
+      count: cause.jobCount,
+      evidence: `${cause.jobCount} failed job(s) in ${cause.runCount} of ${workflowRuns.count} scheduled run(s)`,
+      impact: definition?.impact ?? 'Unknown; inspect the failed job annotations.',
+      tracking: definition?.tracking ?? null,
+    };
+  });
+  const health = current.measurementHealth;
+  const gapCounts = [
+    ['nonconclusive-results', health.nonconclusiveResults,
+      `${health.nonconclusiveResults} of ${health.retainedResults} retained result(s)`],
+    ...INSUFFICIENT_REASONS.map(reason => [`insufficient:${reason}`,
+      health.insufficientPairsByReason[reason] ?? 0,
+      `${health.insufficientPairsByReason[reason] ?? 0} of ${health.pairCount} model pair(s)`]),
+    ['missing-pairs', missingPairs, `${missingPairs} model pair(s) missing versus the previous week`],
+    ['preference-only-without-cost', health.preferenceOnlyPairs,
+      `${health.preferenceOnlyPairs} of ${health.pairCount} model pair(s)`],
+  ];
+  const gapIssues = gapCounts
+    .filter(([, count]) => count > 0)
+    .map(([category, count, evidence]) => ({
+      kind: 'measurement-gap',
+      category,
+      description: MEASUREMENT_GAPS[category].description,
+      count,
+      evidence,
+      impact: MEASUREMENT_GAPS[category].impact,
+      tracking: null,
+    }))
+    .sort((left, right) => right.count - left.count || left.category.localeCompare(right.category));
+  const all = [...workflowIssues, ...gapIssues];
+  return {
+    total: all.length,
+    items: all.slice(0, FOCUS_SIZE),
+  };
+}
 
 function classifyFailedJob(messages) {
   const text = (messages ?? []).filter(message => typeof message === 'string');
@@ -665,6 +1031,9 @@ function buildReport({ dashboard, workflowRuns, windowEnd, failedJobs }) {
   const previousPairs = new Set(previous.byModelPair.map(modelPairKey));
   const currentPairs = new Set(current.byModelPair.map(modelPairKey));
   const pairIdentity = ({ plugin, skill, model, judge }) => ({ plugin, skill, model, judge });
+  const runs = aggregateRuns(workflowRuns, startMs, endMs, failedJobs);
+  const missing = previous.byModelPair.filter(row => !currentPairs.has(modelPairKey(row)))
+    .map(pairIdentity);
 
   return {
     schemaVersion: 1,
@@ -700,8 +1069,20 @@ function buildReport({ dashboard, workflowRuns, windowEnd, failedJobs }) {
         'Unavailable: official evaluation CI does not emit authoritative AI Credits. Token telemetry is reported without estimating credits.',
       failureCauses:
         'Each failed job in a failed scheduled run is assigned one fixed category from its failure annotations, in a fixed priority order. Raw annotation text is not reported. A run can have several causes.',
+      valueSummary:
+        'Answers: of the model pairs with decidable evidence, how many show benefit? Denominator: decidedPairs (worth, tradeoff, preference-only, unproven, regression). insufficient and activation-contract-failed pairs are excluded from the denominator and reported in measurementHealth.',
+      measurementHealth:
+        'Answers: of the results we retained, how many were measurable? Denominator: retainedResults for conclusiveRate; pairCount for insufficientPairsByReason. underpoweredConclusiveResults is a subset of conclusiveResults. A changed conclusiveRate is a measurement change, not a skill-value change.',
+      insufficientReason:
+        'Why an insufficient pair is insufficient, in the dashboard valueAssessment branch order: activation-unverified, no-preference-evidence, measurement-incomplete, too-few-trials. Exactly one reason per insufficient pair.',
+      skillFocus:
+        'Per-skill rollup of current.byModelPair, at most 10 entries per list. doingWell: at least one favorable pair (worth, tradeoff, preference-only) and no completion regression, regression, or activation-contract-failed pair. needsAttention: the highest-severity issue (completion-regression > regression > activation-contract-failed > unproven with no favorable pair > insufficient with no favorable pair) with a fixed nextStep. Unproven is not evidence that a skill is bad. Use only the evidence fields supplied.',
+      statusTransitions:
+        'For comparison.matched pairs only: previous status to current status. Categories in priority order: new-regression, lost-benefit, gained-benefit, resolved-regression, other-change, still-insufficient, unchanged. Favorable means worth, tradeoff, or preference-only. revisionChanged is true when the skill commit differs, null when unknown; a transition with a changed revision can come from skill, scenario, or grader changes.',
+      infrastructureIssues:
+        'At most 10 items: workflow failure causes by failed-job count, then measurement gaps by count. tracking is a fixed link maintained in code, or null when no owner is tracked. Never invent a tracking link.',
     },
-    workflowRuns: aggregateRuns(workflowRuns, startMs, endMs, failedJobs),
+    workflowRuns: runs,
     current,
     previous,
     comparison: {
@@ -709,9 +1090,10 @@ function buildReport({ dashboard, workflowRuns, windowEnd, failedJobs }) {
         .map(pairIdentity),
       added: current.byModelPair.filter(row => !previousPairs.has(modelPairKey(row)))
         .map(pairIdentity),
-      missing: previous.byModelPair.filter(row => !currentPairs.has(modelPairKey(row)))
-        .map(pairIdentity),
+      missing,
+      statusTransitions: statusTransitions(current.byModelPair, previous.byModelPair),
     },
+    infrastructureIssues: infrastructureIssues(runs, current, missing.length),
     aiCredits: {
       available: false,
       value: null,
@@ -765,8 +1147,11 @@ module.exports = {
   classify,
   classifyFailedJob,
   flattenWorkflowRuns,
+  insufficientReason,
   isDifferentiated,
   isPreferenceLoss,
   isoWeek,
   isoWeekKey,
+  statusTransitions,
+  transitionCategory,
 };

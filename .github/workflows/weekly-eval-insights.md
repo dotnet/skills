@@ -236,7 +236,9 @@ safe-outputs:
               const expectedWeekKey = `${isoYear}-W${isoWeek}`;
               const requiredHeadings = [
                 "### For week ",
+                "### This week at a glance",
                 "### High-level stats",
+                "### Progress on matched pairs",
                 "### Evaluation run health",
                 "### Most and least differentiated skills versus baseline",
                 "### Cost of skills: tokens and time",
@@ -589,7 +591,7 @@ malformed, or internally inconsistent, call `noop` with the exact limitation.
 - Report AI Credits as unavailable when `aiCredits.available` is false. Include
   token telemetry as supporting resource evidence, but never estimate AI Credits
   or dollar spend.
-- Distinguish invalid measurement, underpowered design, timeout, activation
+- Distinguish nonconclusive measurement, underpowered design, timeout, activation
   failure, native completion regression, no credible change, preference loss,
   and proven differentiation.
 - State missing data and small samples. Do not turn absence of evidence into a
@@ -601,56 +603,123 @@ Use `###` headings only for main sections.
 
 ### For week `<current.start>` to `<current.end>`
 
+### This week at a glance
+
+Answer three questions in three compact tables. Every row must cite its
+evidence from the named fields. Do not add, remove, or reorder rows, and do
+not invent links. Write "none this week" for an empty list. When the list total
+is larger than the rows shown, state "N of M shown".
+
+1. **Skills doing well**: `current.skillFocus.doingWell`, in order (total
+   `doingWellTotal`). Columns: skill (plugin/skill), favorable pairs as
+   `favorablePairs` of `pairCount`, best pair (executor / judge from
+   `bestPair`), best pair status, and evidence: wins/ties/losses, net win as a
+   signed percentage, p-value, and token overhead as a signed percentage.
+2. **Skills that need attention**: `current.skillFocus.needsAttention`, in
+   order (total `needsAttentionTotal`, counts in `needsAttentionByIssue`).
+   Columns: skill, issue, evidence, and next step (`nextStep`, verbatim). For
+   evidence, use `completionRegressionResults` for `completion-regression`;
+   otherwise use `affectedPairs` of `pairCount` plus the `examplePair` executor,
+   judge, wins/ties/losses, and net win. Add `insufficientReason` for
+   `insufficient`.
+3. **Infrastructure issues that need an update**:
+   `infrastructureIssues.items`, in order (total `infrastructureIssues.total`).
+   Columns: issue (`category`), kind, evidence (verbatim), effect (`impact`),
+   and tracking. For tracking, link `tracking.url` with its `scope` ("fix" or
+   "partial fix"). When `tracking` is null, write "not tracked" and add a
+   recommendation to file an issue.
+
 ### High-level stats
 
-Start with a compact table of headline metrics, not a list of bold labels.
-Show current and prior values side by side where comparable. Include:
+Give two separate tables. They answer different questions and use different
+denominators, so do not merge them or chart them together.
 
-- official evaluation workflow run count and conclusions
-- state that workflow-run statistics cover the scheduled official evaluation
-  population; retained skill statistics may also include explicitly published
-  main-branch manual evaluations
-- executor models and judge models
-- average workflow duration
-- retained published, conclusive, invalid, underpowered, differentiated, and
-  preference loss result counts, plus native completion regressions
-- published-result reliability and differentiation rates
-- treatment pass rate, baseline pass rate, and pass-rate lift in percentage
-  points as reliability diagnostics, not the skill-value decision
-- expected evaluation coverage status
-- AI Credits status, with total or average token telemetry when useful
+1. **Skill value**: from `current.valueSummary` and `previous.valueSummary`.
+   Show the status counts for all seven dashboard statuses, `decidedPairs`,
+   `favorablePairs`, and `favorableRateOfDecided` as a percentage. Explain in
+   one sentence that the denominator is decided model pairs (worth, tradeoff,
+   preference-only, unproven, and regression). Insufficient and
+   activation-contract-failed pairs are not decided.
+2. **Measurement health**: from `current.measurementHealth` and
+   `previous.measurementHealth`. Show `retainedResults`, `conclusiveResults`,
+   `nonconclusiveResults`, `underpoweredConclusiveResults`, `conclusiveRate`
+   as a percentage, insufficient pairs per `insufficientPairsByReason`, and
+   `activationContractFailedPairs`. Explain in one sentence that the
+   denominator is retained results. A nonconclusive result is a retained
+   result whose preference comparison had too few decisive trials to reach a
+   statistical decision. It is not a broken or wrong result.
 
-Do not chart raw result counts. Counts grow when executor or judge models are
-added, so they do not show whether skills got better. Include these
-GitHub-renderable fenced `mermaid` charts using `xychart-beta`, in percent with
-one decimal place:
+Then give a short context table, current and prior side by side: official
+workflow run count and conclusions, executor and judge models, average
+workflow duration, treatment and baseline pass rates with pass-rate lift as
+diagnostics only, expected coverage status, and AI Credits status. State that
+workflow-run statistics cover the scheduled official population, and retained
+skill statistics can also include published main-branch manual evaluations.
 
-1. Treatment versus baseline pass rate: show diagnostic values for one
-   `comparison.matched` pair, naming its skill, executor, and judge. Use its
-   explicit pass counts only when `hasPass` is true in both windows.
-2. Differentiation rate by judge model: one bar per `current.byJudge` entry,
-   as a current population description only, not a week-over-week trend.
-   The same judge alone does not make different executor populations comparable.
+Below the tables, include this GitHub-renderable fenced `mermaid`
+`xychart-beta` chart, in percent with one decimal place: conclusive rate
+(`measurementHealth.conclusiveRate`) for the previous and current window. Do
+not chart raw result counts, because counts grow when models are added.
 
 Use only exact values from the evidence file. Omit a chart and state the gap
 when its values are missing. Name the windows and units. Use no links, click
 actions, HTML, external images, or Mermaid configuration directives. Do not use
 charts to imply causation across revisions or equate tokens to cost.
 
+### Progress on matched pairs
+
+Use `comparison.statusTransitions`. This is the improvement signal: the same
+plugin, skill, executor, and judge in both windows. Give:
+
+- one sentence with `matchedPairs`, `revisionChangedPairs`, and
+  `revisionUnknownPairs`. State that a status change on a pair with a changed
+  revision can come from a skill, scenario, grader, or harness change, so it
+  is a trend, not proof that one cause improved the skill
+- a GitHub-renderable fenced `mermaid` `xychart-beta` bar chart of the
+  `categories` counts other than `unchanged`, with one bar per category
+- a table of `changes`, in order: skill, executor, judge, previous and current
+  status, category, previous and current net win as signed percentages, and
+  revision changed. When `changesTotal` is larger, state "N of M shown"
+
+Gained-benefit and resolved-regression changes are progress. New-regression
+and lost-benefit changes need review.
+
 ### Evaluation run health
 
-Explain in one sentence that a red run can still publish valid results for the
-targets that completed. Then give:
+Start with this explanation: "All scheduled workflows can be marked failed,
+because a workflow is marked failed when any one job fails. Each job evaluates
+a separate group of skills. Results from jobs that completed are still
+published and are the evidence in this report. A failed job reduces coverage;
+it does not change the retained results." Use the actual run count and
+conclusions. Then give:
 
 - a table of every run in `workflowRuns.references`: date, conclusion, short
   revision (first 7 characters of `headSha`), failed job count, and the cause
   categories from `failedJobCauses`, with a link to the run
 - a table of `workflowRuns.failureCauses`: category, description, failed job
-  count, and affected run count, sorted as given
+  count, affected run count, effect (`impact`), and tracking link from
+  `tracking`, sorted as given
 
 Name the cause that affects every failed run, if one exists. If
 `failedJobsAvailable` is false, state that failure causes were unavailable.
 Do not invent causes from job names.
+
+### Insufficient evidence by reason
+
+Give a table from `current.measurementHealth.insufficientPairsByReason`:
+reason, pair count, meaning, and action. Use these meanings and actions:
+
+- `too-few-trials`: the comparison was underpowered. Action: add stimuli or
+  trials to the eval.
+- `measurement-incomplete`: activation or preference evidence was missing.
+  Action: investigate missing results in the evaluation harness.
+- `activation-unverified`: activation was not evaluated for the pair.
+  Action: check that the eval records skill activation.
+- `no-preference-evidence`: no preference comparison was recorded. Action:
+  check the eval graders.
+
+Also give the count of `activation-contract-failed` pairs. Action: review the
+skill description or the eval activation expectation.
 
 ### Most and least differentiated skills versus baseline
 
@@ -704,7 +773,9 @@ cite the exact metric or count.
 ### Recommendations
 
 Use a compact table with priority, action, affected plugin or skill, and
-supporting evidence. Provide about five simple, actionable recommendations. Name the
+supporting evidence. Provide about five simple, actionable recommendations.
+Do not repeat rows from "This week at a glance"; add only actions that are not
+already a next step or a tracked infrastructure fix. Name the
 plugin or skill when the evidence supports that specificity. Do not recommend
 changing a skill when the evidence instead indicates harness failure,
 underpowered evaluation design, or missing telemetry.
@@ -726,7 +797,7 @@ Group by plugin. For every skill with evidence in the current window, include:
 - retained published result count
 - treatment pass rate, differentiation rate, average treatment duration, token
   use, and published-result reliability as window diagnostics only
-- operational warnings such as flaky, invalid,
+- operational warnings such as flaky, nonconclusive,
   model-sensitive, consistently passing, underpowered, timeout, activation
   failure, native completion regression, or preference loss, separate from the
   dashboard status

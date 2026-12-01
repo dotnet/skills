@@ -90,7 +90,7 @@ test('differentiation requires authoritative gate evidence', () => {
   })), 'native-outcome-unverified');
 });
 
-test('invalid measurements take priority over unverified activation', () => {
+test('nonconclusive measurements take priority over unverified activation', () => {
   const invalidWithUnevaluatedContract = skill({
     activationContract: { evaluated: false, passed: null, count: 0, violated: 0 },
     preference: {
@@ -103,8 +103,8 @@ test('invalid measurements take priority over unverified activation', () => {
     preference: null,
   });
 
-  assert.equal(classify(invalidWithUnevaluatedContract), 'invalid');
-  assert.equal(classify(invalidWithoutContract), 'invalid');
+  assert.equal(classify(invalidWithUnevaluatedContract), 'nonconclusive');
+  assert.equal(classify(invalidWithoutContract), 'nonconclusive');
   assert.equal(classify({
     ...invalidWithUnevaluatedContract,
     completionRegressed: true,
@@ -712,6 +712,136 @@ test('weekly assessments, model grouping, and resource values match the dashboar
   assert.equal(original.history, undefined);
   assert.deepEqual(new Set(report.current.byModelPair.map(row => row.assessment.status)),
     new Set(['worth', 'tradeoff', 'preference-only', 'insufficient', 'unproven']));
+});
+
+test('insufficient pairs get one reason in dashboard branch order, and value is split from measurement health', () => {
+  const preference = skill().preference;
+  const report = buildReport({
+    dashboard: { entries: [
+      entry('2026-10-17T00:00:00Z', skill({ skill: 'good' })),
+      entry('2026-10-17T00:00:00Z', skill({ skill: 'flat', preference: { ...preference, direction: 'none' } })),
+      entry('2026-10-17T00:00:00Z', skill({ skill: 'no-activation', activationContract: null, preference: null })),
+      entry('2026-10-17T00:00:00Z', skill({ skill: 'no-preference', preference: null })),
+      entry('2026-10-17T00:00:00Z', skill({ skill: 'incomplete', preference: { ...preference, conclusive: false } })),
+      entry('2026-10-17T00:00:00Z', skill({ skill: 'sparse', preference: { ...preference, underpowered: true } })),
+    ] },
+    workflowRuns: [], windowEnd: '2026-10-21T17:00:00Z',
+  });
+  const reasons = Object.fromEntries(report.current.byModelPair.map(row => [row.skill, row.insufficientReason]));
+  assert.deepEqual(reasons, {
+    good: null,
+    flat: null,
+    'no-activation': 'activation-unverified',
+    'no-preference': 'no-preference-evidence',
+    incomplete: 'measurement-incomplete',
+    sparse: 'too-few-trials',
+  });
+  assert.equal(report.current.valueSummary.decidedPairs, 2);
+  assert.equal(report.current.valueSummary.favorableRateOfDecided, 0.5);
+  assert.equal(report.current.measurementHealth.retainedResults, 6);
+  assert.equal(report.current.measurementHealth.conclusiveResults, 3);
+  assert.equal(report.current.measurementHealth.nonconclusiveResults, 3);
+  assert.equal(report.current.measurementHealth.underpoweredConclusiveResults, 1);
+  assert.equal(report.current.publishedNonconclusiveResults, 3);
+});
+
+test('skill focus lists well-performing skills and the highest-severity issue with a next step', () => {
+  const preference = skill().preference;
+  const worse = { ...preference, direction: 'worse', netWin: -1 };
+  const entries = [
+    entry('2026-10-17T00:00:00Z', skill({ skill: 'mixed' })),
+    entry('2026-10-17T00:00:00Z', skill({ skill: 'mixed', preference: worse }), 'other-executor'),
+    entry('2026-10-17T00:00:00Z', skill({ skill: 'native', completionRegressed: true })),
+    entry('2026-10-17T00:00:00Z', skill({ skill: 'flat', preference: { ...preference, direction: 'none' } })),
+    entry('2026-10-17T00:00:00Z', skill({ skill: 'partly', preference: { ...preference, direction: 'none' } })),
+    entry('2026-10-17T00:00:00Z', skill({ skill: 'partly' }), 'other-executor'),
+    entry('2026-10-17T00:00:00Z', skill({ skill: 'sparse', preference: { ...preference, underpowered: true } })),
+  ];
+  for (let index = 0; index < 12; index += 1) {
+    entries.push(entry('2026-10-17T00:00:00Z', skill({ skill: `good-${String(index).padStart(2, '0')}` })));
+  }
+  const report = buildReport({
+    dashboard: { entries }, workflowRuns: [], windowEnd: '2026-10-21T17:00:00Z',
+  });
+  const focus = report.current.skillFocus;
+
+  assert.deepEqual(focus.needsAttention.map(item => [item.skill, item.issue, item.insufficientReason]), [
+    ['native', 'completion-regression', null],
+    ['mixed', 'regression', null],
+    ['flat', 'unproven', null],
+    ['sparse', 'insufficient', 'too-few-trials'],
+  ]);
+  assert.match(focus.needsAttention[1].nextStep, /losing scenarios/);
+  assert.match(focus.needsAttention[2].nextStep, /Do not retire/);
+  assert.equal(focus.needsAttention[1].examplePair.model, 'other-executor');
+  assert.equal(focus.doingWellTotal, 13);
+  assert.equal(focus.doingWell.length, 10);
+  assert.deepEqual(focus.doingWell.map(item => item.skill),
+    Array.from({ length: 10 }, (_, index) => `good-${String(index).padStart(2, '0')}`));
+  assert.equal(focus.doingWell[0].bestPair.status, 'worth');
+});
+
+test('status transitions categorize matched pairs and flag revision changes', () => {
+  const preference = skill().preference;
+  const neutral = { ...preference, direction: 'none' };
+  const worse = { ...preference, direction: 'worse', netWin: -1 };
+  const report = buildReport({
+    dashboard: { entries: [
+      entry('2026-10-10T00:00:00Z', skill({ skill: 'gained', preference: neutral })),
+      entry('2026-10-17T00:00:00Z', skill({ skill: 'gained' }), 'executor', 'judge', { id: 'commit-b' }),
+      entry('2026-10-10T00:00:00Z', skill({ skill: 'lost' })),
+      entry('2026-10-17T00:00:00Z', skill({ skill: 'lost', preference: neutral })),
+      entry('2026-10-10T00:00:00Z', skill({ skill: 'broke' })),
+      entry('2026-10-17T00:00:00Z', skill({ skill: 'broke', preference: worse })),
+      entry('2026-10-10T00:00:00Z', skill({ skill: 'stable' })),
+      entry('2026-10-17T00:00:00Z', skill({ skill: 'stable' })),
+    ] },
+    workflowRuns: [], windowEnd: '2026-10-21T17:00:00Z',
+  });
+  const transitions = report.comparison.statusTransitions;
+  assert.equal(transitions.matchedPairs, 4);
+  assert.equal(transitions.categories['new-regression'], 1);
+  assert.equal(transitions.categories['lost-benefit'], 1);
+  assert.equal(transitions.categories['gained-benefit'], 1);
+  assert.equal(transitions.categories.unchanged, 1);
+  assert.deepEqual(transitions.changes.map(change => [change.skill, change.category, change.revisionChanged]), [
+    ['broke', 'new-regression', false],
+    ['lost', 'lost-benefit', false],
+    ['gained', 'gained-benefit', true],
+  ]);
+  assert.equal(transitions.revisionChangedPairs, 1);
+});
+
+test('infrastructure issues list workflow causes with fixed tracking, then measurement gaps', () => {
+  const report = buildReport({
+    dashboard: { entries: [
+      entry('2026-10-10T00:00:00Z', skill(), 'old-executor'),
+      entry('2026-10-17T00:00:00Z', skill({ preference: { ...skill().preference, conclusive: false } })),
+    ] },
+    workflowRuns: [
+      { id: 1, created_at: '2026-10-17T00:00:00Z', conclusion: 'failure', html_url: 'https://github.com/dotnet/skills/actions/runs/1' },
+    ],
+    failedJobs: [
+      { runId: 1, messages: ['Could not resolve AGENTVIZ branch main'] },
+      { runId: 1, messages: ['No healthy Copilot PAT pool entry was found'] },
+      { runId: 1, messages: ['something new'] },
+    ],
+    windowEnd: '2026-10-21T17:00:00Z',
+  });
+  const items = report.infrastructureIssues.items;
+  assert.deepEqual(items.map(item => [item.kind, item.category]), [
+    ['workflow-failure', 'copilot-pool-exhausted'],
+    ['workflow-failure', 'replay-viewer-unavailable'],
+    ['workflow-failure', 'unclassified'],
+    ['measurement-gap', 'insufficient:measurement-incomplete'],
+    ['measurement-gap', 'missing-pairs'],
+    ['measurement-gap', 'nonconclusive-results'],
+  ]);
+  assert.deepEqual(items[1].tracking, { url: 'https://github.com/dotnet/skills/pull/1417', scope: 'fix' });
+  assert.equal(items[0].tracking, null);
+  assert.equal(items[2].tracking, null);
+  assert.equal(items[1].evidence, '1 failed job(s) in 1 of 1 scheduled run(s)');
+  assert.ok(items.every(item => item.impact));
 });
 
 test('week comparisons match full model pairs and separate new and missing coverage', () => {

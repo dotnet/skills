@@ -58,7 +58,9 @@ function reportParts(bytes) {
 function report(size = 23409) {
   const headings = [
     '### For week 2026-10-30 to 2026-11-06',
+    '### This week at a glance',
     '### High-level stats',
+    '### Progress on matched pairs',
     '### Evaluation run health',
     '### Most and least differentiated skills versus baseline',
     '### Cost of skills: tokens and time',
