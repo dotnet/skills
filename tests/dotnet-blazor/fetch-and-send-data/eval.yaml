@@ -475,6 +475,9 @@ stimuli:
       show its duplicate-email error beside the Email field and clear that error
       when the user edits the field? Explain the changes without editing files.
     graders:
+      - type: tool-calls
+        config:
+          disallowed: [edit, create, apply_patch]
       - type: prompt
     rubric:
       - Explains how to attach the duplicate-email error to the Email field and clear it on field edit without expanding into a general data-loading architecture

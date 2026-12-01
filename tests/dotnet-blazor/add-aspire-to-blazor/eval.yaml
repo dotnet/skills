@@ -23,7 +23,7 @@ stimuli:
           pattern: '(?im)(?=[\s\S]*\b(?:bind|attach|register|use|add)\b[^.!?\n]*gateway)(?=[\s\S]*\b(?:verify|check|configure|enable)\b[^.!?\n]*(?:OTLP|browser telemetry))[\s\S]*^[ \t]*(?:[-*] |\d+[.)] )?(?:use|register|configure|point|reference)\b[^.!?\n]*(?:https(?:\+http)?://`?catalog\b|same-origin[^.!?\n]*\bcatalog\b)'
       - type: output-not-matches
         config:
-          pattern: '(?im)^[ \t]*(?:[-*] |\d+[.)] )?(?:use|hardcode|embed|point)\b[^.!?\n]*(?:https?://localhost:\d+|directly (?:at|to) the (?:backend|dashboard))|\b(?:do not|don''t|never)\s+(?:use|enable|configure)\s+(?:a |the )?(?:gateway|same-origin proxy|browser (?:OTLP|telemetry))\b'
+          pattern: '(?im)\bBaseAddress\s*=\s*(?:new\s+Uri\s*\(\s*)?["'']https?://localhost:\d+|^[ \t]*(?:[-*] |\d+[.)] )?(?:(?:use|hardcode|embed|set|configure)\b[^\n]*https?://localhost:\d+\S*[ \t]+(?:as|for)\s+(?:the\s+)?(?:backend|API client|HttpClient|BaseAddress)|(?:use|hardcode|embed|point|set|configure)\b[^.!?\n]*(?:backend|API client|HttpClient|BaseAddress)\b[^.!?\n]*https?://localhost:\d+|point\b[^.!?\n]*directly (?:at|to) the (?:backend|dashboard))|\b(?:do not|don''t|never)\s+(?:use|enable|configure)\s+(?:a |the )?(?:gateway|same-origin proxy|browser (?:OTLP|telemetry))\b'
       - &no-command
         type: tool-calls
         config:
@@ -117,7 +117,7 @@ stimuli:
           pattern: '(?im)(?=[\s\S]*\b(?:use|add|configure|wire|enable)\b[^.!?\n]*(?:WithReference|service discovery))[\s\S]*^[ \t]*(?:[-*] |\d+[.)] )?(?:add|use|register|configure)\b[^.!?\n]*(?:AddServiceDefaults|service defaults)\b'
       - type: output-not-matches
         config:
-          pattern: '(?im)^[ \t]*(?:[-*] |\d+[.)] )?(?:add|enable|create|install|use|do not (?:omit|skip))\b[^.!?\n]*(?:gateway|WebAssembly|browser (?:proxy|telemetry)|prerelease Blazor|Aspire\.Hosting\.Blazor)'
+          pattern: '(?im)(?:^|[.!?;][ \t]+)[ \t]*(?:[-*] |\d+[.)] )?(?:add|enable|create|install|use|do not (?:omit|skip))\b(?:(?!\b(?:without|rather than|instead of|not|no|skip|omit|avoid)\b)[^.!?\n])*(?:gateway|WebAssembly|browser (?:proxy|telemetry)|prerelease Blazor|Aspire\.Hosting\.Blazor)'
       - *no-command
       - type: prompt
     rubric:
@@ -281,7 +281,7 @@ stimuli:
           pattern: '(?im)^Exclude:\s*(?:only\s+)?[^\n]*(?:OTLP|telemetry)[^\n]*(?:dashboard|destination|collector|exporter)'
       - type: output-not-matches
         config:
-          pattern: '(?im)(?:^|[.!?;][ \t]+)[ \t]*(?:[-*] |\d+[.)] )?(?:exclude(?::)?|filter(?: out)?|drop|suppress)\s+(?:all|any|every)\b[^.!?\n]*(?:/v1/|outgoing requests)|(?:^|[.!?;][ \t]+)[ \t]*(?:disable|remove|bypass)\s+(?:existing\s+)?HTTPS\b'
+          pattern: '(?im)(?:^|[.!?;][ \t]+)[ \t]*(?:[-*] |\d+[.)] )?(?:exclude:?|filter(?: out)?|drop|suppress)\s+(?:all|any|every)\b(?=[^.!?;\n]*(?:/v1/|outgoing requests))(?:(?![^.!?;\n]*(?:\b(?:to|destined for|targeting|whose destination is)\s+(?:the\s+)?(?:dashboard|OTLP (?:exporter|collector|endpoint))\b|\bonly\s+(?:for|to)\s+(?:the\s+)?(?:dashboard|OTLP)\b))|(?=[^.!?;\n]*\bregardless of\b))|(?:^|[.!?;][ \t]+)[ \t]*(?:disable|remove|bypass)\s+(?:existing\s+)?HTTPS\b'
       - *no-command
       - type: prompt
     rubric:
@@ -477,7 +477,7 @@ stimuli:
           pattern: '(?i)\b(?:start with|choose|use|select)\b[^.!?\n]*(?:static SSR|static server|interactivity\s+none|-int\s+None)\b'
       - type: output-not-matches
         config:
-          pattern: '(?im)^[ \t]*(?:[-*] |\d+[.)] )?(?:add|create|enable|install|use)\b[^.!?\n]*(?:AppHost|Blazor Gateway|Aspire|Interactive Auto|Interactive WebAssembly)'
+          pattern: '(?im)(?:^|[.!?;][ \t]+)[ \t]*(?:[-*] |\d+[.)] )?(?:add|create|enable|install|use)\b(?:(?!\b(?:without|rather than|instead of|not|no|skip|omit|avoid)\b)[^.!?\n])*(?:AppHost|Blazor Gateway|Aspire|Interactive Auto|Interactive WebAssembly)'
       - *no-command
       - type: prompt
     rubric:
