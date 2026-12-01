@@ -8,6 +8,7 @@ const RANKING_SIZE = 5;
 const MIN_POWERED_RESULTS_FOR_RANKING = 5;
 const BELOW_BASELINE_THRESHOLD = -0.05;
 const MAX_RUN_REFERENCES = 14;
+const MIN_PAIRED_SCENARIOS_FOR_COST_RANKING = 5;
 
 function parseArgs(args) {
   const values = {};
@@ -122,6 +123,25 @@ function weightedMetric(records, arm, field) {
   };
 }
 
+function overheadRatio(treatment, baseline) {
+  if (treatment === null || baseline === null || !(baseline > 0)) return null;
+  return (treatment - baseline) / baseline;
+}
+
+function activationRate(records) {
+  let fired = 0;
+  let trials = 0;
+  for (const record of records) {
+    const n = Number(record.skill.treatment?.n);
+    const activations = Number(record.skill.activationFired);
+    if (n > 0 && Number.isFinite(activations)) {
+      fired += Math.min(activations, n);
+      trials += n;
+    }
+  }
+  return ratio(fired, trials);
+}
+
 function deduplicateMetricRecords(records) {
   const unique = new Map();
   for (const [index, record] of records.entries()) {
@@ -182,6 +202,11 @@ function aggregateSkill(records) {
   const baselineTime = weightedMetric(metricRecords, 'baseline', 'timeMs');
   const treatmentTokens = weightedMetric(metricRecords, 'treatment', 'tokens');
   const baselineTokens = weightedMetric(metricRecords, 'baseline', 'tokens');
+  const tokenSplit = arm => ({
+    input: round(weightedMetric(metricRecords, arm, 'tokensIn').value, 1),
+    output: round(weightedMetric(metricRecords, arm, 'tokensOut').value, 1),
+    cacheRead: round(weightedMetric(metricRecords, arm, 'cacheRead').value, 1),
+  });
   const statuses = [...new Set(records.map(record => classify(record.skill)))].sort();
   const models = [...new Set(records.map(record => record.model).filter(Boolean))].sort();
   const judgeModels = [...new Set(records.map(record => record.judgeModel).filter(Boolean))].sort();
@@ -254,6 +279,11 @@ function aggregateSkill(records) {
     averageBaselineDurationMs: round(baselineTime.value, 1),
     averageTreatmentTokens: round(treatmentTokens.value, 1),
     averageBaselineTokens: round(baselineTokens.value, 1),
+    treatmentTokenSplit: tokenSplit('treatment'),
+    baselineTokenSplit: tokenSplit('baseline'),
+    tokenOverheadRatio: round(overheadRatio(treatmentTokens.value, baselineTokens.value)),
+    durationOverheadRatio: round(overheadRatio(treatmentTime.value, baselineTime.value)),
+    activationRate: round(activationRate(metricRecords)),
     pairedScenarioCount: treatmentTime.n,
     models,
     judgeModels,
@@ -329,6 +359,42 @@ function rankingEntry(skill) {
     preferenceLossResults: skill.preferenceLossResults,
     activationFailures: skill.activationFailures,
     publishedInvalidResults: skill.publishedInvalidResults,
+    tokenOverheadRatio: skill.tokenOverheadRatio,
+    durationOverheadRatio: skill.durationOverheadRatio,
+  };
+}
+
+function costEntry(skill) {
+  return {
+    plugin: skill.plugin,
+    skill: skill.skill,
+    pairedScenarioCount: skill.pairedScenarioCount,
+    averageTreatmentTokens: skill.averageTreatmentTokens,
+    averageBaselineTokens: skill.averageBaselineTokens,
+    tokenOverheadRatio: skill.tokenOverheadRatio,
+    averageTreatmentDurationMs: skill.averageTreatmentDurationMs,
+    averageBaselineDurationMs: skill.averageBaselineDurationMs,
+    durationOverheadRatio: skill.durationOverheadRatio,
+    passRateLift: skill.passRateLift,
+    activationRate: skill.activationRate,
+  };
+}
+
+function rankCost(allSkills) {
+  const costed = allSkills.filter(skill =>
+    skill.pairedScenarioCount >= MIN_PAIRED_SCENARIOS_FOR_COST_RANKING
+    && skill.tokenOverheadRatio !== null);
+  return {
+    highestTokenOverhead: [...costed]
+      .sort((left, right) =>
+        right.tokenOverheadRatio - left.tokenOverheadRatio || compareSkillNames(left, right))
+      .slice(0, RANKING_SIZE)
+      .map(costEntry),
+    lowestTokenOverhead: [...costed]
+      .sort((left, right) =>
+        left.tokenOverheadRatio - right.tokenOverheadRatio || compareSkillNames(left, right))
+      .slice(0, RANKING_SIZE)
+      .map(costEntry),
   };
 }
 
@@ -457,6 +523,11 @@ function aggregateWindow(entries, startMs, endMs) {
     averageBaselineDurationMs: overall.averageBaselineDurationMs,
     averageTreatmentTokens: overall.averageTreatmentTokens,
     averageBaselineTokens: overall.averageBaselineTokens,
+    treatmentTokenSplit: overall.treatmentTokenSplit,
+    baselineTokenSplit: overall.baselineTokenSplit,
+    tokenOverheadRatio: overall.tokenOverheadRatio,
+    durationOverheadRatio: overall.durationOverheadRatio,
+    activationRate: overall.activationRate,
     metricObservationCount: overall.metricObservationCount,
     pairedScenarioCount: overall.pairedScenarioCount,
     plugins,
@@ -493,6 +564,7 @@ function aggregateWindow(entries, startMs, endMs) {
           left.publishedResultReliabilityRate - right.publishedResultReliabilityRate)
         .slice(0, 10),
       ...rankSkills(allSkills),
+      ...rankCost(allSkills),
     },
   };
 }
@@ -640,6 +712,8 @@ function buildReport({ dashboard, workflowRuns, windowEnd, failedJobs }) {
         `Rankings use skills with at least ${MIN_POWERED_RESULTS_FOR_RANKING} conclusive, sufficiently powered results. Most differentiated sorts by differentiation rate, then differentiated count, then pass-rate lift, and excludes skills with any completion regression or preference loss (listed separately). Least differentiated sorts by differentiation rate ascending, then pass-rate lift ascending. Treatment below baseline lists skills with pass-rate lift at or below ${BELOW_BASELINE_THRESHOLD * 100} percentage points. Rankings mix judge models.`,
       resourceDeduplication:
         'Resource metrics remove judge views with the same plugin, skill, executor model, and stable evaluation execution ID. Legacy entries without an execution ID remain separate.',
+      resourceOverhead:
+        `Average tokens and wall-clock time per trial with the skill (treatment) and without it (baseline), weighted by trial count. Overhead ratio is (treatment - baseline) / baseline; positive means the skill used more. Tokens include input (with cache reads) and output. Cost rankings use skills with at least ${MIN_PAIRED_SCENARIOS_FOR_COST_RANKING} paired trials. Activation rate is treatment trials where the skill was loaded divided by treatment trials.`,
       aiCredits:
         'Unavailable: official evaluation CI does not emit authoritative AI Credits. Token telemetry is reported without estimating credits.',
       failureCauses:

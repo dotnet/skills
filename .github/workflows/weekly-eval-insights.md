@@ -239,6 +239,7 @@ safe-outputs:
                 "### High-level stats",
                 "### Evaluation run health",
                 "### Most and least differentiated skills versus baseline",
+                "### Cost of skills: tokens and time",
                 "### Executive insights",
                 "### Recommendations",
                 "### Trends",
@@ -648,8 +649,9 @@ Do not invent causes from job names.
 Explain in one sentence that baseline is the same task run without the skill,
 and that differentiation rate is differentiated results divided by conclusive
 results. Then give compact tables with skill (plugin/skill), differentiation
-rate, treatment pass rate, baseline pass rate, and pass-rate lift in
-percentage points:
+rate, treatment pass rate, baseline pass rate, pass-rate lift in percentage
+points, and token and time overhead (`tokenOverheadRatio`,
+`durationOverheadRatio`) as signed percentages:
 
 - **Most differentiated**: `current.signals.mostDifferentiated`, in order.
 - **Excluded despite high differentiation**: up to three entries from
@@ -663,6 +665,30 @@ percentage points:
 Then list the skills in `current.signals.insufficientEvidence` on one line as
 insufficient evidence. State that rankings mix judge models and use the minimum
 sample size from the metric contract.
+
+### Cost of skills: tokens and time
+
+Explain in one sentence that this section compares the resources a task uses
+with the skill (treatment) and without it (baseline), and that a skill is
+worth its cost when its pass-rate lift justifies its overhead. Then give:
+
+- a compact table for the prior and current windows: average tokens per trial
+  for treatment and baseline, the input, output, and cache-read split from
+  `treatmentTokenSplit` and `baselineTokenSplit`, token overhead, average time
+  per trial in seconds for treatment and baseline, time overhead, and
+  activation rate
+- a GitHub-renderable fenced `mermaid` `xychart-beta` bar chart of token
+  overhead and time overhead in percent for the prior and current windows,
+  with a zero baseline that shows savings as negative values
+- **Highest token overhead**: `current.signals.highestTokenOverhead`, in order
+- **Lowest token overhead**: `current.signals.lowestTokenOverhead`, in order
+
+Each ranking table has skill, paired trials, treatment and baseline tokens,
+token overhead, treatment and baseline seconds, time overhead, and pass-rate
+lift in percentage points. Mark a skill with high overhead and pass-rate lift
+at or below zero as a candidate for trimming, and a skill with negative
+overhead and positive lift as efficient. Report tokens, not cost; never
+convert tokens to AI Credits or dollars.
 
 ### Executive insights
 
@@ -694,7 +720,7 @@ Group by plugin. For every skill with evidence in the current window, include:
 - treatment pass rate
 - differentiation rate
 - average treatment duration
-- token use
+- token use and token overhead versus baseline
 - published-result reliability
 - key status such as consistently differentiating, flaky, invalid,
   model-sensitive, consistently passing, underpowered, timeout, activation

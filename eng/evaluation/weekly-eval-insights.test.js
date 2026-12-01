@@ -660,3 +660,39 @@ test('skill rankings exclude regressions and require enough powered results', ()
   assert.deepEqual(names(report.current.signals.treatmentBelowBaseline), ['worse']);
   assert.deepEqual(names(report.current.signals.insufficientEvidence), ['sparse']);
 });
+
+test('resource overhead compares treatment with baseline and ranks by token overhead', () => {
+  const heavy = skill({
+    skill: 'heavy',
+    activationFired: 8,
+    baseline: { n: 10, timeMs: 1000, tokens: 100, tokensIn: 90, tokensOut: 10, cacheRead: 40 },
+    treatment: { n: 10, timeMs: 1500, tokens: 150, tokensIn: 130, tokensOut: 20, cacheRead: 60 },
+  });
+  const lean = skill({ skill: 'lean', activationFired: 10 });
+  const sparse = skill({
+    skill: 'sparse',
+    baseline: { n: 4, timeMs: 1000, tokens: 100 },
+    treatment: { n: 4, timeMs: 1000, tokens: 400 },
+  });
+  const report = buildReport({
+    dashboard: {
+      entries: [
+        entry('2026-10-17T00:00:00Z', heavy),
+        entry('2026-10-17T00:00:00Z', lean),
+        entry('2026-10-17T00:00:00Z', sparse),
+      ],
+    },
+    workflowRuns: [],
+    windowEnd: '2026-10-21T17:00:00Z',
+  });
+
+  const result = report.current.plugins[0].skills.find(item => item.skill === 'heavy');
+  assert.equal(result.tokenOverheadRatio, 0.5);
+  assert.equal(result.durationOverheadRatio, 0.5);
+  assert.equal(result.activationRate, 0.8);
+  assert.deepEqual(result.treatmentTokenSplit, { input: 130, output: 20, cacheRead: 60 });
+  assert.equal(report.current.plugins[0].skills.find(item => item.skill === 'lean').tokenOverheadRatio, -0.2);
+  assert.deepEqual(report.current.signals.highestTokenOverhead.map(item => item.skill), ['heavy', 'lean']);
+  assert.deepEqual(report.current.signals.lowestTokenOverhead.map(item => item.skill), ['lean', 'heavy']);
+  assert.equal(typeof report.current.tokenOverheadRatio, 'number');
+});

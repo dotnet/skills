@@ -61,6 +61,7 @@ function report(size = 23409) {
     '### High-level stats',
     '### Evaluation run health',
     '### Most and least differentiated skills versus baseline',
+    '### Cost of skills: tokens and time',
     '### Executive insights',
     '### Recommendations',
     '### Trends',
