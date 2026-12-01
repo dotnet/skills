@@ -128,18 +128,19 @@ function overheadRatio(treatment, baseline) {
   return (treatment - baseline) / baseline;
 }
 
+// Denominator is scenarios expected to activate, so dormant scenarios and missing cost telemetry do not skew the rate.
 function activationRate(records) {
   let fired = 0;
-  let trials = 0;
+  let expected = 0;
   for (const record of records) {
-    const n = Number(record.skill.treatment?.n);
+    const expectedCount = Number(record.skill.activationExpected);
     const activations = Number(record.skill.activationFired);
-    if (n > 0 && Number.isFinite(activations)) {
-      fired += Math.min(activations, n);
-      trials += n;
+    if (expectedCount > 0 && Number.isFinite(activations)) {
+      fired += Math.min(Math.max(activations, 0), expectedCount);
+      expected += expectedCount;
     }
   }
-  return ratio(fired, trials);
+  return ratio(fired, expected);
 }
 
 function deduplicateMetricRecords(records) {
@@ -569,12 +570,18 @@ function aggregateWindow(entries, startMs, endMs) {
   };
 }
 
-// Ordered: the probe message contains "non-rate-limit", so it must match before rate limits.
+// Ordered: the probe message contains "non-rate-limit", and the pool-exhaustion message lists
+// rate limiting only as one possible cause, so both must match before explicit rate limits.
 const FAILURE_CATEGORIES = [
   {
     category: 'judge-availability-probe',
     description: 'A Copilot token failed the judge model availability probe with a non-rate-limit error.',
     pattern: /availability probe/i,
+  },
+  {
+    category: 'copilot-pool-exhausted',
+    description: 'No Copilot token in the pool was healthy: tokens lacked model access, were unavailable, were rate-limited, or timed out.',
+    pattern: /No healthy Copilot PAT pool entry was found/i,
   },
   {
     category: 'rate-limit',
@@ -713,7 +720,7 @@ function buildReport({ dashboard, workflowRuns, windowEnd, failedJobs }) {
       resourceDeduplication:
         'Resource metrics remove judge views with the same plugin, skill, executor model, and stable evaluation execution ID. Legacy entries without an execution ID remain separate.',
       resourceOverhead:
-        `Average tokens and wall-clock time per trial with the skill (treatment) and without it (baseline), weighted by trial count. Overhead ratio is (treatment - baseline) / baseline; positive means the skill used more. Tokens include input (with cache reads) and output. Cost rankings use skills with at least ${MIN_PAIRED_SCENARIOS_FOR_COST_RANKING} paired trials. Activation rate is treatment trials where the skill was loaded divided by treatment trials.`,
+        `Average tokens and wall-clock time per trial with the skill (treatment) and without it (baseline), weighted by trial count. Overhead ratio is (treatment - baseline) / baseline; positive means the skill used more. Tokens include input (with cache reads) and output. Cost rankings use skills with at least ${MIN_PAIRED_SCENARIOS_FOR_COST_RANKING} paired trials. Activation rate is scenarios where the skill was loaded divided by scenarios where it was expected to load; scenarios where the skill should stay dormant are excluded.`,
       aiCredits:
         'Unavailable: official evaluation CI does not emit authoritative AI Credits. Token telemetry is reported without estimating credits.',
       failureCauses:

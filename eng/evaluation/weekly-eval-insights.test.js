@@ -583,6 +583,10 @@ test('failure classification checks the judge probe before rate limits', () => {
     classifyFailedJob(['Copilot PAT pool entry 4 failed its availability probe with an unexpected non-rate-limit error']),
     'judge-availability-probe',
   );
+  assert.equal(
+    classifyFailedJob(['No healthy Copilot PAT pool entry was found; configured entries were rate-limited or timed out']),
+    'copilot-pool-exhausted',
+  );
   assert.equal(classifyFailedJob(['Request was rate limited (429)']), 'rate-limit');
   assert.equal(classifyFailedJob(['Process completed with exit code 1.']), 'unclassified');
   assert.equal(classifyFailedJob([]), 'unclassified');
@@ -664,11 +668,12 @@ test('skill rankings exclude regressions and require enough powered results', ()
 test('resource overhead compares treatment with baseline and ranks by token overhead', () => {
   const heavy = skill({
     skill: 'heavy',
+    activationExpected: 10,
     activationFired: 8,
     baseline: { n: 10, timeMs: 1000, tokens: 100, tokensIn: 90, tokensOut: 10, cacheRead: 40 },
     treatment: { n: 10, timeMs: 1500, tokens: 150, tokensIn: 130, tokensOut: 20, cacheRead: 60 },
   });
-  const lean = skill({ skill: 'lean', activationFired: 10 });
+  const lean = skill({ skill: 'lean', activationExpected: 10, activationFired: 10 });
   const sparse = skill({
     skill: 'sparse',
     baseline: { n: 4, timeMs: 1000, tokens: 100 },
@@ -695,4 +700,30 @@ test('resource overhead compares treatment with baseline and ranks by token over
   assert.deepEqual(report.current.signals.highestTokenOverhead.map(item => item.skill), ['heavy', 'lean']);
   assert.deepEqual(report.current.signals.lowestTokenOverhead.map(item => item.skill), ['lean', 'heavy']);
   assert.equal(typeof report.current.tokenOverheadRatio, 'number');
+});
+
+test('activation rate uses expected activations, not paired cost telemetry', () => {
+  const report = buildReport({
+    dashboard: {
+      entries: [
+        entry('2026-10-17T00:00:00Z', skill({
+          skill: 'partial-telemetry',
+          activationExpected: 10,
+          activationFired: 8,
+          treatment: { n: 5, timeMs: 800, tokens: 80 },
+        })),
+        entry('2026-10-17T00:00:00Z', skill({
+          skill: 'dormant-only',
+          activationExpected: 0,
+          activationFired: 0,
+        })),
+      ],
+    },
+    workflowRuns: [],
+    windowEnd: '2026-10-21T17:00:00Z',
+  });
+  const find = name => report.current.plugins[0].skills.find(item => item.skill === name);
+
+  assert.equal(find('partial-telemetry').activationRate, 0.8);
+  assert.equal(find('dormant-only').activationRate, null);
 });
