@@ -48,8 +48,7 @@ Classify scope **before editing**:
   files the change touched, unless the user asked for broad or comprehensive
   tests. For focused .NET own-change work, follow `test-code-changes` (when
   available) for placement, the request inventory and diff sweep, the final
-  run, its single coverage review (which may use one reviewer sub-agent), and
-  the handoff.
+  run, and the handoff.
 
 For either scope, run the narrowest relevant test command to a clean exit
 unless the user says not to run tests. For own-change tests, that narrow run is
@@ -327,9 +326,8 @@ Do not report completion until all of these are true:
 5. Review the generated tests for behavior gaps and weak assertions. On a broad
    scope, invoke `test-gap-analysis` and `assertion-quality` when available and
    record the findings and fixes in `<TESTAGENT_DIR>/status.md`. On a focused scope,
-   re-read each generated assertion against the source inline. For behavior gaps,
-   use the single coverage review in `test-code-changes` step 9 when applicable;
-   otherwise check inline without spawning extra passes.
+   do the equivalent review inline — re-read each generated assertion against
+   the source — without spawning extra passes.
 
 The final response must provide requirement-by-requirement evidence in the
 handoff format specified in the execution contract above.

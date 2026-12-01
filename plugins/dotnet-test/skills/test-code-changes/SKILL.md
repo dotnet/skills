@@ -173,28 +173,12 @@ project:
   `dotnet test --project <test.csproj>` when `global.json` selects native Microsoft.Testing.Platform
   mode.
 
-### 9. Review coverage once
-
-Skip this for non-behavioral changes and when the change has one condition with an obvious test.
-Otherwise, after step 8's in-scope tests pass:
-
-1. If a sub-agent or task tool is available and permitted, start one fresh reviewer and give it the
-   request text, task-owned production and test diffs (including new files), and relevant existing
-   tests. Exclude pre-task edits from this input. Ask it to check each request item and changed
-   behavior against those assertions and list the uncovered ones, citing the request sentence or
-   diff hunk. It judges coverage only: no edits, no test runs, no further delegation.
-2. Without one, run the same check yourself: re-read the request and the diffs from the top as if
-   someone else wrote them, rather than re-reading your coverage list.
-3. Add a test for each confirmed gap, or a `Not covered` line with its reason. For edits from this
-   review, repeat step 8's final run only if build or test inputs changed; otherwise reuse its
-   result. Don't start a second review.
-
 ## Handoff
 
-Build the requirement coverage list during steps 3 and 5, not at the end. Update it with any
-step 9 findings. An item without a test is a test to add now or a `Not covered` line with its
-reason. Use one line per distinct item; if the request and diff describe the same behavior,
-list it once. A one-condition fix usually needs two lines: the changed case and its contrast.
+Build the requirement coverage list during steps 3 and 5, not at the end. An item without a test
+is a test to add now or a `Not covered` line with its reason. Use one line per distinct item; if
+the request and diff describe the same behavior, list it once. A one-condition fix usually needs
+two lines: the changed case and its contrast.
 
 Before the handoff, check `git status` and make sure no scratch files, probe scripts or `.received`
 files from this task remain. End the final message with this block, even after a prose summary. If
@@ -224,5 +208,5 @@ failing phase and its first error.
 - Don't add test packages beyond what the new test needs; reuse the repository's test framework.
 - If `code-testing` also loads, use it for test design. Unless the user asked for broad or
   comprehensive tests, keep tests for this change focused and use this skill for placement, the
-  request inventory and diff sweep, the final run, the coverage review and the handoff. Without
-  `code-testing`, apply these rules alone.
+  request inventory and diff sweep, the final run and the handoff. Without `code-testing`, apply
+  these rules alone.
