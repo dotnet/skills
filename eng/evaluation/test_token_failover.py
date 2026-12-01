@@ -2180,6 +2180,7 @@ None found.
                 if key.startswith("github/gh-aw-actions/")
             },
             {
+                f"github/gh-aw-actions/setup@{setup_sha}": setup_sha,
                 "github/gh-aw-actions/setup-cli@v1.2.2": setup_sha,
             },
             "cached gh-aw action annotations must preserve the explicit SHA pins",
