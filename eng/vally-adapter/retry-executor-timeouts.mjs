@@ -48,8 +48,10 @@ const { values: opts } = parseArgs({
     summary: { type: "string" },
     vally: { type: "string", default: "npx @microsoft/vally-cli" },
     workers: { type: "string", default: "5" },
-    "max-groups": { type: "string", default: "3" },
+    "max-groups": { type: "string", default: "6" },
     "max-attempts-per-group": { type: "string", default: "2" },
+    "systemic-slot-ratio": { type: "string", default: "0.5" },
+    "time-budget-minutes": { type: "string", default: "0" },
     help: { type: "boolean", default: false },
   },
   strict: true,
@@ -69,15 +71,25 @@ if (
 
 Retries only trial-result records with a recognized transient executor failure.
 Each affected eval/variant group is rerun up to the configured bounded attempt
-limit. Successful first-attempt and recovered slots are never replaced, and
+limit. When more groups are affected than the group budget allows, whole evals
+are retried in priority order (most failed slots first, then cheapest rerun)
+and the rest stay unresolved. Recovery is skipped as systemic only when the
+groups exceed the budget and the failed slots exceed the configured share of
+all baseline and skilled slots.
+Successful first-attempt and recovered slots are never replaced, and
 unresolved retries remain errors for the adapter gate.
 
 Options:
   --vally "<cmd>"                Vally CLI invocation (default: npx @microsoft/vally-cli)
   --workers <n>                  Workers for each targeted retry (default: 5)
-  --max-groups <n>               Maximum eval/variant groups to retry (default: 3)
+  --max-groups <n>               Maximum eval/variant groups to retry (default: 6)
   --max-attempts-per-group <n>   Maximum targeted retry passes per group (default: 2;
                                  recorded as total attempts 2 and 3)
+  --systemic-slot-ratio <r>      Above the group budget, skip recovery when failed slots
+                                 exceed this share of all baseline and skilled slots
+                                 (default: 0.5)
+  --time-budget-minutes <n>      Do not start a retry pass after this budget; 0 means
+                                 no budget (default: 0)
   --help                         Show this help`);
   process.exit(opts.help ? 0 : 1);
 }
@@ -280,6 +292,54 @@ function writeSummary(summary, path) {
   renameSync(temporary, path);
 }
 
+function countPendingSlots(group) {
+  return loadJsonl(group.resultsFile).filter(
+    (record) => isRetryableExecutorFailure(record) && evalFileOf(record) === group.evalFile,
+  ).length;
+}
+
+function countTrialSlots(resultsFile, evalFile) {
+  return loadJsonl(resultsFile).filter(
+    (record) =>
+      record?.type === "trial-result" &&
+      (evalFile === undefined || evalFileOf(record) === evalFile),
+  ).length;
+}
+
+/**
+ * Select whole evals within the group budget. A comparison needs both arms,
+ * so retrying one arm of an eval whose other arm also failed recovers nothing.
+ */
+function selectRetryGroups(groups, maxGroups) {
+  const byEval = new Map();
+  for (const group of groups) {
+    if (!byEval.has(group.evalFile)) byEval.set(group.evalFile, []);
+    byEval.get(group.evalFile).push(group);
+  }
+  const buckets = [...byEval.entries()].map(([evalFile, members]) => ({
+    evalFile,
+    members,
+    pendingSlotCount: members.reduce((sum, group) => sum + group.pendingSlotCount, 0),
+    trialSlotCount: members.reduce((sum, group) => sum + group.trialSlotCount, 0),
+  }));
+  buckets.sort(
+    (left, right) =>
+      right.pendingSlotCount - left.pendingSlotCount ||
+      left.trialSlotCount - right.trialSlotCount ||
+      left.evalFile.localeCompare(right.evalFile),
+  );
+  const selected = [];
+  const deferred = [];
+  for (const bucket of buckets) {
+    if (selected.length + bucket.members.length <= maxGroups) {
+      selected.push(...bucket.members);
+    } else {
+      deferred.push(...bucket.members);
+    }
+  }
+  return { selected, deferred };
+}
+
 function countUnresolvedSlots(groups) {
   return groups.reduce(
     (count, group) =>
@@ -293,45 +353,79 @@ function countUnresolvedSlots(groups) {
 }
 
 function retryExecutorTimeouts(config) {
-  const groups = findRetryGroups(config.experimentDir);
-  const plannedSlotCount = groups.reduce(
-    (count, group) =>
-      count +
-      loadJsonl(group.resultsFile).filter(
-        (record) =>
-          isRetryableExecutorFailure(record) && evalFileOf(record) === group.evalFile,
-      ).length,
-    0,
-  );
+  const startedAt = Date.now();
+  const timeBudgetMs = (config.timeBudgetMinutes ?? 0) * 60_000;
+  const maxGroups = config.maxGroups ?? 6;
+  const systemicSlotRatio = config.systemicSlotRatio ?? 0.5;
+  const groups = findRetryGroups(config.experimentDir).map((group, index) => ({
+    ...group,
+    index,
+    pendingSlotCount: countPendingSlots(group),
+    trialSlotCount: countTrialSlots(group.resultsFile, group.evalFile),
+  }));
+  const plannedSlotCount = groups.reduce((count, group) => count + group.pendingSlotCount, 0);
+  const totalSlotCount = [...REQUIRED_VARIANTS].reduce((count, variant) => {
+    const resultsFile = join(config.experimentDir, variant, "results.jsonl");
+    return count + (existsSync(resultsFile) ? countTrialSlots(resultsFile) : 0);
+  }, 0);
   const summary = {
     schemaVersion: 1,
-    maxGroups: config.maxGroups,
+    maxGroups,
     maxAttemptsPerGroup: config.maxAttemptsPerGroup,
+    systemicSlotRatio,
+    timeBudgetMinutes: config.timeBudgetMinutes ?? 0,
     plannedGroupCount: groups.length,
     plannedSlotCount,
+    totalSlotCount,
+    selectedGroupCount: 0,
+    deferredGroups: [],
     attemptedGroupCount: 0,
     attemptedRetryCount: 0,
     recoveredSlotCount: 0,
     unresolvedSlotCount: plannedSlotCount,
     skippedReason: null,
+    timeBudgetExhausted: false,
     activeAttempt: null,
     attempts: [],
   };
   writeSummary(summary, config.summary);
 
-  if (groups.length > config.maxGroups) {
+  // A small failure set stays within the group budget and is always retried.
+  // Above the budget, only a large share of failed slots indicates an outage.
+  if (groups.length > maxGroups && plannedSlotCount > totalSlotCount * systemicSlotRatio) {
     summary.skippedReason =
-      `Found ${groups.length} transient executor failure groups, above the recovery limit of ` +
-      `${config.maxGroups}; treating this as a systemic failure.`;
+      `Found ${groups.length} transient executor failure groups with ${plannedSlotCount} of ` +
+      `${totalSlotCount} slots failed, above the systemic share of ${systemicSlotRatio}; ` +
+      "treating this as a systemic failure.";
     console.warn(summary.skippedReason);
   } else {
-    for (const [index, group] of groups.entries()) {
-      let groupAttempted = false;
-      for (
-        let retryAttempt = 2;
-        retryAttempt < 2 + config.maxAttemptsPerGroup;
-        retryAttempt++
-      ) {
+    const { selected, deferred } = selectRetryGroups(groups, maxGroups);
+    summary.selectedGroupCount = selected.length;
+    summary.deferredGroups = deferred.map((group) => ({
+      variant: group.variant,
+      evalFile: group.evalFile,
+      pendingSlotCount: group.pendingSlotCount,
+      reason: `group budget of ${maxGroups} reached`,
+    }));
+    if (deferred.length > 0) {
+      console.warn(
+        `Found ${groups.length} transient executor failure groups; retrying ` +
+          `${selected.length} within the budget of ${maxGroups} and leaving ` +
+          `${deferred.length} unresolved.`,
+      );
+    }
+    writeSummary(summary, config.summary);
+
+    // Run every first pass before any second pass: a first pass recovers the
+    // most slots per minute when the time budget is tight.
+    const attemptedGroups = new Set();
+    const lastDurationMs = new Map();
+    passes: for (
+      let retryAttempt = 2;
+      retryAttempt < 2 + config.maxAttemptsPerGroup;
+      retryAttempt++
+    ) {
+      for (const group of selected) {
         const pendingSlots = loadJsonl(group.resultsFile)
           .filter(
             (record) =>
@@ -339,11 +433,24 @@ function retryExecutorTimeouts(config) {
               evalFileOf(record) === group.evalFile,
           )
           .map(slotKey);
-        if (pendingSlots.length === 0) break;
+        if (pendingSlots.length === 0) continue;
 
-        if (!groupAttempted) {
+        const elapsedMs = Date.now() - startedAt;
+        if (
+          timeBudgetMs > 0 &&
+          elapsedMs + (lastDurationMs.get(group) ?? 0) >= timeBudgetMs
+        ) {
+          summary.timeBudgetExhausted = true;
+          console.warn(
+            `Executor retry time budget of ${config.timeBudgetMinutes} minutes reached; ` +
+              "remaining slots stay unresolved.",
+          );
+          break passes;
+        }
+
+        if (!attemptedGroups.has(group)) {
           summary.attemptedGroupCount++;
-          groupAttempted = true;
+          attemptedGroups.add(group);
         }
         summary.activeAttempt = {
           variant: group.variant,
@@ -357,7 +464,9 @@ function retryExecutorTimeouts(config) {
           `Retrying transient executor failure for ${group.variant}/${group.evalFile} ` +
             `(attempt ${retryAttempt})`,
         );
-        const attempt = runRetry(group, index, retryAttempt, config);
+        const attemptStartedAt = Date.now();
+        const attempt = runRetry(group, group.index, retryAttempt, config);
+        lastDurationMs.set(group, Date.now() - attemptStartedAt);
         summary.attempts.push(attempt);
         summary.recoveredSlotCount += attempt.recoveredSlots.length;
         summary.unresolvedSlotCount = countUnresolvedSlots(groups);
@@ -381,6 +490,8 @@ if (isMain) {
     const workers = Number(opts.workers);
     const maxGroups = Number(opts["max-groups"]);
     const maxAttemptsPerGroup = Number(opts["max-attempts-per-group"]);
+    const systemicSlotRatio = Number(opts["systemic-slot-ratio"]);
+    const timeBudgetMinutes = Number(opts["time-budget-minutes"]);
     if (!Number.isInteger(workers) || workers < 1) {
       throw new Error("--workers must be a positive integer");
     }
@@ -389,6 +500,12 @@ if (isMain) {
     }
     if (!Number.isInteger(maxAttemptsPerGroup) || maxAttemptsPerGroup < 1) {
       throw new Error("--max-attempts-per-group must be a positive integer");
+    }
+    if (!Number.isFinite(systemicSlotRatio) || systemicSlotRatio <= 0 || systemicSlotRatio > 1) {
+      throw new Error("--systemic-slot-ratio must be greater than 0 and at most 1");
+    }
+    if (!Number.isFinite(timeBudgetMinutes) || timeBudgetMinutes < 0) {
+      throw new Error("--time-budget-minutes must be zero or a positive number");
     }
     retryExecutorTimeouts({
       experimentFile: resolve(opts["experiment-file"]),
@@ -399,6 +516,8 @@ if (isMain) {
       workers,
       maxGroups,
       maxAttemptsPerGroup,
+      systemicSlotRatio,
+      timeBudgetMinutes,
     });
   } catch (error) {
     console.error(`Error: ${error instanceof Error ? error.message : String(error)}`);
@@ -411,4 +530,5 @@ export {
   isRetryableExecutorFailure,
   mergeRetryRecords,
   retryExecutorTimeouts,
+  selectRetryGroups,
 };

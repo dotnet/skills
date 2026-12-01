@@ -252,9 +252,12 @@ cannot fall back to a stale prior run.
 The recovery summary is updated around each retry, so an outer watchdog can
 terminate a stuck pass without erasing the completed recovery audit trail.
 
-The retry is limited to three affected eval/variant groups per matrix leg. More
-groups indicate a systemic failure, so the workflow skips recovery and fails
-closed instead of multiplying load. `executor-retry-summary.json` and each
+The retry is limited to six eval/variant groups per matrix leg. When more groups
+are affected, whole evals are retried in priority order (most failed slots
+first, then the cheapest rerun) and the rest stay measurement-invalid. Recovery
+is skipped as a systemic failure only when more than six groups are affected and
+more than half of all baseline and skilled slots failed. All first passes run
+before any second pass, and no pass starts after a 40-minute budget. `executor-retry-summary.json` and each
 recovered record's `executorRetry` field retain the attempt evidence. Recovered
 records keep the original experiment provenance required by `vally compare`;
 the retry run ID is recorded separately as `executorRetry.retryRunId`.
