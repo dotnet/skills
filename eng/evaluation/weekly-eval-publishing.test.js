@@ -59,6 +59,8 @@ function report(size = 23409) {
   const headings = [
     '### For week 2026-10-30 to 2026-11-06',
     '### High-level stats',
+    '### Evaluation run health',
+    '### Most and least differentiated skills versus baseline',
     '### Executive insights',
     '### Recommendations',
     '### Trends',

@@ -6,6 +6,7 @@ const path = require('node:path');
 const {
   buildReport,
   classify,
+  classifyFailedJob,
   isDifferentiated,
   isPreferenceLoss,
   isoWeekKey,
@@ -575,4 +576,87 @@ test('unfinished workflow runs do not affect duration averages', () => {
   assert.equal(report.workflowRuns.count, 2);
   assert.equal(report.workflowRuns.conclusions.in_progress, 1);
   assert.equal(report.workflowRuns.averageDurationMs, 600000);
+});
+
+test('failure classification checks the judge probe before rate limits', () => {
+  assert.equal(
+    classifyFailedJob(['Copilot PAT pool entry 4 failed its availability probe with an unexpected non-rate-limit error']),
+    'judge-availability-probe',
+  );
+  assert.equal(classifyFailedJob(['Request was rate limited (429)']), 'rate-limit');
+  assert.equal(classifyFailedJob(['Process completed with exit code 1.']), 'unclassified');
+  assert.equal(classifyFailedJob([]), 'unclassified');
+});
+
+test('run health groups failed jobs by cause and run', () => {
+  const report = buildReport({
+    dashboard: { entries: [] },
+    workflowRuns: [
+      { id: 1, created_at: '2026-10-17T00:00:00Z', conclusion: 'failure', html_url: 'https://github.com/dotnet/skills/actions/runs/1' },
+      { id: 2, created_at: '2026-10-18T00:00:00Z', conclusion: 'failure', html_url: 'https://github.com/dotnet/skills/actions/runs/2' },
+    ],
+    failedJobs: [
+      { runId: 1, messages: ['Dashboard deployment completed, but the replay source could not be resolved'] },
+      { runId: 2, messages: ['Could not resolve AGENTVIZ branch main'] },
+      { runId: 2, messages: ['Vally comparison watchdog expired after 60 minutes.'] },
+      { runId: 99, messages: ['Vally comparison watchdog expired after 60 minutes.'] },
+    ],
+    windowEnd: '2026-10-21T17:00:00Z',
+  });
+
+  assert.equal(report.workflowRuns.failedJobsAvailable, true);
+  assert.deepEqual(
+    report.workflowRuns.failureCauses.map(cause => [cause.category, cause.jobCount, cause.runCount]),
+    [['replay-viewer-unavailable', 2, 2], ['comparison-watchdog', 1, 1]],
+  );
+  assert.deepEqual(report.workflowRuns.references[0].failedJobCauses, {
+    'replay-viewer-unavailable': 1,
+    'comparison-watchdog': 1,
+  });
+});
+
+test('differentiation is split by judge and pass-rate lift is reported', () => {
+  const report = buildReport({
+    dashboard: {
+      entries: [
+        entry('2026-10-17T00:00:00Z', skill(), 'executor', 'strict-judge'),
+        entry('2026-10-17T00:00:00Z', skill({ preference: { ...skill().preference, direction: 'none' } }), 'executor', 'strict-judge'),
+        entry('2026-10-17T00:00:00Z', skill(), 'executor', 'lenient-judge'),
+      ],
+    },
+    workflowRuns: [],
+    windowEnd: '2026-10-21T17:00:00Z',
+  });
+
+  assert.deepEqual(
+    report.current.byJudge.map(judge => [judge.judgeModel, judge.differentiationRate]),
+    [['lenient-judge', 1], ['strict-judge', 0.5]],
+  );
+  assert.equal(report.current.passRateLift, 0.4);
+});
+
+test('skill rankings exclude regressions and require enough powered results', () => {
+  const skillEntries = (name, count, overrides) => Array.from({ length: count }, (_, index) =>
+    entry(`2026-10-1${index % 5 + 5}T00:00:00Z`, skill({ skill: name, ...overrides(index) })));
+  const neutral = { ...skill().preference, direction: 'none' };
+  const report = buildReport({
+    dashboard: {
+      entries: [
+        ...skillEntries('strong', 5, () => ({})),
+        ...skillEntries('regressed', 5, index => ({ completionRegressed: index === 0 })),
+        ...skillEntries('flat', 5, () => ({ preference: neutral, treatmentFail: 6 })),
+        ...skillEntries('worse', 5, () => ({ preference: neutral, treatmentFail: 9 })),
+        ...skillEntries('sparse', 4, () => ({})),
+      ],
+    },
+    workflowRuns: [],
+    windowEnd: '2026-10-21T17:00:00Z',
+  });
+  const names = list => list.map(item => item.skill);
+
+  assert.deepEqual(names(report.current.signals.mostDifferentiated), ['strong']);
+  assert.deepEqual(names(report.current.signals.excludedFromMostDifferentiated), ['regressed']);
+  assert.deepEqual(names(report.current.signals.leastDifferentiated).slice(0, 2), ['worse', 'flat']);
+  assert.deepEqual(names(report.current.signals.treatmentBelowBaseline), ['worse']);
+  assert.deepEqual(names(report.current.signals.insufficientEvidence), ['sparse']);
 });

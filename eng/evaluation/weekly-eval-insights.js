@@ -4,6 +4,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const RANKING_SIZE = 5;
+const MIN_POWERED_RESULTS_FOR_RANKING = 5;
+const BELOW_BASELINE_THRESHOLD = -0.05;
+const MAX_RUN_REFERENCES = 14;
 
 function parseArgs(args) {
   const values = {};
@@ -20,6 +24,13 @@ function parseArgs(args) {
 
 function readJson(filePath) {
   return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+}
+
+function readJsonLines(filePath) {
+  return fs.readFileSync(filePath, 'utf8')
+    .split(/\r?\n/)
+    .filter(line => line.trim())
+    .map(line => JSON.parse(line));
 }
 
 function mean(values) {
@@ -149,6 +160,9 @@ function aggregateSkill(records) {
     records.filter(record => record.skill.completionRegressed === true).length;
   const publishedInvalidResults = publishedResults - publishedConclusiveResults;
   const underpoweredResults = records.filter(record => record.skill.preference?.underpowered === true).length;
+  const poweredConclusiveResults = records.filter(record =>
+    record.skill.preference?.conclusive === true
+    && record.skill.preference?.underpowered !== true).length;
   const timedOutResults = records.filter(record => record.skill.timedOut === true).length;
   const activationFailures = records.filter(record =>
     record.skill.targetActivationFailed === true
@@ -214,18 +228,25 @@ function aggregateSkill(records) {
     }
   }
 
+  const treatmentPassRate = ratio(passTotal - treatmentFailures, passTotal);
+  const baselinePassRate = ratio(passTotal - baselineFailures, passTotal);
+
   return {
     publishedResults,
     publishedConclusiveResults,
     publishedInvalidResults,
     underpoweredResults,
+    poweredConclusiveResults,
     differentiatedResults,
     preferenceLossResults,
     completionRegressionResults,
     publishedResultReliabilityRate: round(ratio(publishedConclusiveResults, publishedResults)),
     differentiationRate: round(ratio(differentiatedResults, publishedConclusiveResults)),
-    treatmentPassRate: round(ratio(passTotal - treatmentFailures, passTotal)),
-    baselinePassRate: round(ratio(passTotal - baselineFailures, passTotal)),
+    treatmentPassRate: round(treatmentPassRate),
+    baselinePassRate: round(baselinePassRate),
+    passRateLift: treatmentPassRate === null || baselinePassRate === null
+      ? null
+      : round(treatmentPassRate - baselinePassRate),
     timedOutResults,
     activationFailures,
     metricObservationCount: metricRecords.length,
@@ -289,6 +310,89 @@ function groupBy(records, keySelector) {
   return groups;
 }
 
+function compareSkillNames(left, right) {
+  return left.plugin.localeCompare(right.plugin) || left.skill.localeCompare(right.skill);
+}
+
+function rankingEntry(skill) {
+  return {
+    plugin: skill.plugin,
+    skill: skill.skill,
+    publishedResults: skill.publishedResults,
+    poweredConclusiveResults: skill.poweredConclusiveResults,
+    differentiatedResults: skill.differentiatedResults,
+    differentiationRate: skill.differentiationRate,
+    treatmentPassRate: skill.treatmentPassRate,
+    baselinePassRate: skill.baselinePassRate,
+    passRateLift: skill.passRateLift,
+    completionRegressionResults: skill.completionRegressionResults,
+    preferenceLossResults: skill.preferenceLossResults,
+    activationFailures: skill.activationFailures,
+    publishedInvalidResults: skill.publishedInvalidResults,
+  };
+}
+
+function rankSkills(allSkills) {
+  const rankable = allSkills.filter(skill =>
+    skill.poweredConclusiveResults >= MIN_POWERED_RESULTS_FOR_RANKING);
+  const liftOr = (skill, fallback) => skill.passRateLift ?? fallback;
+  const hasRegressionEvidence = skill =>
+    skill.completionRegressionResults > 0 || skill.preferenceLossResults > 0;
+
+  return {
+    mostDifferentiated: rankable
+      .filter(skill => !hasRegressionEvidence(skill) && skill.differentiatedResults > 0)
+      .sort((left, right) =>
+        right.differentiationRate - left.differentiationRate
+        || right.differentiatedResults - left.differentiatedResults
+        || liftOr(right, Number.NEGATIVE_INFINITY) - liftOr(left, Number.NEGATIVE_INFINITY)
+        || compareSkillNames(left, right))
+      .slice(0, RANKING_SIZE)
+      .map(rankingEntry),
+    excludedFromMostDifferentiated: rankable
+      .filter(skill => hasRegressionEvidence(skill) && skill.differentiatedResults > 0)
+      .sort((left, right) =>
+        right.differentiationRate - left.differentiationRate || compareSkillNames(left, right))
+      .map(rankingEntry),
+    leastDifferentiated: [...rankable]
+      .sort((left, right) =>
+        left.differentiationRate - right.differentiationRate
+        || liftOr(left, Number.POSITIVE_INFINITY) - liftOr(right, Number.POSITIVE_INFINITY)
+        || right.completionRegressionResults - left.completionRegressionResults
+        || compareSkillNames(left, right))
+      .slice(0, RANKING_SIZE)
+      .map(rankingEntry),
+    treatmentBelowBaseline: rankable
+      .filter(skill => skill.passRateLift !== null && skill.passRateLift <= BELOW_BASELINE_THRESHOLD)
+      .sort((left, right) => left.passRateLift - right.passRateLift || compareSkillNames(left, right))
+      .map(rankingEntry),
+    insufficientEvidence: allSkills
+      .filter(skill => skill.poweredConclusiveResults < MIN_POWERED_RESULTS_FOR_RANKING)
+      .sort(compareSkillNames)
+      .map(rankingEntry),
+  };
+}
+
+function aggregateJudges(records) {
+  return [...groupBy(records, record => record.judgeModel ?? 'unknown').entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([judgeModel, judgeRecords]) => {
+      const aggregate = aggregateSkill(judgeRecords);
+      return {
+        judgeModel,
+        publishedResults: aggregate.publishedResults,
+        publishedConclusiveResults: aggregate.publishedConclusiveResults,
+        differentiatedResults: aggregate.differentiatedResults,
+        differentiationRate: aggregate.differentiationRate,
+        preferenceLossResults: aggregate.preferenceLossResults,
+        treatmentPassRate: aggregate.treatmentPassRate,
+        baselinePassRate: aggregate.baselinePassRate,
+        passRateLift: aggregate.passRateLift,
+        models: aggregate.models,
+      };
+    });
+}
+
 function aggregateWindow(entries, startMs, endMs) {
   const records = collectRecords(entries, startMs, endMs);
   const overall = aggregateSkill(records);
@@ -347,6 +451,8 @@ function aggregateWindow(entries, startMs, endMs) {
     judgeModels: [...new Set(records.map(record => record.judgeModel).filter(Boolean))].sort(),
     treatmentPassRate: overall.treatmentPassRate,
     baselinePassRate: overall.baselinePassRate,
+    passRateLift: overall.passRateLift,
+    byJudge: aggregateJudges(records),
     averageTreatmentDurationMs: overall.averageTreatmentDurationMs,
     averageBaselineDurationMs: overall.averageBaselineDurationMs,
     averageTreatmentTokens: overall.averageTreatmentTokens,
@@ -386,11 +492,86 @@ function aggregateWindow(entries, startMs, endMs) {
         .sort((left, right) =>
           left.publishedResultReliabilityRate - right.publishedResultReliabilityRate)
         .slice(0, 10),
+      ...rankSkills(allSkills),
     },
   };
 }
 
-function aggregateRuns(runs, startMs, endMs) {
+// Ordered: the probe message contains "non-rate-limit", so it must match before rate limits.
+const FAILURE_CATEGORIES = [
+  {
+    category: 'judge-availability-probe',
+    description: 'A Copilot token failed the judge model availability probe with a non-rate-limit error.',
+    pattern: /availability probe/i,
+  },
+  {
+    category: 'rate-limit',
+    description: 'The model service rate-limited the evaluation.',
+    pattern: /(?<!non-)rate[- ]limit/i,
+  },
+  {
+    category: 'comparison-watchdog',
+    description: 'The comparison watchdog expired, so partial results are invalid.',
+    pattern: /watchdog expired/i,
+  },
+  {
+    category: 'evaluation-step-timeout',
+    description: 'The evaluation step exceeded its time limit.',
+    pattern: /has timed out after/i,
+  },
+  {
+    category: 'result-accounting-mismatch',
+    description: 'Adapter results did not reconcile with the pre-run evaluation manifest, usually because stimuli timed out.',
+    pattern: /accounting did not reconcile/i,
+  },
+  {
+    category: 'replay-viewer-unavailable',
+    description: 'The dashboard deployed, but the replay viewer source could not be resolved.',
+    pattern: /replay source|AGENTVIZ/i,
+  },
+];
+
+function classifyFailedJob(messages) {
+  const text = (messages ?? []).filter(message => typeof message === 'string');
+  for (const candidate of FAILURE_CATEGORIES) {
+    if (text.some(message => candidate.pattern.test(message))) return candidate.category;
+  }
+  return 'unclassified';
+}
+
+function aggregateFailedJobs(failedJobs, runIds) {
+  if (!Array.isArray(failedJobs)) {
+    return { available: false, causes: [], byRun: {} };
+  }
+  const selected = failedJobs.filter(job => runIds.has(Number(job?.runId)));
+  const descriptions = new Map(FAILURE_CATEGORIES.map(item => [item.category, item.description]));
+  descriptions.set('unclassified', 'No failure annotation matched a known category.');
+  const causes = new Map();
+  const byRun = {};
+  for (const job of selected) {
+    const category = classifyFailedJob(job.messages);
+    const runId = Number(job.runId);
+    if (!causes.has(category)) causes.set(category, { jobCount: 0, runIds: new Set() });
+    causes.get(category).jobCount += 1;
+    causes.get(category).runIds.add(runId);
+    byRun[runId] ??= {};
+    byRun[runId][category] = (byRun[runId][category] ?? 0) + 1;
+  }
+  return {
+    available: true,
+    causes: [...causes.entries()]
+      .map(([category, value]) => ({
+        category,
+        description: descriptions.get(category),
+        jobCount: value.jobCount,
+        runCount: value.runIds.size,
+      }))
+      .sort((left, right) => right.jobCount - left.jobCount || left.category.localeCompare(right.category)),
+    byRun,
+  };
+}
+
+function aggregateRuns(runs, startMs, endMs, failedJobs) {
   const selected = runs.filter(run => {
     const created = Date.parse(run.created_at);
     return Number.isFinite(created) && created >= startMs && created < endMs;
@@ -405,23 +586,29 @@ function aggregateRuns(runs, startMs, endMs) {
     const key = run.conclusion ?? run.status ?? 'unknown';
     conclusions[key] = (conclusions[key] ?? 0) + 1;
   }
+  const failures = aggregateFailedJobs(failedJobs, new Set(selected.map(run => Number(run.id))));
   return {
     count: selected.length,
     conclusions,
     averageDurationMs: round(mean(completedDurations), 1),
+    failedJobsAvailable: failures.available,
+    failureCauses: failures.causes,
     references: selected
       .filter(run => run.html_url)
       .sort((left, right) => Date.parse(right.created_at) - Date.parse(left.created_at))
-      .slice(0, 3)
+      .slice(0, MAX_RUN_REFERENCES)
       .map(run => ({
         id: run.id,
+        createdAt: run.created_at,
         conclusion: run.conclusion,
+        headSha: run.head_sha ?? null,
         url: run.html_url,
+        failedJobCauses: failures.byRun[Number(run.id)] ?? {},
       })),
   };
 }
 
-function buildReport({ dashboard, workflowRuns, windowEnd }) {
+function buildReport({ dashboard, workflowRuns, windowEnd, failedJobs }) {
   const endMs = Date.parse(windowEnd);
   if (!Number.isFinite(endMs)) throw new Error(`Invalid --window-end value: ${windowEnd}`);
   const startMs = endMs - (7 * DAY_MS);
@@ -445,12 +632,20 @@ function buildReport({ dashboard, workflowRuns, windowEnd }) {
       expectedCoverage:
         'Unavailable: official retained data does not include a complete expected-target manifest for failed runs with no published output.',
       passRate: 'Treatment completion passes divided by trials with explicit paired pass evidence.',
+      passRateLift:
+        'Treatment pass rate minus baseline (control) pass rate over the same paired trials, as a fraction. Positive means tasks passed more often with the skill.',
+      judgeBreakdown:
+        'Differentiation depends on the judge model. byJudge reports each judge separately so judge population changes are not read as skill improvement.',
+      skillRanking:
+        `Rankings use skills with at least ${MIN_POWERED_RESULTS_FOR_RANKING} conclusive, sufficiently powered results. Most differentiated sorts by differentiation rate, then differentiated count, then pass-rate lift, and excludes skills with any completion regression or preference loss (listed separately). Least differentiated sorts by differentiation rate ascending, then pass-rate lift ascending. Treatment below baseline lists skills with pass-rate lift at or below ${BELOW_BASELINE_THRESHOLD * 100} percentage points. Rankings mix judge models.`,
       resourceDeduplication:
         'Resource metrics remove judge views with the same plugin, skill, executor model, and stable evaluation execution ID. Legacy entries without an execution ID remain separate.',
       aiCredits:
         'Unavailable: official evaluation CI does not emit authoritative AI Credits. Token telemetry is reported without estimating credits.',
+      failureCauses:
+        'Each failed job in a failed scheduled run is assigned one fixed category from its failure annotations, in a fixed priority order. Raw annotation text is not reported. A run can have several causes.',
     },
-    workflowRuns: aggregateRuns(workflowRuns, startMs, endMs),
+    workflowRuns: aggregateRuns(workflowRuns, startMs, endMs, failedJobs),
     current: aggregateWindow(dashboard.entries ?? [], startMs, endMs),
     previous: aggregateWindow(dashboard.entries ?? [], previousStartMs, startMs),
     aiCredits: {
@@ -488,6 +683,7 @@ function main() {
     dashboard: readJson(args['dashboard-file']),
     workflowRuns: flattenWorkflowRuns(readJson(args['runs-file'])),
     windowEnd: args['window-end'],
+    failedJobs: args['failed-jobs-file'] ? readJsonLines(args['failed-jobs-file']) : undefined,
   });
   fs.mkdirSync(path.dirname(args.output), { recursive: true });
   fs.writeFileSync(args.output, `${JSON.stringify(report, null, 2)}\n`);
@@ -503,6 +699,7 @@ module.exports = {
   aggregateWindow,
   buildReport,
   classify,
+  classifyFailedJob,
   flattenWorkflowRuns,
   isDifferentiated,
   isPreferenceLoss,

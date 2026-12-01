@@ -49,6 +49,7 @@ graders: {}
 permissions:
   contents: read
   actions: read
+  checks: read
   issues: read
 
 tools:
@@ -236,6 +237,8 @@ safe-outputs:
               const requiredHeadings = [
                 "### For week ",
                 "### High-level stats",
+                "### Evaluation run health",
+                "### Most and least differentiated skills versus baseline",
                 "### Executive insights",
                 "### Recommendations",
                 "### Trends",
@@ -423,9 +426,27 @@ steps:
         -f event=schedule \
         -f "created=${window_start}..${window_end}" \
         > /tmp/gh-aw/data/evaluation-run-pages.json
+      mkdir -p /tmp/gh-aw/eval-jobs
+      : > /tmp/gh-aw/eval-jobs/failed-jobs.jsonl
+      jq -r '.[].workflow_runs[] | select(.conclusion == "failure") | .id' \
+        /tmp/gh-aw/data/evaluation-run-pages.json |
+        while read -r run_id; do
+          gh api --paginate \
+            "repos/${REPOSITORY}/actions/runs/${run_id}/jobs?filter=latest&per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "failure") | .id' |
+            while read -r job_id; do
+              gh api --paginate \
+                "repos/${REPOSITORY}/check-runs/${job_id}/annotations?per_page=100" \
+                --jq '.[] | select(.annotation_level == "failure") | .message' |
+                jq -R -s -c --argjson run "${run_id}" \
+                  '{runId: $run, messages: (split("\n") | map(select(length > 0)))}' \
+                >> /tmp/gh-aw/eval-jobs/failed-jobs.jsonl
+            done
+        done
       node eng/evaluation/weekly-eval-insights.js \
         --dashboard-file /tmp/gh-aw/eval-dashboard/data/skill-value.json \
         --runs-file /tmp/gh-aw/data/evaluation-run-pages.json \
+        --failed-jobs-file /tmp/gh-aw/eval-jobs/failed-jobs.jsonl \
         --window-end "${window_end}" \
         --output /tmp/gh-aw/data/weekly-eval-insights.json
 
@@ -583,16 +604,65 @@ Show current and prior values side by side where comparable. Include:
 - retained published, conclusive, invalid, underpowered, differentiated, and
   preference loss result counts, plus native completion regressions
 - published-result reliability and differentiation rates
+- treatment pass rate, baseline pass rate, and pass-rate lift in percentage
+  points; these are the primary indicators of skill value
 - expected evaluation coverage status
 - AI Credits status, with total or average token telemetry when useful
 
-Include one GitHub-renderable fenced `mermaid` chart using `xychart-beta`
-to compare current and prior retained result counts (published, invalid, and
-differentiated). Use only exact counts from the evidence file. Omit the chart
-and state the gap if either window lacks these counts. Name the windows and
-units; state that categories overlap, not parts of a total. Use no links,
-click actions, HTML, external images, or Mermaid configuration directives.
-Do not use charts to imply causation across revisions or equate tokens to cost.
+Do not chart raw result counts. Counts grow when executor or judge models are
+added, so they do not show whether skills got better. Include these
+GitHub-renderable fenced `mermaid` charts using `xychart-beta`, in percent with
+one decimal place:
+
+1. Treatment versus baseline pass rate: bars for treatment pass rate and
+   baseline pass rate for the prior and current windows. State the pass-rate
+   lift (`passRateLift`) in percentage points below the chart.
+2. Differentiation rate by judge model: one bar per `current.byJudge` entry.
+   Add prior-window values only for judges present in both windows. State
+   below the chart that differentiation rates are comparable only within the
+   same judge model, and that a change in the judge mix can move the overall
+   rate without any skill change.
+
+Use only exact values from the evidence file. Omit a chart and state the gap
+when its values are missing. Name the windows and units. Use no links, click
+actions, HTML, external images, or Mermaid configuration directives. Do not use
+charts to imply causation across revisions or equate tokens to cost.
+
+### Evaluation run health
+
+Explain in one sentence that a red run can still publish valid results for the
+targets that completed. Then give:
+
+- a table of every run in `workflowRuns.references`: date, conclusion, short
+  revision (first 7 characters of `headSha`), failed job count, and the cause
+  categories from `failedJobCauses`, with a link to the run
+- a table of `workflowRuns.failureCauses`: category, description, failed job
+  count, and affected run count, sorted as given
+
+Name the cause that affects every failed run, if one exists. If
+`failedJobsAvailable` is false, state that failure causes were unavailable.
+Do not invent causes from job names.
+
+### Most and least differentiated skills versus baseline
+
+Explain in one sentence that baseline is the same task run without the skill,
+and that differentiation rate is differentiated results divided by conclusive
+results. Then give compact tables with skill (plugin/skill), differentiation
+rate, treatment pass rate, baseline pass rate, and pass-rate lift in
+percentage points:
+
+- **Most differentiated**: `current.signals.mostDifferentiated`, in order.
+- **Excluded despite high differentiation**: up to three entries from
+  `current.signals.excludedFromMostDifferentiated`, with the completion
+  regression or preference loss count that caused the exclusion.
+- **Least differentiated**: `current.signals.leastDifferentiated`, in order.
+- **Treatment below baseline**: every entry in
+  `current.signals.treatmentBelowBaseline`. Mark these for investigation of a
+  skill or measurement defect.
+
+Then list the skills in `current.signals.insufficientEvidence` on one line as
+insufficient evidence. State that rankings mix judge models and use the minimum
+sample size from the metric contract.
 
 ### Executive insights
 
@@ -645,7 +715,7 @@ State:
 - unavailable fields, especially AI Credits
 - whether prior-report comments were available
 
-End with up to three relevant workflow run links from `workflowRuns.references`.
+Link workflow runs only from `workflowRuns.references`.
 Link only to `github.com` URLs, and use no raw HTML other than `<details>` and
 `<summary>`. The publisher normalizes encoded text, neutralizes unresolved
 entities, and removes other links, HTML tags, and HTML comments,
