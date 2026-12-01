@@ -68,13 +68,13 @@ Always apply [Report-safe test names and result validation](unit-test-generation
 including when the caller supplies conventions. Pass this contract to delegated
 implementers/testers; preserve edge-case data and validate configured reports,
 not just console output.
-Keep the handoff proportional. For focused .NET own-change work, the handoff
-in the **Own change** rule takes precedence when the sibling skill is available.
-Otherwise, for one to three focused requirements, use a
-compact bullet list under a **Requirement coverage** label that names the tests
-and successful command; for broader or multi-requirement work, use a
-`Requirement | Evidence` table. Cite exact test names or report missing
-evidence as required by the applicable handoff.
+Keep the handoff proportional and emit one format only. For focused .NET
+own-change work, use the coverage block from `test-code-changes` (when available).
+Otherwise, use a compact **Requirement coverage** bullet list for focused work
+with one to three requirements and a `Requirement | Evidence` table for all
+other work, including broad requests. Cite exact test names or report missing
+evidence as required by the applicable handoff, and include the command when
+reporting a pass.
 
 Before sending a broad-scope final response, check that the response itself
 contains `| Requirement | Evidence |` and exact test names for every behavioral
@@ -286,9 +286,18 @@ For multi-file requests:
 
 ### Completion contract
 
-Every scope must satisfy points 3–5 below. Points 1 and 2 are the **broad-scope**
-artifacts: on a focused request the same reasoning happens inline and no
-intermediate state files are written.
+Points 3–5 apply to every scope, subject to the focused own-change exception.
+Points 1 and 2 are the **broad-scope** artifacts: on a focused request the same
+reasoning happens inline and no intermediate state files are written.
+
+**Focused own-change exception.** For work focused under the **Own change**
+rule, this replaces the generated-test and clean-run requirements in points
+3–4 and in the final evidence rules below. Cite the exact name of a new or
+existing test whose assertion proves each behavioral requirement, or give a
+`Not covered` or blocked reason. Report the final run's actual outcome (passed,
+failed, not run or blocked); a run that did not pass is not verification. The
+execution contract, including run scope, report-safe naming and result
+validation, still applies, as do the non-behavioral evidence requirements.
 
 Do not report completion until all of these are true:
 

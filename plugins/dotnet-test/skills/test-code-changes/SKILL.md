@@ -29,7 +29,9 @@ is rarely enough: cover each behavior the request states and each path your diff
 
 ## Workflow
 
-Before the first edit, locate the tests and decide where they will go.
+Before the first edit, record the starting commit (`git rev-parse HEAD`) and `git status --short`.
+If anything is already changed, save `git diff HEAD` and copies of untracked files outside the
+repository; those edits predate the task. Then locate the tests and decide where they will go.
 
 ### 1. Locate the tests
 
@@ -44,22 +46,24 @@ Before the first edit, locate the tests and decide where they will go.
 1. Extend the nearest test class and reuse its fixture.
 2. If the test project holds only a placeholder (`UnitTest1`, `Assert.True(true)`), add a
    behavior-named file to it.
-3. If no test project covers the changed project, that is not a reason to skip tests. Create one
-   minimal test project when the change has a testable seam, including logic that runs without the
-   app's host (parsing, validation, filtering, totals, serialization, state) in a UI, device or
-   sample app. Respect the decision table and stop conditions; otherwise skip only when the
-   repository has no build entry point, for prototypes, for tasks the user framed as a quick
-   change, or when a restore you tried fails. If you skip, list the behavior under `Not covered`.
+3. If no test project covers the changed project, that alone is no reason to skip tests: create one
+   minimal test project when an existing seam for the changed behavior can build and run here,
+   including host-free logic (parsing, validation, filtering, totals, serialization, state) in a UI,
+   device or sample app. Apply the decision table and stop conditions first. With a runnable seam,
+   skip only for prototypes, a user-framed quick change, no repository build entry point, or a
+   failed restore you attempted. If you skip, list the behavior under `Not covered`.
    - Target a framework this machine can run: on Linux or macOS, `net8.0` rather than
-     `net8.0-windows`. If the test target can't reference the app, put the plain logic in a
-     class library both projects can reference, or link the source files instead:
-     `<Compile Include="..\App\Logic\**\*.cs" LinkBase="Logic" />`.
+     `net8.0-windows`. If the test target can't reference the app, link only the needed files
+     (`<Compile Include="..\App\Logic\Quota.cs" Link="Logic\Quota.cs" />`) and only if their
+     compilation matches the app's (check conditional symbols such as `#if WINDOWS`, generated
+     code and relevant app wiring). Report linked-source tests as lower-layer evidence.
+   - Never extract production code, add a parallel platform harness or change
+     the architecture just to get a test; use an existing check or list the gap under `Not covered`.
    - Use `scaffold-dotnet-test-project` (when available), keeping the reference or linked-source
      choice above. Otherwise use the repository's test framework (or a standard SDK test template
      if none is established). Unless you link sources, run
-     `dotnet add <test.csproj> reference <project>` for the production project or extracted
-     library. Run `dotnet sln <sln> add <test.csproj>` for the solution CI uses
-     (with no solution file, don't create one).
+     `dotnet add <test.csproj> reference <prod.csproj>`. Run `dotnet sln <sln> add <test.csproj>`
+     for the solution CI uses (with no solution file, don't create one).
    - Put the test project in a sibling folder, outside the production project's folder. If it must
      nest under an SDK-style production project that picks up the folder through default items,
      exclude it in the production project. For `tests/`, set
@@ -76,20 +80,21 @@ If that file is missing, continue with the order above and say so in the handoff
 
 ### 3. Inventory the request before writing tests
 
-List every behavior the request states or shows, then give each item a test case or a
-`Not covered` line with the reason:
+List the distinct observable requirements the request states or shows, then give each a test case,
+an existing assertion that already proves it, or a `Not covered` line with the reason:
 
-- each call or input in a repro or example, including lines that already pass;
+- each distinct behavior shown in a repro or example, including cases that already pass;
 - each "also" or second symptom;
 - each "still", "keep", "must not" or "not supported" statement: a case proving that behavior holds;
-- the input class an example stands for: other values of the same kind, other overloads, other
-  endpoints of the same resource;
+- each equivalence class the request or task-owned diff implies: when an example stands for a class
+  the request names or your change handles generically (such as every overload a shared check
+  guards), test another member; an example is not a contract for members it doesn't cover;
 - boundaries the change introduces: empty, zero, limit, limit ± 1.
 
 Test at least one item through the entry point the request uses (the public API, route, binding or
 command it names), not only the internal method you changed. If only a lower layer can run, test
-there and list the entry-point gap under `Not covered`. When the request names a text output
-format, assert the raw text.
+there and list the entry-point gap under `Not covered`. Compare JSON or XML as parsed values;
+assert raw text only when the representation itself is the requested behavior.
 
 ### 4. Write the tests
 
@@ -105,7 +110,8 @@ format, assert the raw text.
 
 ### 5. Sweep your diff after the fix compiles
 
-Read `git diff HEAD` hunk by hunk, plus any new files:
+Read `git diff <starting-commit>` hunk by hunk, plus new files. Use the pre-task snapshot to
+exclude earlier edits, not your own edits to the same files:
 
 - For each condition, guard, fallback or catch you added or changed, cover the new or changed
   path and a contrast that should keep its old result, if one remains.
@@ -151,12 +157,13 @@ project:
   that don't need it (repository fakes, in-memory providers, a unit category). Report tests
   affected only by the outage as blocked or, if they never executed, not run. Do not report them
   as passed or as code failures.
-- Before calling a final-run failure unrelated, rerun it by name with and without your uncommitted
-  change (`HEAD` is the baseline) and report both results. The same failure on both is
-  pre-existing; one that reproduces only with the change is yours to fix. Use
-  `git stash --include-untracked`, then `git stash pop --index` right after the baseline run, only
-  when the worktree holds nothing but your change and build output is git-ignored; otherwise use
-  `git worktree add --detach <path> HEAD` and remove it with its outputs. Without a comparable run,
+- Before calling a final-run failure unrelated, rerun the same failing test by name with the
+  change and on a baseline. If permitted, create a fresh detached worktree outside the repository
+  (`git worktree add --detach <path> <starting-commit>`), restore relevant pre-task edits there
+  (`git apply`, plus copies of untracked files), and test from artifacts built there. Remove the
+  worktree and its outputs afterwards; never use `git stash`. Report both outcomes: the same
+  failure on both is pre-existing; a repeat failure with the change and a baseline pass is a
+  regression. If the baseline is uncertain, the runs aren't comparable, or neither case fits,
   report attribution as unverified.
 - Apply the same final-run breadth to established suites in another language, using their own
   runner and equivalent filters. For .NET command syntax, use `run-tests` (when available);
@@ -172,14 +179,15 @@ Skip this for non-behavioral changes and when the change has one condition with 
 Otherwise, after step 8's in-scope tests pass:
 
 1. If a sub-agent or task tool is available and permitted, start one fresh reviewer and give it the
-   request text and this task's production and test diffs, including new files. Ask it to check
-   each request item and changed behavior against the assertions in new and existing tests, and to
-   list the uncovered ones, citing the request sentence or diff hunk. It judges coverage only: no
-   edits, no test runs, no changes to the fix.
+   request text, task-owned production and test diffs (including new files), and relevant existing
+   tests. Exclude pre-task edits from this input. Ask it to check each request item and changed
+   behavior against those assertions and list the uncovered ones, citing the request sentence or
+   diff hunk. It judges coverage only: no edits, no test runs, no further delegation.
 2. Without one, run the same check yourself: re-read the request and the diffs from the top as if
    someone else wrote them, rather than re-reading your coverage list.
-3. Add a test for each confirmed gap, or a `Not covered` line with its reason, then repeat step 8's
-   final run. Don't start a second review.
+3. Add a test for each confirmed gap, or a `Not covered` line with its reason. For edits from this
+   review, repeat step 8's final run only if build or test inputs changed; otherwise reuse its
+   result. Don't start a second review.
 
 ## Handoff
 
@@ -189,15 +197,16 @@ reason. Use one line per distinct item; if the request and diff describe the sam
 list it once. A one-condition fix usually needs two lines: the changed case and its contrast.
 
 Before the handoff, check `git status` and make sure no scratch files, probe scripts or `.received`
-files from this task remain. End the final message with this block, even after a prose summary:
+files from this task remain. End the final message with this block, even after a prose summary. If
+`code-testing` handles an explicitly broad test request, use its table instead; never emit both.
 
 ```text
 Requirement coverage:
-- <request item, or changed path from the diff: new, old or sibling> -> <test name>
+- <request item, or changed path from the diff: new, old or sibling> -> <new or existing test name>
 - <item> -> Not covered: <why>
 Test files: <paths; mark a new test project as new>
 Expectations changed: <test: the request sentence that requires the new value>, or none
-Final run after the last edit: <exact command> -> Passed: N, Failed: N, Skipped: N
+Final run after the last code or test edit: <exact command> -> Passed: N, Failed: N, Skipped: N
   (or not done / blocked: <scope and why>)
 Unexpected failures: <test: result with the change; on the baseline, or why unverified>, or none
 ```
