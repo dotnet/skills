@@ -539,14 +539,14 @@ stimuli:
               if (!csproj.includes("<TargetFramework>" + tfm + "</TargetFramework>")) errs.push("TargetFramework must stay " + tfm);
 
               const program = only(/(^|\/)Program\.cs$/, "Program.cs");
-              const code = program.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
-              if (count(program, /\busing\s+Syncfusion\.Blazor\.Toolkit\s*;/g) !== 1) errs.push("Program.cs needs one 'using Syncfusion.Blazor.Toolkit;'");
+              const code = program.replace(/"(?:\\.|[^"\\\n])*"|\/\/.*$|\/\*[\s\S]*?\*\//gm, (t) => (t[0] === '"' ? t : " "));
+              if (count(code, /\busing\s+Syncfusion\.Blazor\.Toolkit\s*;/g) !== 1) errs.push("Program.cs needs one 'using Syncfusion.Blazor.Toolkit;'");
               const reg = [...code.matchAll(/AddSyncfusionBlazorToolkit\s*\(\s*\)/g)];
               if (reg.length !== 1) errs.push("Program.cs must call AddSyncfusionBlazorToolkit() exactly once");
               else if (code.search(/\bbuilder\.Build\(\)/) < reg[0].index) errs.push("AddSyncfusionBlazorToolkit() must come before builder.Build()");
               for (const keep of ["AddRazorComponents", "AddInteractiveServerComponents", "AddInteractiveServerRenderMode", "UseAntiforgery", "MapStaticAssets", "MapRazorComponents<App>"])
-                if (!program.includes(keep)) errs.push("Program.cs lost template wiring: " + keep);
-              if (program.includes("RootComponents")) errs.push("Program.cs must not use RootComponents in a Web App");
+                if (!code.includes(keep)) errs.push("Program.cs lost template wiring: " + keep);
+              if (code.includes("RootComponents")) errs.push("Program.cs must not use RootComponents in a Web App");
 
               const imports = only(/(^|\/)_Imports\.razor$/, "_Imports.razor");
               if (count(imports, /^@using\s+Syncfusion\.Blazor\.Toolkit\s*$/gm) !== 1) errs.push("_Imports.razor needs exactly one '@using Syncfusion.Blazor.Toolkit'");
