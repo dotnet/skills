@@ -30,8 +30,8 @@ is rarely enough: cover each behavior the request states and each path your diff
 ## Workflow
 
 Before the first edit, record the starting commit (`git rev-parse HEAD`) and `git status --short`.
-If anything is already changed, save `git diff HEAD` and copies of untracked files outside the
-repository; those edits predate the task. Then locate the tests and decide where they will go.
+If anything is already changed, save the output of `git diff --binary HEAD` and copies of
+untracked files outside the repository as the pre-task snapshot.
 
 ### 1. Locate the tests
 
@@ -49,12 +49,13 @@ repository; those edits predate the task. Then locate the tests and decide where
    data, add the new cases there when they fit every test that reads it.
 2. If the test project holds only a placeholder (`UnitTest1`, `Assert.True(true)`), add a
    behavior-named file to it.
-3. If no test project covers the changed project, that alone is no reason to skip tests: create one
-   minimal test project when an existing seam for the changed behavior can build and run here,
-   including host-free logic (parsing, validation, filtering, totals, serialization, state) in a UI,
-   device or sample app. Apply the decision table and stop conditions first. With a runnable seam,
-   skip only for prototypes, a user-framed quick change, no repository build entry point, or a
-   failed restore you attempted. If you skip, list the behavior under `Not covered`.
+3. If no test project covers the changed project, that alone is no reason to skip tests: apply the
+   decision table and stop conditions first, then create a minimal test project if an existing
+   seam for the change can build and run here.
+   If a UI or platform layer can't run, test what can, such as host-free logic (parsing,
+   validation, filtering, totals, serialization, state). With a runnable seam, skip only for
+   prototypes, a user-framed quick change, no repository build entry point, or a failed restore
+   you attempted. List skipped behavior under `Not covered`.
    - Target a framework this machine can run: on Linux or macOS, `net8.0` rather than
      `net8.0-windows`. If the test target can't reference the app, link only the needed files
      (`<Compile Include="..\App\Logic\Quota.cs" Link="Logic\Quota.cs" />`) and only if their
@@ -73,9 +74,10 @@ repository; those edits predate the task. Then locate the tests and decide where
      `<DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>`.
      Nested test sources can cause CS0579 (duplicate attributes); `Compile Remove` alone can fix
      the build while still letting the Web SDK publish test-folder assets.
-4. If the existing harness can't run here (missing browser, workload or service), test at a lower
-   layer that can run, such as an in-process host, a component render or a service-level test,
-   rather than abandon the test.
+4. If the existing harness can't run here (missing browser, workload or service), test at the
+   nearest runnable layer rather than rely on a test that never runs here. Lower-layer options
+   include an in-process host, a component render or a service-level test, possibly with a local
+   emulator the repository uses.
 
 Only when the change is in ASP.NET Core, Blazor, gRPC or a reverse proxy, read
 [references/web-and-ui-harnesses.md](references/web-and-ui-harnesses.md) before writing the test.
@@ -100,8 +102,10 @@ whose assertion proves it, or `Not covered: <reason>`. Add diff-only items in st
 
 **Red-first:** For a bug fix, reuse an existing reproducer or add one if the table calls for new
 tests and a runnable seam is at hand. Give the reproducer one focused pre-fix run if the user's
-test-run scope allows it. If you can't confirm a failure for the reported behavior, proceed with
-the fix and report red as unverified.
+test-run scope allows it. If you can't confirm the reported failure, report red as unverified and
+proceed with the fix along the reported code path. A passing reproducer alone doesn't disprove the
+report; conclude that no production change is needed only with other evidence, such as documented
+intended behavior.
 
 ### 4. Sweep your diff and extend the list
 
@@ -145,7 +149,8 @@ as parsed values; assert raw text only when the representation itself is the req
   HTTP flows. Put inputs that differ only by data in data rows. Beyond the listed cases, skip
   inputs that repeat a branch.
 - Don't wait on real timers with fixed sleeps: use the app's `TimeProvider` or a fake clock, or
-  poll with a deadline. Don't assert exact order or ids from shared state another test mutates.
+  poll with a deadline. Don't share mutable static state between tests, or assert exact order or
+  ids from state another test mutates.
 
 ### 6. Treat ad-hoc checks as drafts, not proof
 
@@ -176,26 +181,32 @@ project:
 
 - A user-named test subset or an instruction not to run tests overrides the default run below.
   Follow that instruction and report the omitted scope as not done.
-- Iterate with the narrowest filter.
-- **After the last code or test edit, even if it's formatting-only**, run unfiltered every test
-  project that directly references a changed production project or holds tests you added or
-  changed.
+- Iterate with the narrowest filter in one project at a time. Run the final scope once **after
+  the last code or test edit, even if it's formatting-only**. If it prompts edits, resume
+  focused runs, then rerun the final scope.
+- By default, run every test project that directly references a changed production project or
+  holds tests you added or changed. Run one target unfiltered per project and at least the
+  covering classes on other runnable targets.
 - If that is more than about three projects, or one is very large or slow (tens of thousands of
   tests, or a browser, device or real-service suite), run the covering test classes plus one
   broader scope (their namespace, or the most affected project unfiltered), and state the scope,
   naming any referencing project you didn't run. That declared scope counts as the final run.
+- Runnable targets are frameworks with a compatible installed runtime (`dotnet --list-runtimes`
+  for modern .NET). Include .NET Framework only if the existing test setup runs it here. Name
+  the frameworks you couldn't run.
 - If a suite needs an unavailable service (database, broker, browser), run the in-scope tests
   that don't need it (repository fakes, in-memory providers, a unit category). Report tests
   affected only by the outage as blocked or, if they never executed, not run. Do not report them
   as passed or as code failures.
-- Before calling a final-run failure unrelated, rerun the same failing test by name with the
-  change and on a baseline. If permitted, create a fresh detached worktree outside the repository
-  (`git worktree add --detach <path> <starting-commit>`), restore relevant pre-task edits there
-  (`git apply`, plus copies of untracked files), and test from artifacts built there. Remove the
-  worktree and its outputs afterwards; never use `git stash`. Report both outcomes: the same
-  failure on both is pre-existing; a repeat failure with the change and a baseline pass is a
-  regression. If the baseline is uncertain, the runs aren't comparable, or neither case fits,
-  report attribution as unverified.
+- Before handoff, rerun unresolved failures in pre-existing tests by name (and framework, if
+  applicable) with the change and on the pre-task baseline. If permitted, create a fresh detached
+  worktree outside the repository (`git worktree add --detach <path> <starting-commit>`),
+  restore relevant pre-task edits there (`git apply`, plus copies of untracked files), and test
+  from artifacts built there. Remove that worktree and its outputs; never use `git stash`.
+  Report both outcomes: the same failure on both is pre-existing; a repeat failure with the
+  change and a baseline pass is a regression. If either rerun is blocked or not permitted, the
+  baseline is uncertain, the runs aren't comparable, or neither case fits, report attribution
+  as unverified. Handle new-test failures under step 7.
 - Apply the same final-run breadth to established suites in another language, with their own
   runner and filters. For .NET command syntax, use `run-tests` if available, else the repository's
   documented .NET test command. With neither, use the existing build and test runner for classic
@@ -205,10 +216,10 @@ project:
 
 ## Handoff
 
-The coverage list from steps 3 and 4 becomes this block; update it as tests land. An item without
-a test is a test to add now or a `Not covered` line with its reason, and each behavior your summary
-claims needs a line. Use one line per distinct item; if the request and diff describe the same
-behavior, list it once.
+The coverage list from steps 3 and 4 becomes this block; update it as tests land. List each
+distinct item once, including each behavior your summary claims. For an item without a test,
+add one or use `Not covered: <reason>`. If an item has tests but none ran here, use
+`Not covered: not run`.
 
 Before the handoff, check `git status` and make sure no scratch files, probe scripts or `.received`
 files from this task remain. End the final message, or the completion summary if you submit one,
@@ -224,7 +235,8 @@ Expectations changed: <test: the request sentence that requires the new value>, 
 Final run after the last code or test edit, accounting for each test project from step 1:
 - <exact command> -> Passed: N, Failed: N, Skipped: N
 - Not done / blocked, if any: <scope and why>
-Unexpected failures: <test: result with the change; on the baseline, or why unverified>, or none
+Unexpected failures: <test: result with the change; for pre-existing tests, baseline command and
+  outcome if attempted, and reason if attribution is unverified>, or none
 ```
 
 Never claim a run that didn't complete. A failed restore or build is not a test result: name the
@@ -233,6 +245,9 @@ failing phase and its first error.
 ## Stop conditions
 
 - The production change remains the primary deliverable; don't reduce fix effort to write tests.
+- Trace the report's evidence (stack trace, error or failing component) to the cause. Fix the
+  layer at fault, not the one easiest to test. If that layer can't be tested here, test the
+  nearest runnable layer (step 2) and list the gap.
 - Don't expand into a broad suite or coverage drive the user didn't ask for; explicit broad test
   requests belong to `code-testing` (when available).
 - Don't create test projects for docs, config-only or packaging tasks; test behavior-changing
