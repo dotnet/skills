@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -165,10 +165,6 @@ test("skill-invocation required list affects trajectory results", async () => {
   );
 });
 
-const noSkillSpecs = [
-  ["dotnet-upgrade", "migrate-dotnet8-to-dotnet9"],
-];
-
 const declineSpecs = [
   ["dotnet-nuget", "convert-to-cpm", "Decline CPM conversion for packages.config project"],
   ["dotnet-diag", "android-tombstone-symbolication", "Reject iOS crash log as wrong format"],
@@ -195,37 +191,20 @@ for (const [plugin, skill, name] of declineSpecs) {
   });
 }
 
-test("migrated no-skill graders enumerate and reject every plugin skill", async () => {
-  for (const [plugin, skill] of noSkillSpecs) {
-    const pluginSkills = (
-      await readdir(join("plugins", plugin, "skills"), { withFileTypes: true })
-    )
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-      .sort();
-    const spec = await loadEvalSpec(join("tests", plugin, skill, "eval.yaml"));
-    const graders = spec.stimuli
-      .flatMap((item) => item.graders ?? [])
-      .filter((item) => item.type === "skill-invocation");
-
-    assert.ok(graders.length > 0, `${plugin}/${skill} has no skill-invocation grader`);
-    for (const grader of graders) {
-      assert.deepEqual(
-        [...grader.config.disallowed].sort(),
-        pluginSkills,
-        `${plugin}/${skill} must reject every skill available in the plugin`,
-      );
-      assert.equal((await grade(grader, [])).passed, true);
-      for (const activatedSkill of pluginSkills) {
-        const result = await grade(grader, [
-          { type: "skill_activation", data: { name: activatedSkill } },
-        ]);
-        assert.equal(
-          result.passed,
-          false,
-          `${plugin}/${skill} allowed ${activatedSkill}`,
-        );
-      }
-    }
+test("migrate-dotnet8-to-dotnet9 does not grade its own activation as a failure", async () => {
+  const spec = await loadEvalSpec(
+    join("tests", "dotnet-upgrade", "migrate-dotnet8-to-dotnet9", "eval.yaml"),
+  );
+  assert.ok(spec.stimuli.length > 0);
+  for (const stimulus of spec.stimuli) {
+    assert.ok(
+      !(stimulus.graders ?? []).some((item) => item.type === "skill-invocation"),
+      `${stimulus.name} must not reject the skill under test`,
+    );
+    assert.notEqual(
+      String(stimulus.tags?.expect_activation ?? "").toLowerCase(),
+      "false",
+      `${stimulus.name} is a migration task where the skill is expected to activate`,
+    );
   }
 });
