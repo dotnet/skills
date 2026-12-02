@@ -1566,6 +1566,11 @@ test("classifies the known judge-side failures that must not become skill losses
     classifyComparisonError("This organization has disabled this personal access token").code,
     "judge_organization_disabled",
   );
+  const authorization = classifyComparisonError(
+    "Authorization error. Your credentials may be expired or invalid.",
+  );
+  assert.equal(authorization.code, "judge_authorization_failed");
+  assert.equal(authorization.kind, "permanent");
   assert.equal(
     classifyComparisonError("Request failed with status code 429: Too Many Requests").code,
     "judge_rate_limited",

@@ -167,11 +167,28 @@ test("skill-invocation required list affects trajectory results", async () => {
 
 const noSkillSpecs = [
   ["dotnet-nuget", "convert-to-cpm"],
-  ["dotnet-upgrade", "migrate-dotnet8-to-dotnet9"],
   ["dotnet-diag", "android-tombstone-symbolication"],
   ["dotnet-diag", "clr-activation-debugging"],
   ["dotnet-diag", "dump-collect"],
 ];
+
+test("migrate-dotnet8-to-dotnet9 does not grade its own activation as a failure", async () => {
+  const spec = await loadEvalSpec(
+    join("tests", "dotnet-upgrade", "migrate-dotnet8-to-dotnet9", "eval.yaml"),
+  );
+  assert.ok(spec.stimuli.length > 0);
+  for (const stimulus of spec.stimuli) {
+    assert.ok(
+      !(stimulus.graders ?? []).some((item) => item.type === "skill-invocation"),
+      `${stimulus.name} must not reject the skill under test`,
+    );
+    assert.notEqual(
+      String(stimulus.tags?.expect_activation ?? "").toLowerCase(),
+      "false",
+      `${stimulus.name} is a migration task where the skill is expected to activate`,
+    );
+  }
+});
 
 test("migrated no-skill graders enumerate and reject every plugin skill", async () => {
   for (const [plugin, skill] of noSkillSpecs) {

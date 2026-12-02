@@ -1046,6 +1046,16 @@ function classifyComparisonError(evidence) {
       message: text,
     };
   }
+  // Credential rejection is not a transient judge stall. The slice retry still
+  // reruns it once, but the targeted pass must not multiply calls against it.
+  if (/authorization error|credentials.{0,40}(?:expired|invalid)|\bunauthorized\b/i.test(text)) {
+    return {
+      phase: "comparison_judge",
+      kind: "permanent",
+      code: "judge_authorization_failed",
+      message: text,
+    };
+  }
   if (/\b429\b|rate.?limit|throttl/i.test(text)) {
     return {
       phase: "comparison_judge",
