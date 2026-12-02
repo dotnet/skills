@@ -7,15 +7,16 @@ description: >
   EditForm, form submission, data annotations or other validation,
   ValidationMessage, or field errors, even though a form is also a .razor
   component; collect-user-input owns that work.
-  USE FOR: writing new Blazor components that do NOT involve JavaScript interop,
-  implementing parameters and EventCallback, RenderFragment slots, component
-  lifecycle (OnInitializedAsync, OnParametersSet), async patterns, IAsyncDisposable,
-  CancellationToken, CSS isolation, code-behind.
+  USE FOR: new components without JavaScript interop, parameters and
+  EventCallback, RenderFragment slots, lifecycle (OnInitializedAsync,
+  OnParametersSet), async patterns, IAsyncDisposable, CancellationToken, CSS
+  isolation, code-behind, and text input that drives debounced or cancellable
+  async work (live search, autocomplete).
   DO NOT USE FOR: creating new projects (use create-blazor-project), JavaScript
-  interop or calling browser APIs from Blazor (use use-js-interop), forms,
+  interop or browser APIs (use use-js-interop), forms,
   validation, or data-entry pages (use collect-user-input),
   prerendering issues (use support-prerendering),
-  HTTP data fetching patterns (use fetch-and-send-data), coordinating state between
+  HTTP data fetching (use fetch-and-send-data), state shared across
   unrelated components (use coordinate-components).
 ---
 
