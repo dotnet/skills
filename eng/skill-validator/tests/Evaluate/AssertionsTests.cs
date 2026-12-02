@@ -133,21 +133,27 @@ public class EvaluateAssertionsTests
         Assert.Contains("recorded 1 error", results[0].Message);
     }
 
+    private const string ShellRefusal =
+        "The user rejected this tool call. User feedback: Path outside allowed directories, network access requested, or command not allowlisted";
+    private const string HookRefusal = "Denied by preToolUse hook: Path outside allowed directories";
+
     [TestMethod]
-    [DataRow(false, false, true, true)]
-    [DataRow(true, false, true, false)]
-    [DataRow(false, true, true, false)]
-    [DataRow(false, false, false, false)]
+    [DataRow(false, false, true, true, ShellRefusal)]
+    [DataRow(true, false, true, false, ShellRefusal)]
+    [DataRow(false, true, true, false, ShellRefusal)]
+    [DataRow(false, false, false, false, ShellRefusal)]
+    [DataRow(false, false, true, true, HookRefusal)]
+    [DataRow(true, false, true, false, HookRefusal)]
+    [DataRow(false, false, true, false, "Denied by a different source: Path outside allowed directories")]
     public async Task ExitSuccessIgnoresOnlyRecoveredPermissionRefusals(
-        bool commandFailed, bool fatalError, bool idleAfterRefusal, bool expectedPass)
+        bool commandFailed, bool fatalError, bool idleAfterRefusal, bool expectedPass, string refusal)
     {
         var events = new List<AgentEvent>
         {
             new("tool.execution_complete", 0, new Dictionary<string, JsonNode?>
             {
                 ["success"] = JsonValue.Create(false),
-                ["result"] = JsonValue.Create(
-                    "The user rejected this tool call. User feedback: Path outside allowed directories, network access requested, or command not allowlisted"),
+                ["result"] = JsonValue.Create(refusal),
             }),
             new("tool.execution_complete", 1, new Dictionary<string, JsonNode?>
             {

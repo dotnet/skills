@@ -279,6 +279,14 @@ public static class AssertionEvaluator
         }
     }
 
+    // Tool results the SDK produces when the evaluator's permission handler or
+    // preToolUse hook refuses a call; the agent sees the refusal and can recover.
+    private static readonly string[] PermissionRefusalPrefixes =
+    [
+        "The user rejected this tool call. User feedback: ",
+        "Denied by preToolUse hook: ",
+    ];
+
     private static AssertionResult EvalExitSuccess(
         Assertion a,
         string agentOutput,
@@ -291,9 +299,8 @@ public static class AssertionEvaluator
             && evt.Data.TryGetValue("success", out var successValue)
             && successValue?.ToString() == "false"
             && evt.Data.TryGetValue("result", out var result)
-            && result?.ToString().StartsWith(
-                "The user rejected this tool call. User feedback: ",
-                StringComparison.Ordinal) == true) ?? 0;
+            && result?.ToString() is { } text
+            && PermissionRefusalPrefixes.Any(prefix => text.StartsWith(prefix, StringComparison.Ordinal))) ?? 0;
         var errors = Math.Max(0, (metrics?.ErrorCount ?? 0) - permissionRefusals);
         var terminalError = metrics?.TerminalErrorCount > 0
             || metrics?.Events?.Any(evt => evt.Type is "session.error" or "runner.error") == true;
