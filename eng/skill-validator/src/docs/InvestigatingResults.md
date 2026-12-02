@@ -21,7 +21,7 @@
 
 `exit-success` requires nonempty output, `session.idle`, no timeout, and no
 terminal errors. A failed tool call with the SDK's exact permission-refusal
-prefix (`The user rejected this tool call. User feedback: `) does not by itself
+prefix (`The user rejected this tool call. User feedback:` followed by a space) does not by itself
 fail this assertion when the session completes. Other failed tool calls,
 including nonzero command exits, still fail it. `RunMetrics.errorCount` retains
 all failures for diagnosis; this exception does not change content assertions.
