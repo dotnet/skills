@@ -124,6 +124,33 @@ test('deduplicates across weeks, closed bot issues, a repeated batch, and existi
   assert.equal(finding.marker, findings()[0].marker);
 });
 
+test('matches tracked source and evaluation paths at directory boundaries', async () => {
+  const [finding] = findings();
+  for (const reference of [
+    `\`${finding.directory.slice(0, -1)}\``,
+    `${finding.directory}SKILL.md`,
+    `\`tests/${finding.identity}\``,
+    `tests/${finding.identity}/eval.yaml`,
+  ]) {
+    const { created, result } = await file([finding], {
+      issues: [{ state: 'open', title: `Tracking ${reference}`, body: '' }],
+    });
+    assert.equal(created.length, 0, reference);
+    assert.equal(result.tracked, 1, reference);
+  }
+  for (const reference of [
+    `${finding.directory.slice(0, -1)}1`,
+    `${finding.directory.slice(0, -1)}-extra`,
+    `tests/${finding.identity}.old`,
+    `otherplugins/example/skills/skill-0`,
+  ]) {
+    const { created } = await file([finding], {
+      issues: [{ state: 'open', title: reference, body: '' }],
+    });
+    assert.equal(created.length, 1, reference);
+  }
+});
+
 test('unrelated paths, spoofed markers, and closed manual issues do not suppress', async () => {
   const [finding] = findings();
   const { created } = await file([finding], {

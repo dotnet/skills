@@ -958,14 +958,16 @@ test('infrastructure causes resolve only when every occurrence predates the trac
   }).infrastructureIssues.items;
   assert.deepEqual(recurred.map(item => [item.category, item.state]), [['replaced-model-availability-probe', 'recurred-after-fix']]);
 
-  // A probe failure for a current model has no fix, even if it predates #1403.
-  const generic = buildReport({
-    dashboard: { entries: [] },
-    workflowRuns: [{ id: 4, created_at: '2026-11-24T07:09:41Z', conclusion: 'failure', html_url: 'https://github.com/dotnet/skills/actions/runs/4' }],
-    failedJobs: [{ runId: 4, messages: ['Copilot PAT pool entry 5 failed its gpt-6.1-terra availability probe with an unexpected non-rate-limit error'] }],
-    windowEnd: '2026-11-30T23:00:00Z',
-  }).infrastructureIssues.items;
-  assert.deepEqual(generic.map(item => [item.category, item.state, item.tracking]), [['judge-availability-probe', 'open', null]]);
+  // Current and unchanged models have no known fix, even before #1403 merged.
+  for (const model of ['gpt-6.1-terra', 'gpt-6-astra', 'claude-opus-5.5']) {
+    const generic = buildReport({
+      dashboard: { entries: [] },
+      workflowRuns: [{ id: 4, created_at: '2026-11-24T07:09:41Z', conclusion: 'failure', html_url: 'https://github.com/dotnet/skills/actions/runs/4' }],
+      failedJobs: [{ runId: 4, messages: [`Copilot PAT pool entry 5 failed its ${model} availability probe with an unexpected non-rate-limit error`] }],
+      windowEnd: '2026-11-30T23:00:00Z',
+    }).infrastructureIssues.items;
+    assert.deepEqual(generic.map(item => [item.category, item.state, item.tracking]), [['judge-availability-probe', 'open', null]], model);
+  }
 });
 
 test('week comparisons match full model pairs and separate new and missing coverage', () => {

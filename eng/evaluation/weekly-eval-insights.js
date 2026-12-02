@@ -836,7 +836,7 @@ const FAILURE_CATEGORIES = [
     impact: 'The job publishes no results for its targets, so coverage drops; retained results are unaffected.',
     // #1403 replaced only these unavailable models. A probe failure after its merge is a new problem.
     tracking: { url: 'https://github.com/dotnet/skills/pull/1403', scope: 'fix', mergedAt: '2026-11-24T09:20:17Z' },
-    pattern: /\b(?:gpt-5\.6-terra|claude-opus-5|gpt-6-astra) availability probe/i,
+    pattern: /\b(?:gpt-5\.6-terra|claude-opus-5) availability probe/i,
   },
   {
     category: 'judge-availability-probe',

@@ -16,6 +16,11 @@ function sourcePath(plugin, skill) {
     : `plugins/${plugin}/skills/${skill}/`;
 }
 
+function mentionsPath(text, path) {
+  const escaped = path.replace(/\/$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|[^A-Za-z0-9_.-])${escaped}(?=$|[^A-Za-z0-9_.-])`).test(text);
+}
+
 async function boundedList(method, parameters, maxPages = MAX_PAGES) {
   const items = [];
   for (let page = 1; page <= maxPages; page += 1) {
@@ -107,7 +112,7 @@ async function fileFindings({ github, context, findings, reportUrl, dataSha, wee
       !issue.pull_request && (
         (issue.user?.login === 'github-actions[bot]' && (issue.body || '').includes(finding.marker))
         || (issue.state === 'open' && [finding.directory, evaluationDirectory]
-          .some(target => `${issue.title}\n${issue.body}`.includes(target)))
+          .some(target => mentionsPath(`${issue.title}\n${issue.body}`, target)))
       )) || changedPaths.some(file => file.startsWith(finding.directory)
         || file.startsWith(evaluationDirectory));
     seen.add(finding.marker);
