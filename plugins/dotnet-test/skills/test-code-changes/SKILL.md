@@ -35,10 +35,9 @@ untracked files outside the repository as the pre-task snapshot.
 
 ### 1. Locate the tests
 
-- Find test projects by searching project files (`*.csproj`, `*.vbproj`, `*.fsproj`) for
-  `ProjectReference` entries pointing to each production project you'll change or that holds the
-  user's entry point. Also check the solution file and `*.Tests` naming. Keep every referencing
-  test project, not just the first.
+- In `*.csproj`, `*.vbproj` and `*.fsproj`, find all test projects with a `ProjectReference`
+  to a production project you'll change or that holds the user's entry point. Also check the
+  solution and `*.Tests` naming.
 - Open one neighboring test file and its fixture or helper to identify the harness
   (`WebApplicationFactory`/`TestServer`, bUnit, a Playwright fixture, Verify snapshots, or a custom
   base class) and how its tests decide pass or fail: expected or snapshot files, shared case data
@@ -50,36 +49,38 @@ untracked files outside the repository as the pre-task snapshot.
    data, add the new cases there when they fit every test that reads it.
 2. If the test project holds only a placeholder (`UnitTest1`, `Assert.True(true)`), add a
    behavior-named file to it.
-3. If no test project covers the changed project, that alone is no reason to skip tests: apply the
-   decision table and stop conditions first, then create a minimal test project if an existing
-   seam for the change builds here, even if it can't run here (then apply item 4). Skip only for
-   prototypes, a user-framed quick change, no repository build entry point, or a failed restore
-   you attempted. List skipped behavior under `Not covered`.
+3. If no test project covers the changed project, apply the decision table and stop conditions.
+   If tests are needed and an existing seam builds here, scaffold at most one minimal test project,
+   even if it can't run. If both item 4 tests would need one, prefer one that runs the reported
+   behavior, else the buildable entry-point test, and report the run gap. Exceptions: prototypes,
+   a user-framed quick change, no repository build entry point, or a failed restore you
+   attempted. List skipped behavior under `Not covered`.
    - Target a framework this machine can run: on Linux or macOS, `net8.0` rather than
-     `net8.0-windows`. If the tested code needs the app's platform, target the app's framework
-     and apply item 4. If the test target can't reference the app, link only the needed files
+     `net8.0-windows`, unless the tested code needs the app's platform. If the test target can't
+     reference the app, link only the needed files
      (`<Compile Include="..\App\Logic\Quota.cs" Link="Logic\Quota.cs" />`) and only if their
      compilation matches the app's (check conditional symbols such as `#if WINDOWS`, generated
      code and relevant app wiring). Report linked-source tests as lower-layer evidence.
    - Never extract production code, add a parallel platform harness or change
      the architecture just to get a test; use an existing check or list the gap under `Not covered`.
-   - Use `scaffold-dotnet-test-project` (when available), keeping the reference or linked-source
-     choice above. Otherwise use the repository's test framework, or a standard SDK test
-     template if none is established. Unless you link sources, run
-     `dotnet add <test.csproj> reference <prod.csproj>`. Add it to the solution CI uses with
-     `dotnet sln <sln> add <test.csproj>`; don't create a solution.
+   - Use `scaffold-dotnet-test-project` (when available) for wiring, keeping the reference or
+     linked-source choice above; steps 3 and 8 govern runs. Otherwise use the repository's test
+     framework, or a standard SDK test template if none is established. Unless you link sources,
+     run `dotnet add <test.csproj> reference <prod.csproj>`. Register it in a compatible CI entry
+     point (`dotnet sln <sln> add <test.csproj>` for the solution CI uses); don't create a solution.
    - Put the test project in a sibling folder, outside the production project's folder. If it must
      nest under an SDK-style production project that picks up the folder through default items,
      exclude it in the production project. For `tests/`, set
      `<DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>`.
      Nested test sources can cause CS0579; `Compile Remove` alone still lets the Web SDK publish
      test-folder assets.
-4. If the natural harness can't run here (missing browser, desktop runtime, workload, container or
-   cloud service), keep the test in that suite when it builds, marked not run here, and also add
-   one that runs here and would fail on the original code: an in-process host, a component
-   render, host-free logic that carries the behavior (parsing, validation, state), a
-   service-level test, a local emulator the repository uses, or a designer or reflection check of
-   structure the request names. If none would fail, don't substitute unrelated tests.
+4. If the natural harness can't run here, keep its test in that suite if it builds, marked not run
+   here. For a bug or feature needing a new test, also add a runnable one that tells the reported
+   fault or missing behavior from correct behavior: an in-process host, component render,
+   service-level or host-free logic test, or a repository emulator. Keep both when existing suites
+   can host them; item 3 bounds new projects. If no behavioral check can run, check designer
+   metadata or reflection only for structure the request explicitly requires; otherwise report
+   the gap.
 
 Only when the change is in ASP.NET Core, Blazor, gRPC or a reverse proxy, read
 [references/web-and-ui-harnesses.md](references/web-and-ui-harnesses.md) before writing the test.
@@ -102,24 +103,24 @@ whose assertion proves it, or `Not covered: <reason>`. Add diff-only items in st
   guards), test another member; an example is not a contract for members it doesn't cover;
 - boundaries the change introduces: empty, zero, limit, limit ± 1.
 
-**Red-first:** For reported misbehavior (even phrased as a question), if the table calls for
-tests, reuse or write a reproducer before any production edit. Drive it the way the user did (their
-entry point, inputs and configuration) and assert the result they expected, in the request's values
-or words, not the cause you suspect. If that harness can't run here, apply step 2.4. Run it once on
-the original code if allowed. If it passes, change the layer (the user's entry point or a frame in
-a reported stack trace) or the input (closer to theirs, including configuration and timing) and
-rerun, at most twice. A passing reproducer neither disproves the report nor justifies an edit:
-trace the reported inputs and code path, and fix a mismatch the code or contract supports. Mark
-red unverified unless it failed for the reported reason. If no cause is established, report it as
-unresolved rather than changing behavior speculatively or calling the report wrong.
+**Red-first:** On a bug fix, however phrased, when new tests are in scope, first reuse or write the
+reported case at the user's entry point with their inputs and configuration, asserting their
+expected outcome (literal wording only if the request requires it). Before changing product
+behavior (harness-only setup may come first), run it if allowed, or its step 2.4 fallback if the
+entry point can't run. If it passes, retry only with a specific setup change closer to the
+reported path or inputs, including configuration and timing; keep the symptom assertion; at most
+two retries. A failure for the reported reason verifies red; otherwise mark red unverified. Red is
+evidence, not a prerequisite for fixing: a pass neither disproves the report nor justifies an
+edit. Trace the reported inputs and code path; fix a mismatch the code or contract supports, else
+report the cause unresolved.
 
 ### 4. Sweep your diff and extend the list
 
 Once the production change compiles (or is complete if it can't build here), sweep the diff
-before writing tests other than the red-first test. Read `git diff <starting-commit>` hunk by hunk,
-plus new files. Use the pre-task snapshot to exclude earlier edits, not your own edits to the
-same files. Map each changed behavior as in step 3, including later fixes. Skip mechanical hunks
-(renames, imports, formatting):
+before writing the remaining tests. Read `git diff <starting-commit>` hunk by hunk, plus new
+files. Use the pre-task snapshot to exclude earlier edits, not your own edits to the same files.
+Map each changed behavior as in step 3, including later fixes. Skip mechanical hunks (renames,
+imports, formatting):
 
 - For each condition, guard, fallback or catch you added or changed: the new or changed path, with
   a case for each caller, input kind or failure source (for a catch, an operation in the `try`)
@@ -136,11 +137,10 @@ same files. Map each changed behavior as in step 3, including later fixes. Skip 
 
 ### 5. Write the tests
 
-Across the tests for this change, cover at least one item through the request's entry point
-(public API, route, binding or command), not just the changed internal method; for a bug fix, the
-red-first reproducer counts. If the entry point can't run, follow step 2 and report the gap in the
-handoff. Compare JSON or XML as parsed values; assert raw text only when the representation itself
-is the requested behavior.
+Cover at least one item through the request's entry point (public API, route, binding or command),
+not just the changed internal method. A reproducer at that entry point counts. If the entry point
+can't run, follow step 2.4. Compare JSON or XML as parsed values; assert raw text only when the
+representation itself is the requested behavior.
 
 - Assert the observable contract: return value, status code, emitted text, persisted state,
   rendered markup or event effect. When the full output is predictable, assert all of it; a
@@ -190,10 +190,11 @@ project:
 - Iterate with the narrowest filter in the project and target framework that cover the current
   edit or failure. Run the final scope once **after the last code or test edit, even if it's
   formatting-only**; if it prompts edits, iterate again, then rerun it.
-- This skill sets final scope even when `run-tests` or `code-testing` loads. By default, run every
-  test project that directly references changed production projects or holds tests you added or
-  changed. Per project, pick one runnable declared target unfiltered and run covering tests on
-  each other runnable target. Count matching runs after the last edit; don't repeat them.
+- This skill sets final scope even when `run-tests` or `code-testing` loads. By default, run
+  every test project directly referencing changed production projects or holding tests you
+  added or changed. Run one declared runnable target per project unfiltered and covering tests
+  on all other runnable targets. Also run a reused entry-point reproducer outside that scope,
+  filtered to it. Count matching runs after the last edit; don't repeat them.
 - If the default covers more than about three projects, or one is very large or slow (tens of
   thousands of tests, or a browser, device or real-service suite), run the covering classes on
   each runnable target plus one broader run on one runnable target (their namespace or the most
@@ -237,7 +238,7 @@ Requirement coverage:
 - <item> -> Not covered: <why>
 Test files: <paths; mark a new test project as new>
 Expectations changed: <test: the request sentence that requires the new value>, or none
-Final run after the last code or test edit, accounting for each test project from step 1:
+Final run after the last edit, accounting for each project in step 8's scope:
 - <exact command> -> Passed: N, Failed: N, Skipped: N
 - Not done / blocked, if any: <scope and why>
 Unexpected failures: <test: result with the change; baseline command and outcome if attempted;
@@ -250,8 +251,8 @@ failing phase and its first error.
 ## Stop conditions
 
 - The production change remains the primary deliverable; don't reduce fix effort to write tests.
-- Trace the report's evidence (stack trace, error or failing component). Fix the layer at fault,
-  not the one easiest to test. If its harness can't run here, follow step 2.4.
+- Fix the layer the report's evidence (stack trace, error or failing component) points to, not the
+  one easiest to test. If its harness can't run here, follow step 2.4.
 - Don't expand into a broad suite or coverage drive the user didn't ask for; explicit broad test
   requests belong to `code-testing` (when available).
 - Don't create test projects for docs, config-only or packaging tasks; test behavior-changing
