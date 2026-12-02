@@ -188,7 +188,7 @@ for (const [plugin, skill, name] of declineSpecs) {
       `${name} must not penalize skill activation`,
     );
     assert.notEqual(
-      String(item.tags?.expect_activation),
+      String(item.tags?.expect_activation).trim().toLowerCase(),
       "false",
       `${name} must remain preference evidence, not a dormancy contract`,
     );
