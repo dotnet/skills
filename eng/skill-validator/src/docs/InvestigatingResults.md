@@ -24,8 +24,9 @@ terminal errors. A failed tool call whose result starts with an evaluator
 permission-refusal prefix does not by itself fail this assertion when the
 session completes. The prefixes are `The user rejected this tool call. User feedback:`
 (permission handler) and `Denied by preToolUse hook:` (preToolUse hook), each
-followed by a space. Other failed tool calls,
-including nonzero command exits, still fail it. `RunMetrics.errorCount` retains
+followed by a space. Other failed tool calls, such as a missing path or invalid
+tool input, still fail it. Nonzero shell exits are reported as successful tool
+calls, so they do not fail it. `RunMetrics.errorCount` retains
 all failures for diagnosis; this exception does not change content assertions.
 
 Shell path checks allow only the exact null-device name (`/dev/null` on Unix,
