@@ -169,6 +169,15 @@ for `code-testing-extensions`, and `run-tests` and `mtp-hot-reload` for
 `filter-syntax`. The `run-tests` eval covers VSTest expressions, MTP argument
 passing, xUnit v3 native filters, and TUnit tree-node filters.
 
+The isolated (`skilled`) arm stages only the skill under test, so standalone
+consumer evals such as `grade-tests` and `assertion-quality` run without the
+sibling `test-analysis-extensions` folder and exercise the consumer's
+absent-helper fallback. Helper-backed behavior is measured by the `plugin` arm
+and by `agent.test-quality-auditor`, which stages the helper explicitly. Do not
+add the helper to a standalone eval's stimulus `environment.skills`: stimulus
+skills are also staged in the baseline arm, and the `plugin` arm would then fail
+with a duplicate skill directory name.
+
 `platform-detection` is model-invocable because identifying a project's runner
 is also a direct user task; `run-tests` and migration skills still load it as
 shared detection guidance. Its command-mode rules use an on-demand reference so
