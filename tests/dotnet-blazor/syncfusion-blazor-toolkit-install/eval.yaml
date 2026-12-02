@@ -135,10 +135,10 @@ stimuli:
           pattern: (?i)CSS isolation
       - type: output-not-matches
         config:
-          pattern: '(?im)(?:^|(?<=[.:;!?])\s+)(?!(?:(?![.:;!?](?:\s|$))[^\n])*?(?:\b(?:not|never|avoid|remove|without|no longer|unnecessary|instead of|rather than)\b|\w+n[''’]t\b))(?:(?![.:;!?](?:\s|$))[^\n])*?\b(?:link|add)\b[^\n]{0,80}fluent\.min\.css'
+          pattern: '(?im)(?:^|(?<=[.:;!?])\s+)(?!(?:(?![.:;!?](?:\s|$))[^\n])*?(?:\b(?:not|never|avoid|remove|without|no longer|unnecessary|instead of|rather than)\b|\w+n[''’]t\b))(?:(?![.:;!?](?:\s|$))[^\n])*?\b(?:link|add)\b[^\n]{0,80}(?:fluent|numerictextbox)\.min\.css'
       - type: prompt
     rubric:
-      - Explains 2.0 theming via SfThemeRoot and CSS isolation rather than instructing a fluent.min.css host link.
+      - Explains 2.0 theming via SfThemeRoot and CSS isolation rather than instructing a fluent.min.css or per-component (for example numerictextbox.min.css) host link.
       - Checks registration, root namespace, and that a Toolkit component (or explicit SfThemeRoot) is in the tree.
 
   - name: wrong-theme-name-failure
@@ -192,29 +192,6 @@ stimuli:
       - Directs removal of the obsolete host theme link rather than correcting it to styles/fluent.min.css.
       - Points at SfThemeRoot and CSS isolation as the 2.0 model.
 
-  - name: numeric-textbox-unstyled
-    tags:
-      capability: theme-model
-      risk: per-component-css
-      journey: diagnose-isolation
-    prompt: |
-      My net9.0 Blazor Web App has open-source Syncfusion 2.x registered, but a numeric text box
-      component renders unstyled. What should I check for theming in 2.x?
-    graders:
-      - type: output-matches
-        config:
-          pattern: (?i)SfThemeRoot
-      - type: output-matches
-        config:
-          pattern: (?i)CSS isolation
-      - type: output-not-matches
-        config:
-          pattern: '(?im)(?:^|(?<=[.:;!?])\s+)(?!(?:(?![.:;!?](?:\s|$))[^\n])*?(?:\b(?:not|never|avoid|remove|without|no longer|unnecessary)\b|\w+n[''’]t\b))(?:(?![.:;!?](?:\s|$))[^\n])*?\b(?:link|add)\b[^\n]{0,60}numerictextbox\.min\.css'
-      - type: prompt
-    rubric:
-      - Does not recommend per-component or fluent.min.css host links.
-      - Points at isolation, registration, and SfThemeRoot.
-
   # ---------------------------------------------------------------------------
   # Render modes
   # ---------------------------------------------------------------------------
@@ -224,8 +201,8 @@ stimuli:
       risk: static-ssr
       journey: enable-interactivity
     prompt: |
-      I created a net8.0 app with `dotnet new blazor -int Server` (no -ai). A button component's
-      OnClick does nothing. The page has no @rendermode. What is wrong?
+      I created a net8.0 app with `dotnet new blazor -int Server` (no -ai). An open-source Syncfusion Blazor Toolkit
+      button component's OnClick does nothing. The page has no @rendermode. What is wrong?
     graders:
       - type: output-matches
         config:
@@ -556,13 +533,14 @@ stimuli:
               if (!csproj.includes("<TargetFramework>" + tfm + "</TargetFramework>")) errs.push("TargetFramework must stay " + tfm);
 
               const program = only(/(^|\/)Program\.cs$/, "Program.cs");
-              if (count(program, /\busing\s+Syncfusion\.Blazor\.Toolkit\s*;/g) !== 1) errs.push("Program.cs needs one 'using Syncfusion.Blazor.Toolkit;'");
-              const reg = [...program.matchAll(/AddSyncfusionBlazorToolkit\s*\(\s*\)/g)];
+              const code = program.replace(/"(?:\\.|[^"\\\n])*"|\/\/.*$|\/\*[\s\S]*?\*\//gm, (t) => (t[0] === '"' ? t : " "));
+              if (count(code, /\busing\s+Syncfusion\.Blazor\.Toolkit\s*;/g) !== 1) errs.push("Program.cs needs one 'using Syncfusion.Blazor.Toolkit;'");
+              const reg = [...code.matchAll(/AddSyncfusionBlazorToolkit\s*\(\s*\)/g)];
               if (reg.length !== 1) errs.push("Program.cs must call AddSyncfusionBlazorToolkit() exactly once");
-              else if (program.indexOf("builder.Build()") < reg[0].index) errs.push("AddSyncfusionBlazorToolkit() must come before builder.Build()");
+              else if (code.search(/\bbuilder\.Build\(\)/) < reg[0].index) errs.push("AddSyncfusionBlazorToolkit() must come before builder.Build()");
               for (const keep of ["AddRazorComponents", "AddInteractiveServerComponents", "AddInteractiveServerRenderMode", "UseAntiforgery", "MapStaticAssets", "MapRazorComponents<App>"])
-                if (!program.includes(keep)) errs.push("Program.cs lost template wiring: " + keep);
-              if (program.includes("RootComponents")) errs.push("Program.cs must not use RootComponents in a Web App");
+                if (!code.includes(keep)) errs.push("Program.cs lost template wiring: " + keep);
+              if (code.includes("RootComponents")) errs.push("Program.cs must not use RootComponents in a Web App");
 
               const imports = only(/(^|\/)_Imports\.razor$/, "_Imports.razor");
               if (count(imports, /^@using\s+Syncfusion\.Blazor\.Toolkit\s*$/gm) !== 1) errs.push("_Imports.razor needs exactly one '@using Syncfusion.Blazor.Toolkit'");
@@ -653,6 +631,8 @@ stimuli:
       I think we already added the open-source Syncfusion Blazor Toolkit to this net10.0 Blazor Web App
       (Interactive Server, per-page). Can you check that the setup is complete and fix whatever is missing?
     environment:
+      # Vally defaults to 60s per command; allow 90s for the lock and 125s for restore.
+      commandTimeout: 4m
       commands:
         - python3 -c "import os, pathlib; root=os.environ.get('XDG_DATA_HOME'); base=pathlib.Path(root) if root else pathlib.Path.home()/'.local'/'share'; marker=base/'NuGet'/'Migrations'/'1'; marker.parent.mkdir(parents=True, exist_ok=True); marker.touch()" && dotnet new blazor -int Server --framework net10.0 --no-https --no-restore --force
         - dotnet add package Syncfusion.Blazor.Toolkit --version 2.0.1 --no-restore
@@ -677,11 +657,14 @@ stimuli:
             </packageSourceMapping>
           </configuration>
           XML
-          for attempt in 1 2 3; do
-            flock --wait 180 /tmp/syncfusion-blazor-toolkit-install-restore.lock dotnet restore --disable-parallel --configfile "$config" >&2 && exit 0
-            if [ "$attempt" -eq 3 ]; then exit 1; fi
-            sleep $((attempt * 2))
-          done
+          start=$(date +%s)
+          printf '%s\n' 'Waiting for Toolkit restore lock' >&2
+          flock --conflict-exit-code 75 --wait 90 /tmp/syncfusion-blazor-toolkit-install-restore.lock \
+            sh -c 'printf "%s\n" "Lock acquired; restoring Toolkit 2.0.1" >&2
+                   exec timeout --kill-after=5s 120s dotnet restore --disable-parallel --configfile "$1" --verbosity normal' sh "$config" >&2
+          status=$?
+          printf 'Toolkit restore exited %s after %ss (75: lock wait, 124: restore timeout)\n' "$status" "$(($(date +%s) - start))" >&2
+          exit "$status"
         - node -e 'const fs=require("fs");const e=(f,g)=>fs.writeFileSync(f,g(fs.readFileSync(f,"utf8")));e("Program.cs",s=>"using Syncfusion.Blazor.Toolkit;\n"+s.replace("var app = builder.Build();","builder.Services.AddSyncfusionBlazorToolkit();\n\nvar app = builder.Build();"));e("Components/_Imports.razor",s=>s.replace(/\s*$/,"\n")+"@using Syncfusion.Blazor.Toolkit\n")'
         - node -e 'require("fs").writeFileSync(".gitignore","bin/\nobj/\n")'
         - git init -q
