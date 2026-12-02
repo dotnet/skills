@@ -38,7 +38,7 @@ jobs:
           PUBLICATION_RESULT: ${{ needs.publish_weekly_eval_report.result }}
         run: |
           if [ "$AGENT_RESULT" != "success" ] || [ "$PUBLICATION_RESULT" != "success" ]; then
-            echo "::error::Weekly evaluation report was not published or deduplicated."
+            echo "::error::Weekly evaluation report publication or High severity follow-up filing did not complete."
             exit 1
           fi
 
@@ -109,7 +109,7 @@ safe-outputs:
             fs.writeFileSync(process.env.DETECTION_INPUT_PATH, JSON.stringify(output));
   jobs:
     publish-weekly-eval-report:
-      description: "Find or create the durable evaluation health issue and publish one weekly comment"
+      description: "Publish one weekly report and file bounded evidence-supported High severity investigation issues"
       if: >-
         needs.agent.result == 'success' &&
         needs.detection.result == 'success' &&
@@ -120,6 +120,7 @@ safe-outputs:
         actions: read
         contents: read
         issues: write
+        pull-requests: read
       inputs:
         week_key:
           description: "ISO week key from the collected evidence"
@@ -158,9 +159,14 @@ safe-outputs:
           required: true
           type: string
       steps:
+        - name: Check out trusted follow-up publisher
+          uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+          with:
+            persist-credentials: false
         - name: Load pinned publication normalizer
           uses: github/gh-aw-actions/setup@53d0749e19424a918acd82b4d140264ce48f2f14
         - name: Publish weekly evaluation report
+          id: report
           uses: actions/github-script@v9.0.0
           env:
             EXPECTED_REPOSITORY: ${{ github.repository }}
@@ -427,22 +433,40 @@ safe-outputs:
               const weekMarkerPattern = new RegExp(
                 `\\n\\n<!-- weekly-eval-insights:${weekKey} -->\\s*$`
               );
-              const alreadyPublished = comments.some(
+              const alreadyPublished = comments.find(
                 comment =>
                   comment.user?.login === "github-actions[bot]" &&
                   weekMarkerPattern.test(comment.body || "")
               );
               if (alreadyPublished) {
                 core.info(`A report for ${weekKey} already exists`);
+                core.setOutput("report_url", alreadyPublished.html_url);
                 return;
               }
 
-              await github.rest.issues.createComment({
+              const published = await github.rest.issues.createComment({
                 owner,
                 repo,
                 issue_number: issue.number,
                 body: commentBody,
               });
+              core.setOutput("report_url", published.data.html_url);
+        - name: File bounded high severity follow-ups
+          uses: actions/github-script@v9.0.0
+          env:
+            REPORT_URL: ${{ steps.report.outputs.report_url }}
+          with:
+            script: |
+              const { publishFollowups } = require(
+                `${process.env.GITHUB_WORKSPACE}/eng/evaluation/weekly-eval-followups.js`
+              );
+              const result = await publishFollowups({
+                github, context, reportUrl: process.env.REPORT_URL,
+              });
+              core.info(`High severity follow-ups: ${JSON.stringify(result)}`);
+              if (result.deferred > 0) {
+                core.warning(`${result.deferred} findings exceed the five-issue limit; review the report or rerun to drain the backlog.`);
+              }
   noop:
     report-as-issue: false
 
@@ -469,7 +493,16 @@ steps:
         exit 1
       fi
       window_start="$(date -u -d "${window_end} - 7 days" +%Y-%m-%dT%H:%M:%SZ)"
-      git fetch --no-tags --depth=1 origin dashboard-eval-data
+      data_sha="$(
+        gh api --method GET "repos/${REPOSITORY}/commits" \
+          -f sha=dashboard-eval-data -f "until=${window_end}" -f per_page=1 \
+          --jq '.[0].sha'
+      )"
+      if ! [[ "${data_sha}" =~ ^[a-f0-9]{40}$ ]]; then
+        echo "::error::Official dashboard snapshot unavailable"
+        exit 1
+      fi
+      git fetch --no-tags --depth=1 origin "${data_sha}"
       git archive --format=tar FETCH_HEAD data/ | tar -xf - -C /tmp/gh-aw/eval-dashboard
       gh api --method GET --paginate --slurp \
         "repos/${REPOSITORY}/actions/workflows/evaluation.yml/runs" \
@@ -605,6 +638,21 @@ Do not modify repository files. The final comment, including escaped mentions
 and the week marker, must not exceed 65,536 bytes.
 Do not call any other safe-output tool. If the evidence file is missing,
 malformed, or internally inconsistent, call `noop` with the exact limitation.
+
+The trusted publisher also files at most five High severity investigation issues
+per run from the same official dashboard snapshot, not from report prose.
+High means native completion regression, credible reverse preference, or a failed
+activation contract. These signals do not prove a skill defect. Existing bot
+follow-up issues (open or closed), open issues naming the exact skill or agent
+source or evaluation directory, and open PRs changing those paths suppress new
+issues. It never writes code,
+opens PRs, or changes existing issues. Unproven, insufficient, and infrastructure
+signals are report-only. Excess untracked findings remain in the report; a rerun
+can drain the backlog. Do not claim that issues were created before publication.
+Tracking scans fail closed above 2,000 issue-list entries, 50 open PRs, or 500
+files per PR. Invalid evidence or missing source also fails closed, after the
+report is preserved. Closed bot issues remain tracked; recurrence does not
+automatically reopen them or create a new issue for the same signal.
 
 ## Metric rules
 

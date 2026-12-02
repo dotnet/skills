@@ -31,6 +31,8 @@ on:
       - "eng/evaluation/weekly-eval-insights.js"
       - "eng/evaluation/weekly-eval-insights.test.js"
       - "eng/evaluation/weekly-eval-publishing.test.js"
+      - "eng/evaluation/weekly-eval-followups.js"
+      - "eng/evaluation/weekly-eval-followups.test.js"
       - "eng/dashboard/**"
       - "eng/vally-adapter/**"
       - "eng/skill-validator/src/**"
@@ -68,6 +70,8 @@ on:
       - "eng/evaluation/weekly-eval-insights.js"
       - "eng/evaluation/weekly-eval-insights.test.js"
       - "eng/evaluation/weekly-eval-publishing.test.js"
+      - "eng/evaluation/weekly-eval-followups.js"
+      - "eng/evaluation/weekly-eval-followups.test.js"
       - "eng/dashboard/**"
       - "eng/vally-adapter/**"
       - "eng/skill-validator/src/**"
@@ -105,6 +109,7 @@ jobs:
           eng/dashboard/*.test.js
           eng/evaluation/weekly-eval-insights.test.js
           eng/evaluation/weekly-eval-publishing.test.js
+          eng/evaluation/weekly-eval-followups.test.js
 
       - name: Run eval grader-script regression tests
         run: node --test tests/*/*/fixtures/grading/*.test.mjs

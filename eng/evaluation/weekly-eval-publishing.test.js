@@ -134,7 +134,7 @@ function mockGithub(options = {}) {
         },
         createComment: async input => {
           calls.comments.push(input);
-          return { data: {} };
+          return { data: { html_url: 'https://github.com/dotnet/skills/issues/17#issuecomment-123' } };
         },
       },
     },
@@ -151,6 +151,8 @@ function mockCore() {
   return {
     failures: [],
     messages: [],
+    outputs: {},
+    setOutput(name, value) { this.outputs[name] = value; },
     setFailed(message) { this.failures.push(message); },
     info(message) { this.messages.push(message); },
   };
@@ -209,6 +211,7 @@ test('scans and publishes the same 23,409-byte report', async t => {
   assert.deepEqual(core.failures, []);
   assert.equal(calls.issues.length, 1);
   assert.equal(calls.comments.length, 1);
+  assert.equal(core.outputs.report_url, 'https://github.com/dotnet/skills/issues/17#issuecomment-123');
   assert.equal(
     calls.comments[0].body,
     `${f.bytes.toString('utf8').replace('@example', '&#64;example')}` +
@@ -503,11 +506,34 @@ test('treats a bot-authored report for the same week as success', async t => {
     comments: [{
       user: { login: 'github-actions[bot]' },
       body: 'Existing report\n\n<!-- weekly-eval-insights:2026-W45 -->',
+      html_url: 'https://github.com/dotnet/skills/issues/17#issuecomment-123',
     }],
   });
   assert.deepEqual(core.failures, []);
   assert.match(core.messages[0], /already exists/);
+  assert.equal(core.outputs.report_url, 'https://github.com/dotnet/skills/issues/17#issuecomment-123');
   assert.deepEqual(calls, { issues: [], comments: [] });
+});
+
+test('follow-up step receives only the trusted report URL, not proposed issue text', async () => {
+  const execute = new AsyncFunction('require', 'process', 'core', 'github', 'context',
+    stepScript('File bounded high severity follow-ups'));
+  const core = mockCore();
+  core.warning = message => core.messages.push(message);
+  let input;
+  await execute(module => {
+    assert.match(module, /eng\/evaluation\/weekly-eval-followups\.js$/);
+    return { publishFollowups: async args => {
+      input = args;
+      return { created: 5, tracked: 1, deferred: 2 };
+    } };
+  }, { env: {
+    GITHUB_WORKSPACE: '/trusted-checkout',
+    REPORT_URL: 'https://github.com/dotnet/skills/issues/17#issuecomment-123',
+    GH_AW_AGENT_OUTPUT: 'untrusted-proposed-issues.json',
+  } }, core, {}, {});
+  assert.deepEqual(Object.keys(input).sort(), ['context', 'github', 'reportUrl']);
+  assert.match(core.messages.at(-1), /five-issue limit/);
 });
 
 test('rejects multiple matching dashboard issues', async t => {
