@@ -304,7 +304,8 @@ comparison as unknown rather than guessing.
 If the replay viewer's source is unavailable, the deployment checks the
 existing viewer and staged evaluation data before publishing without replacing
 the viewer. The job summary records the retained viewer revision and the job
-fails after deployment to keep the source outage visible. A missing viewer or
+emits a warning after deployment to keep the source outage visible without
+failing the run. A missing viewer or
 evaluation data stops deployment. Session-data publication is separate and can
 still fail.
 
@@ -630,9 +631,14 @@ bounded SDK transport class. The summary is written before and after every
 retry so an outer watchdog termination still leaves the active attempt and the
 last completed accounting for diagnosis. The merged record retains the original
 experiment provenance; `executorRetry.retryRunId` identifies the successful
-retry run. Persistent transient failures, other executor failures, or more than
-three affected eval/variant groups remain measurement-invalid and keep the
-matrix leg red. The optional whole-plugin arm is report-only telemetry and is
+retry run. Up to six eval/variant groups are retried, whole evals first by
+failed slots; groups above that budget appear in `deferredGroups`. Recovery is
+skipped (`skippedReason`) only when more than six groups are affected and more
+than half of all baseline and skilled slots failed. No pass starts after the
+40-minute budget, and a group whose last pass no longer fits the remaining time
+is skipped while shorter groups continue (`timeBudgetExhausted`). Persistent transient failures, other
+executor failures, deferred groups, and skipped recovery remain
+measurement-invalid and keep the matrix leg red. The optional whole-plugin arm is report-only telemetry and is
 not retried.
 
 If Vally writes a JSON record that cannot satisfy the comparison schema, the
@@ -642,6 +648,8 @@ quality result.
 
 For comparison-judge failures, inspect `errors[].code`. Known codes include
 `judge_session_idle_timeout`, `judge_organization_disabled`,
+`judge_authorization_failed` (the judge rejected its credential, for example
+`Authorization error. Your credentials may be expired or invalid.`),
 `judge_rate_limited`, and `judge_service_error`. The adapter makes one targeted retry. It keeps every
 successful first-attempt judgment fixed and replaces only errored slots. A
 recovered transient appears in `recoveredErrors[]`; an unresolved failure stays
@@ -667,7 +675,8 @@ preserved executor trajectories for exactly that stimulus and trial. Read
 ```
 
 Only a slot that is still errored after the slice retry and whose latest
-classification is transient is eligible, so `judge_organization_disabled` and
+classification is transient is eligible, so `judge_organization_disabled`,
+`judge_authorization_failed`, and
 unrecognized codes are never re-judged. If the coarse slice retry process
 crashed before it produced a report, the narrower pass may still use the
 original transient classification, but only when the preserved baseline and
