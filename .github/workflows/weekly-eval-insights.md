@@ -257,16 +257,24 @@ safe-outputs:
               const validLayout = text => {
                 let last = -1;
                 let depth = 0;
+                let minDepth = 0;
                 let headingIndex = 0;
-                const lines = text.split(/\r?\n/);
-                for (const line of lines) {
-                  if (line.includes("<details>")) depth += 1;
-                  if (line.includes("</details>")) depth -= 1;
-                  if (depth < 0) return false;
+                // Visit every details tag and heading in document order.
+                const tokens = /<(\/?)details\b[^>]*>|^###[^\r\n]*/gim;
+                for (const match of text.matchAll(tokens)) {
+                  if (match[0].startsWith("<")) {
+                    depth += match[1] ? -1 : 1;
+                    if (depth < 0) return false;
+                    minDepth = Math.min(minDepth, depth);
+                    continue;
+                  }
                   const heading = requiredHeadings[headingIndex];
-                  if (heading && line.startsWith(heading)) {
+                  if (heading && match[0].startsWith(heading)) {
                     if ((headingIndex >= 8) !== (depth > 0)) return false;
+                    // Each collapsed section needs its own sibling wrapper.
+                    if (headingIndex > 8 && minDepth !== 0) return false;
                     headingIndex += 1;
+                    minDepth = depth;
                   }
                 }
                 if (depth !== 0 || headingIndex !== requiredHeadings.length) return false;
@@ -298,7 +306,11 @@ safe-outputs:
                   text.indexOf("### Plugin and skill details"),
                   text.indexOf("### Resource use: tokens and time")
                 );
-                return !text.includes("agentic-workflows") &&
+                // Scope prose may name the excluded plugin; identity cells must not.
+                const excludedIdentity = text.split(/\r?\n/).some(line =>
+                  /^\s*(?:\||#)|<summary>/i.test(line) && line.includes("agentic-workflows")
+                );
+                return !excludedIdentity &&
                   (plugins.includes("| Skill | Category | Pair statuses | Key evidence | Conclusive | Pass T/B | Tokens T/B | Time T/B | Change vs prior week | Next step |") ||
                     plugins.includes("none this week"));
               };
@@ -380,11 +392,35 @@ safe-outputs:
               const issueTitle = "Weekly Evaluation Health";
               const issueMarker = "<!-- weekly-eval-insights-dashboard:v1 -->";
               const weekMarker = `<!-- weekly-eval-insights:${weekKey} -->`;
+              const evidencePattern =
+                /\n<!-- weekly-eval-evidence:v1:([a-f0-9]{40}):(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z) -->\n/;
+              // Follow-ups must use the snapshot the published report used.
+              const selectSnapshot = async until => {
+                if (!Number.isFinite(Date.parse(until))) {
+                  throw new Error("Evidence window end is invalid");
+                }
+                const { data } = await github.rest.repos.listCommits({
+                  owner, repo, sha: "dashboard-eval-data", until, per_page: 1,
+                });
+                const sha = data?.[0]?.sha;
+                if (!/^[a-f0-9]{40}$/.test(sha || "")) {
+                  throw new Error("Official dashboard snapshot unavailable");
+                }
+                return { sha, windowEnd: until };
+              };
+              const publishOutputs = (url, snapshot) => {
+                core.setOutput("report_url", url);
+                core.setOutput("data_sha", snapshot.sha);
+                core.setOutput("window_end", snapshot.windowEnd);
+              };
+              const snapshot = await selectSnapshot(currentRun.data.created_at);
+              const evidenceMarker =
+                `<!-- weekly-eval-evidence:v1:${snapshot.sha}:${snapshot.windowEnd} -->`;
               const escapedBody = sanitized.replace(
                 /(^|[^A-Za-z0-9])@(?=[A-Za-z0-9])/g,
                 "$1&#64;"
               );
-              const commentBody = `${escapedBody}\n\n${weekMarker}`;
+              const commentBody = `${escapedBody}\n\n${evidenceMarker}\n\n${weekMarker}`;
               if (Buffer.byteLength(commentBody, "utf8") > 65536) {
                 core.setFailed("Weekly report exceeds the comment size limit after escaping");
                 return;
@@ -440,7 +476,14 @@ safe-outputs:
               );
               if (alreadyPublished) {
                 core.info(`A report for ${weekKey} already exists`);
-                core.setOutput("report_url", alreadyPublished.html_url);
+                const recorded = (alreadyPublished.body || "").match(evidencePattern);
+                // Reports published before the evidence marker use their own creation time.
+                publishOutputs(
+                  alreadyPublished.html_url,
+                  recorded
+                    ? { sha: recorded[1], windowEnd: recorded[2] }
+                    : await selectSnapshot(alreadyPublished.created_at)
+                );
                 return;
               }
 
@@ -450,11 +493,13 @@ safe-outputs:
                 issue_number: issue.number,
                 body: commentBody,
               });
-              core.setOutput("report_url", published.data.html_url);
+              publishOutputs(published.data.html_url, snapshot);
         - name: File bounded high severity follow-ups
           uses: actions/github-script@v9.0.0
           env:
             REPORT_URL: ${{ steps.report.outputs.report_url }}
+            DATA_SHA: ${{ steps.report.outputs.data_sha }}
+            WINDOW_END: ${{ steps.report.outputs.window_end }}
           with:
             script: |
               const { publishFollowups } = require(
@@ -462,6 +507,7 @@ safe-outputs:
               );
               const result = await publishFollowups({
                 github, context, reportUrl: process.env.REPORT_URL,
+                dataSha: process.env.DATA_SHA, windowEnd: process.env.WINDOW_END,
               });
               core.info(`High severity follow-ups: ${JSON.stringify(result)}`);
               if (result.deferred > 0) {

@@ -584,6 +584,14 @@ test('failure classification checks the judge probe before rate limits', () => {
     'judge-availability-probe',
   );
   assert.equal(
+    classifyFailedJob(['Copilot PAT pool entry 4 failed its gpt-5.6-terra availability probe with an unexpected non-rate-limit error']),
+    'replaced-model-availability-probe',
+  );
+  assert.equal(
+    classifyFailedJob(['Copilot PAT pool entry 4 failed its claude-opus-5.5 availability probe with an unexpected non-rate-limit error']),
+    'judge-availability-probe',
+  );
+  assert.equal(
     classifyFailedJob(['No healthy Copilot PAT pool entry was found; configured entries were rate-limited or timed out']),
     'copilot-pool-exhausted',
   );
@@ -919,7 +927,7 @@ test('infrastructure issues list workflow causes with fixed tracking, then measu
 });
 
 test('infrastructure causes resolve only when every occurrence predates the tracking fix merge', () => {
-  const probe = 'Copilot PAT pool entry 5 failed its judge availability probe with an unexpected non-rate-limit error';
+  const probe = 'Copilot PAT pool entry 5 failed its gpt-5.6-terra availability probe with an unexpected non-rate-limit error';
   const build = createdAt => buildReport({
     dashboard: { entries: [] },
     workflowRuns: [
@@ -937,7 +945,7 @@ test('infrastructure causes resolve only when every occurrence predates the trac
   const resolved = build('2026-11-25T00:00:00Z');
   assert.deepEqual(resolved.map(item => [item.category, item.state]), [
     ['replay-viewer-unavailable', 'open'],
-    ['judge-availability-probe', 'resolved'],
+    ['replaced-model-availability-probe', 'resolved'],
   ]);
   assert.equal(resolved[1].tracking.url, 'https://github.com/dotnet/skills/pull/1403');
   assert.match(resolved[1].evidence, /last seen 2026-11-24T07:09:41\.000Z$/);
@@ -948,7 +956,16 @@ test('infrastructure causes resolve only when every occurrence predates the trac
     failedJobs: [{ runId: 3, messages: [probe] }],
     windowEnd: '2026-11-30T23:00:00Z',
   }).infrastructureIssues.items;
-  assert.deepEqual(recurred.map(item => [item.category, item.state]), [['judge-availability-probe', 'recurred-after-fix']]);
+  assert.deepEqual(recurred.map(item => [item.category, item.state]), [['replaced-model-availability-probe', 'recurred-after-fix']]);
+
+  // A probe failure for a current model has no fix, even if it predates #1403.
+  const generic = buildReport({
+    dashboard: { entries: [] },
+    workflowRuns: [{ id: 4, created_at: '2026-11-24T07:09:41Z', conclusion: 'failure', html_url: 'https://github.com/dotnet/skills/actions/runs/4' }],
+    failedJobs: [{ runId: 4, messages: ['Copilot PAT pool entry 5 failed its gpt-6.1-terra availability probe with an unexpected non-rate-limit error'] }],
+    windowEnd: '2026-11-30T23:00:00Z',
+  }).infrastructureIssues.items;
+  assert.deepEqual(generic.map(item => [item.category, item.state, item.tracking]), [['judge-availability-probe', 'open', null]]);
 });
 
 test('week comparisons match full model pairs and separate new and missing coverage', () => {

@@ -147,16 +147,14 @@ async function fileFindings({ github, context, findings, reportUrl, dataSha, wee
   return result;
 }
 
-async function publishFollowups({ github, context, reportUrl, runGit = execFileSync, exists }) {
-  const { data: run } = await github.rest.actions.getWorkflowRun({
-    ...context.repo, run_id: context.runId,
-  });
-  if (!Number.isFinite(Date.parse(run.created_at))) throw new Error('Invalid run creation time');
-  const { data: commits } = await github.rest.repos.listCommits({
-    ...context.repo, sha: 'dashboard-eval-data', until: run.created_at, per_page: 1,
-  });
-  const dataSha = commits[0]?.sha;
-  if (!SHA.test(dataSha)) throw new Error('Official dashboard snapshot unavailable');
+async function publishFollowups({
+  github, context, reportUrl, dataSha, windowEnd, runGit = execFileSync, exists,
+}) {
+  // The publisher records the report's snapshot, including on deduplicated reruns.
+  if (!SHA.test(dataSha ?? '')) throw new Error('Official dashboard snapshot unavailable');
+  if (typeof windowEnd !== 'string' || !Number.isFinite(Date.parse(windowEnd))) {
+    throw new Error('Invalid evidence window end');
+  }
   runGit('git', ['fetch', '--no-tags', '--depth=1', 'origin', dataSha], {
     stdio: 'pipe', timeout: 60000,
   });
@@ -164,9 +162,9 @@ async function publishFollowups({ github, context, reportUrl, runGit = execFileS
     encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, timeout: 30000,
   });
   const dashboard = JSON.parse(raw);
-  const findings = findingsFromDashboard(dashboard, run.created_at, exists);
+  const findings = findingsFromDashboard(dashboard, windowEnd, exists);
   return fileFindings({
-    github, context, findings, reportUrl, dataSha, weekKey: isoWeekKey(new Date(run.created_at)),
+    github, context, findings, reportUrl, dataSha, weekKey: isoWeekKey(new Date(windowEnd)),
   });
 }
 

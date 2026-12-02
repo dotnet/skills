@@ -831,11 +831,19 @@ function aggregateWindow(entries, startMs, endMs) {
 const PIPELINE_RELIABILITY_PR = 'https://github.com/dotnet/skills/pull/1417';
 const FAILURE_CATEGORIES = [
   {
-    category: 'judge-availability-probe',
-    description: 'A Copilot token failed the judge model availability probe with a non-rate-limit error.',
+    category: 'replaced-model-availability-probe',
+    description: 'A Copilot token failed the availability probe for a model that #1403 replaced as unavailable.',
     impact: 'The job publishes no results for its targets, so coverage drops; retained results are unaffected.',
-    // #1403 replaced the unavailable gpt-5.6-terra judge. A probe failure after its merge is a new problem.
+    // #1403 replaced only these unavailable models. A probe failure after its merge is a new problem.
     tracking: { url: 'https://github.com/dotnet/skills/pull/1403', scope: 'fix', mergedAt: '2026-11-24T09:20:17Z' },
+    pattern: /\b(?:gpt-5\.6-terra|claude-opus-5|gpt-6-astra) availability probe/i,
+  },
+  {
+    category: 'judge-availability-probe',
+    description: 'A Copilot token failed a model availability probe with a non-rate-limit service or configuration error.',
+    impact: 'The job publishes no results for its targets, so coverage drops; retained results are unaffected.',
+    // Generic probe failures have no known fix, so they stay open.
+    tracking: null,
     pattern: /availability probe/i,
   },
   {

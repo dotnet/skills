@@ -116,6 +116,7 @@ function fixture(t, options = {}) {
 
 function mockGithub(options = {}) {
   const calls = { issues: [], comments: [] };
+  const snapshotReads = [];
   const listForRepo = async () => {};
   const listComments = async () => {};
   const github = {
@@ -124,6 +125,12 @@ function mockGithub(options = {}) {
         getWorkflowRun: async () => ({
           data: { created_at: '2026-11-06T17:00:00Z' },
         }),
+      },
+      repos: {
+        listCommits: async input => {
+          snapshotReads.push(input);
+          return { data: [{ sha: options.snapshotSha ?? 'b'.repeat(40) }] };
+        },
       },
       issues: {
         listForRepo,
@@ -144,7 +151,7 @@ function mockGithub(options = {}) {
       throw new Error('Unexpected paginated request');
     },
   };
-  return { github, calls };
+  return { github, calls, snapshotReads };
 }
 
 function mockCore() {
@@ -166,7 +173,7 @@ async function detect(f) {
 }
 
 async function publish(f, options = {}) {
-  const { github, calls } = mockGithub(options);
+  const { github, calls, snapshotReads } = mockGithub(options);
   const core = mockCore();
   const execute = new AsyncFunction(
     'require', 'process', 'core', 'github', 'context', publisherScript,
@@ -182,7 +189,7 @@ async function publish(f, options = {}) {
     github,
     { repo: { owner: 'dotnet', repo: 'skills' }, runId: 123 },
   );
-  return { core, calls };
+  return { core, calls, snapshotReads };
 }
 
 function dashboard(number = 17) {
@@ -215,6 +222,7 @@ test('scans and publishes the same 23,409-byte report', async t => {
   assert.equal(
     calls.comments[0].body,
     `${f.bytes.toString('utf8').replace('@example', '&#64;example')}` +
+      `\n\n<!-- weekly-eval-evidence:v1:${'b'.repeat(40)}:2026-11-06T17:00:00Z -->` +
       '\n\n<!-- weekly-eval-insights:2026-W45 -->',
   );
 });
@@ -299,7 +307,7 @@ test('sanitizes links, HTML, and control characters before posting', async t => 
   await detect(f);
   const { core, calls } = await publish(f);
   assert.deepEqual(core.failures, []);
-  const posted = calls.comments[0].body.replace(/\n\n<!-- weekly-eval-insights:2026-W45 -->$/, '');
+  const posted = calls.comments[0].body.replace(/\n\n<!-- weekly-eval-evidence:v1:[0-9a-f]{40}:[^ ]+ -->\n\n<!-- weekly-eval-insights:2026-W45 -->$/, '');
   assert.ok(posted.includes('<details><summary>Plugin</summary>kept</details>'));
   assert.ok(posted.includes('hiddenend'));
   assert.ok(posted.includes('&lt;img src=x onerror=alert(1)>'));
@@ -486,9 +494,18 @@ test('rejects report layout drift before any publication', async t => {
       .replace('### SWAP', '### Progress on matched pairs')],
     ['uncollapsed details', body.replaceAll('<details>', '').replaceAll('</details>', '')],
     ['unbalanced details', `${body}\n</details>`],
+    ['same-line unbalanced details', body.replace(
+      '<details><summary>Details</summary>\n\n### Methodology',
+      '<details><details><summary>Details</summary>\n\n### Methodology',
+    )],
+    ['shared collapsed wrapper', body.replace(
+      /\n\n<\/details>\n\n<details><summary>Details<\/summary>\n\n(### (?:Plugin|Resource|Methodology))/g,
+      '\n\n$1',
+    )],
     ['non-tabular plugin view', body.replace('| Skill | Category | Pair statuses | Key evidence |', 'Skill prose')],
     ['missing plugin evidence column', body.replace('| Conclusive |', '| Missing |')],
-    ['excluded population', `${body}\nagentic-workflows/unskip-closed-tests`],
+    ['excluded population row', body.replace('| 1 | example |', '| 1 | agentic-workflows/unskip-closed-tests |')],
+    ['excluded population summary', body.replace('<summary>plugin</summary>', '<summary>agentic-workflows</summary>')],
   ]) {
     await t.test(name, async t => {
       const f = fixture(t, { bytes: Buffer.from(changed) });
@@ -499,23 +516,66 @@ test('rejects report layout drift before any publication', async t => {
   }
 });
 
+test('allows scope prose that names the excluded plugin', async t => {
+  const body = report().toString().replace(
+    '**Prior:** Oct 23-30, 2026.',
+    '**Prior:** Oct 23-30, 2026. Skill evidence excludes agentic-workflows.',
+  );
+  const f = fixture(t, { bytes: Buffer.from(body) });
+  const { core, calls } = await publish(f, { issues: [dashboard()] });
+  assert.deepEqual(core.failures, []);
+  assert.equal(calls.comments.length, 1);
+  assert.match(calls.comments[0].body, /excludes agentic-workflows/);
+});
+
 test('treats a bot-authored report for the same week as success', async t => {
   const f = fixture(t);
-  const { core, calls } = await publish(f, {
+  const { core, calls, snapshotReads } = await publish(f, {
     issues: [dashboard()],
     comments: [{
       user: { login: 'github-actions[bot]' },
       body: 'Existing report\n\n<!-- weekly-eval-insights:2026-W45 -->',
       html_url: 'https://github.com/dotnet/skills/issues/17#issuecomment-123',
+      created_at: '2026-11-06T17:20:00Z',
     }],
   });
   assert.deepEqual(core.failures, []);
   assert.match(core.messages[0], /already exists/);
   assert.equal(core.outputs.report_url, 'https://github.com/dotnet/skills/issues/17#issuecomment-123');
+  // A legacy report without an evidence marker is pinned to its own creation time.
+  assert.equal(snapshotReads.at(-1).until, '2026-11-06T17:20:00Z');
+  assert.equal(core.outputs.window_end, '2026-11-06T17:20:00Z');
   assert.deepEqual(calls, { issues: [], comments: [] });
 });
 
-test('follow-up step receives only the trusted report URL, not proposed issue text', async () => {
+test('records the report snapshot and reuses it on a deduplicated rerun', async t => {
+  const first = await publish(fixture(t), { issues: [dashboard()], snapshotSha: 'c'.repeat(40) });
+  const posted = first.calls.comments[0].body;
+  assert.match(posted, new RegExp(
+    `\\n\\n<!-- weekly-eval-evidence:v1:${'c'.repeat(40)}:2026-11-06T17:00:00Z -->` +
+    '\\n\\n<!-- weekly-eval-insights:2026-W45 -->$',
+  ));
+  assert.equal(first.core.outputs.data_sha, 'c'.repeat(40));
+  assert.equal(first.core.outputs.window_end, '2026-11-06T17:00:00Z');
+
+  // A later rerun in the same week sees a newer dashboard commit but must not use it.
+  const rerun = await publish(fixture(t), {
+    issues: [dashboard()],
+    snapshotSha: 'd'.repeat(40),
+    comments: [{
+      user: { login: 'github-actions[bot]' },
+      body: posted,
+      html_url: 'https://github.com/dotnet/skills/issues/17#issuecomment-123',
+      created_at: '2026-11-06T17:20:00Z',
+    }],
+  });
+  assert.deepEqual(rerun.core.failures, []);
+  assert.deepEqual(rerun.calls, { issues: [], comments: [] });
+  assert.equal(rerun.core.outputs.data_sha, 'c'.repeat(40));
+  assert.equal(rerun.core.outputs.window_end, '2026-11-06T17:00:00Z');
+});
+
+test('follow-up step receives only trusted report outputs, not proposed issue text', async () => {
   const execute = new AsyncFunction('require', 'process', 'core', 'github', 'context',
     stepScript('File bounded high severity follow-ups'));
   const core = mockCore();
@@ -530,9 +590,13 @@ test('follow-up step receives only the trusted report URL, not proposed issue te
   }, { env: {
     GITHUB_WORKSPACE: '/trusted-checkout',
     REPORT_URL: 'https://github.com/dotnet/skills/issues/17#issuecomment-123',
+    DATA_SHA: 'c'.repeat(40),
+    WINDOW_END: '2026-11-06T17:00:00Z',
     GH_AW_AGENT_OUTPUT: 'untrusted-proposed-issues.json',
   } }, core, {}, {});
-  assert.deepEqual(Object.keys(input).sort(), ['context', 'github', 'reportUrl']);
+  assert.deepEqual(Object.keys(input).sort(), ['context', 'dataSha', 'github', 'reportUrl', 'windowEnd']);
+  assert.equal(input.dataSha, 'c'.repeat(40));
+  assert.equal(input.windowEnd, '2026-11-06T17:00:00Z');
   assert.match(core.messages.at(-1), /five-issue limit/);
 });
 

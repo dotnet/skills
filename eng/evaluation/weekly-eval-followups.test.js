@@ -230,26 +230,32 @@ test('deduplication reads later issue pages before deciding to create', async ()
   assert.equal(reads.length, 2);
 });
 
-test('production path selects the same time-pinned snapshot without agent fields', async () => {
+test('production path uses the published report snapshot without agent fields', async () => {
   const state = mock();
   const commands = [];
   const result = await publishFollowups({
-    github: state.github, context, reportUrl, exists: () => true,
+    github: state.github, context, reportUrl, dataSha, windowEnd, exists: () => true,
     runGit: (command, args) => {
       commands.push([command, args]);
       return args[0] === 'show' ? JSON.stringify(dashboard()) : '';
     },
   });
   assert.equal(result.created, 1);
-  assert.equal(state.reads[0].until, windowEnd);
-  assert.equal(state.reads[0].sha, 'dashboard-eval-data');
+  assert.ok(state.reads.every(input => input.sha !== 'dashboard-eval-data'));
+  assert.match(state.created[0].body, new RegExp(`blob/${dataSha}/data/skill-value\\.json`));
+  assert.match(state.created[0].body, /Reporting week: 2026-W45/);
   assert.deepEqual(commands, [
     ['git', ['fetch', '--no-tags', '--depth=1', 'origin', dataSha]],
     ['git', ['show', `${dataSha}:data/skill-value.json`]],
   ]);
-  const invalid = mock({ sha: 'invalid' });
-  await assert.rejects(publishFollowups({
-    github: invalid.github, context, reportUrl,
-    runGit: () => assert.fail('must not fetch invalid refs'),
-  }), /snapshot unavailable/);
+  for (const [args, error] of [
+    [{ dataSha: 'invalid', windowEnd }, /snapshot unavailable/],
+    [{ dataSha: undefined, windowEnd }, /snapshot unavailable/],
+    [{ dataSha, windowEnd: 'not-a-date' }, /window end/],
+  ]) {
+    await assert.rejects(publishFollowups({
+      github: mock().github, context, reportUrl, ...args,
+      runGit: () => assert.fail('must not fetch unverified refs'),
+    }), error);
+  }
 });
