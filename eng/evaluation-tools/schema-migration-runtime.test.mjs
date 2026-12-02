@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -165,12 +165,31 @@ test("skill-invocation required list affects trajectory results", async () => {
   );
 });
 
-const noSkillSpecs = [
-  ["dotnet-nuget", "convert-to-cpm"],
-  ["dotnet-diag", "android-tombstone-symbolication"],
-  ["dotnet-diag", "clr-activation-debugging"],
-  ["dotnet-diag", "dump-collect"],
+const declineSpecs = [
+  ["dotnet-nuget", "convert-to-cpm", "Decline CPM conversion for packages.config project"],
+  ["dotnet-diag", "android-tombstone-symbolication", "Reject iOS crash log as wrong format"],
+  ["dotnet-diag", "clr-activation-debugging", "Decline non-CLR-activation issue"],
+  ["dotnet-diag", "dump-collect", "Decline dump analysis request"],
 ];
+
+for (const [plugin, skill, name] of declineSpecs) {
+  test(`${plugin}/${skill} decline checks outcomes without an activation contract`, async () => {
+    const spec = await loadEvalSpec(join("tests", plugin, skill, "eval.yaml"));
+    const item = spec.stimuli.find((entry) => entry.name === name);
+    assert.ok(item, `missing scenario: ${name}`);
+    assert.ok(item.graders?.length > 0, `${name} must retain outcome graders`);
+    assert.equal(
+      item.graders.some((grader) => grader.type === "skill-invocation"),
+      false,
+      `${name} must not penalize skill activation`,
+    );
+    assert.notEqual(
+      String(item.tags?.expect_activation).trim().toLowerCase(),
+      "false",
+      `${name} must remain preference evidence, not a dormancy contract`,
+    );
+  });
+}
 
 test("migrate-dotnet8-to-dotnet9 does not grade its own activation as a failure", async () => {
   const spec = await loadEvalSpec(
@@ -187,40 +206,5 @@ test("migrate-dotnet8-to-dotnet9 does not grade its own activation as a failure"
       "false",
       `${stimulus.name} is a migration task where the skill is expected to activate`,
     );
-  }
-});
-
-test("migrated no-skill graders enumerate and reject every plugin skill", async () => {
-  for (const [plugin, skill] of noSkillSpecs) {
-    const pluginSkills = (
-      await readdir(join("plugins", plugin, "skills"), { withFileTypes: true })
-    )
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-      .sort();
-    const spec = await loadEvalSpec(join("tests", plugin, skill, "eval.yaml"));
-    const graders = spec.stimuli
-      .flatMap((item) => item.graders ?? [])
-      .filter((item) => item.type === "skill-invocation");
-
-    assert.ok(graders.length > 0, `${plugin}/${skill} has no skill-invocation grader`);
-    for (const grader of graders) {
-      assert.deepEqual(
-        [...grader.config.disallowed].sort(),
-        pluginSkills,
-        `${plugin}/${skill} must reject every skill available in the plugin`,
-      );
-      assert.equal((await grade(grader, [])).passed, true);
-      for (const activatedSkill of pluginSkills) {
-        const result = await grade(grader, [
-          { type: "skill_activation", data: { name: activatedSkill } },
-        ]);
-        assert.equal(
-          result.passed,
-          false,
-          `${plugin}/${skill} allowed ${activatedSkill}`,
-        );
-      }
-    }
   }
 });

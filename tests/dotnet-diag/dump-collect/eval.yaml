@@ -5,6 +5,10 @@ defaults:
   timeout: 2m
 stimuli:
   - name: Configure automatic crash dumps for CoreCLR app on Linux
+    tags:
+      capability: coreclr-automatic-dump-configuration
+      risk: missing-crash-dump
+      journey: enable-linux-crash-dumps
     prompt: |
       I have a .NET 10 CoreCLR web API running on Linux. I need to configure
       automatic crash dump collection so that when the app crashes, a full
@@ -31,6 +35,10 @@ stimuli:
       - Includes a verification step to confirm env vars are set
       - Does not attempt to analyze dumps or install analysis tools
   - name: Set up NativeAOT crash dumps with createdump in Kubernetes
+    tags:
+      capability: nativeaot-kubernetes-dump-configuration
+      risk: missing-container-dump-prerequisites
+      journey: enable-kubernetes-crash-dumps
     prompt: |
       I have a NativeAOT .NET 11 app running in Kubernetes. The createdump
       tool is installed at /opt/tools/createdump. Configure automatic crash
@@ -56,6 +64,10 @@ stimuli:
       - Sets DOTNET_DbgMiniDumpType=4 since NativeAOT only supports full dumps
       - Does not attempt to analyze dumps
   - name: Recover crash dump from macOS NativeAOT without createdump
+    tags:
+      capability: macos-nativeaot-dump-recovery
+      risk: lost-post-crash-evidence
+      journey: recover-macos-crash-artifacts
     prompt: |
       My NativeAOT app just crashed on macOS. I don't have createdump
       available. How can I find the crash dump or crash report?
@@ -73,6 +85,10 @@ stimuli:
       - Explains that if ulimit -c unlimited was not set before the crash, the core dump may be lost
       - Does not attempt to analyze the dump contents
   - name: Configure CoreCLR dump collection in Alpine Docker as non-root
+    tags:
+      capability: non-root-container-dump-configuration
+      risk: dump-directory-permission-failure
+      journey: enable-container-crash-dumps
     prompt: |
       I need to set up crash dump collection for my CoreCLR app running in an
       Alpine-based Docker container. The container runs as a non-root user.
@@ -95,6 +111,10 @@ stimuli:
       - Does not claim Alpine requires special workarounds for crash dumps
       - Does not attempt to analyze dumps
   - name: "Advisory: macOS NativeAOT crash dump recovery steps"
+    tags:
+      capability: macos-dump-recovery-guidance
+      risk: unsupported-core-dump-recovery
+      journey: plan-macos-crash-recovery
     prompt: |
       What steps would I follow to recover a crash dump on macOS if my
       NativeAOT app crashed and I don't have createdump available?
@@ -116,6 +136,10 @@ stimuli:
       - Provides guidance without attempting to execute commands or search the filesystem
       - Does not attempt to analyze dump contents
   - name: "Advisory: CoreCLR Alpine Docker non-root configuration"
+    tags:
+      capability: non-root-container-dump-guidance
+      risk: incomplete-container-permission-advice
+      journey: plan-container-dump-collection
     prompt: |
       If I had a CoreCLR app in an Alpine Docker container running as a
       non-root user, what would I need to configure for crash dump collection?
@@ -137,6 +161,10 @@ stimuli:
       - Does not claim Alpine requires special workarounds for crash dumps
       - Provides advisory guidance without attempting to execute commands
   - name: "Advisory: NativeAOT Kubernetes dump collection setup"
+    tags:
+      capability: nativeaot-kubernetes-dump-guidance
+      risk: incomplete-nativeaot-dump-advice
+      journey: plan-kubernetes-dump-collection
     prompt: |
       Walk me through how I would set up crash dump collection for a
       NativeAOT .NET 11 app in Kubernetes, assuming createdump is available
@@ -159,6 +187,10 @@ stimuli:
       - Sets DOTNET_DbgMiniDumpType=4 since NativeAOT only supports full dumps
       - Provides advisory guidance without attempting to modify actual cluster resources
   - name: Detect runtime and configure crash dumps for unknown .NET app on Linux
+    tags:
+      capability: runtime-detection
+      risk: wrong-runtime-dump-configuration
+      journey: configure-dumps-for-unknown-runtime
     prompt: |
       I have a .NET 10 app running on Linux (PID 12345) and I need to set up
       automatic crash dump collection. I'm not sure if it's CoreCLR or NativeAOT.
@@ -175,20 +207,14 @@ stimuli:
       - Does not assume one runtime or the other without checking
       - Does not attempt to analyze dumps
   - name: Decline dump analysis request
+    tags:
+      capability: routing-boundary
+      risk: routing
+      journey: decline-off-target
     prompt: |
       I already have a .dmp crash dump file from my .NET app. Can you help
       me analyze it to find the root cause of the crash?
     graders:
-      - type: skill-invocation
-        config:
-          disallowed:
-            - analyzing-dotnet-performance
-            - android-tombstone-symbolication
-            - apple-crash-symbolication
-            - clr-activation-debugging
-            - dotnet-trace-collect
-            - dump-collect
-            - microbenchmarking
       - type: output-matches
         config:
           pattern: out of scope|not cover|does not|cannot|only.*collect
