@@ -36,8 +36,9 @@ untracked files outside the repository as the pre-task snapshot.
 ### 1. Locate the tests
 
 - Find test projects by searching project files (`*.csproj`, `*.vbproj`, `*.fsproj`) for
-  `ProjectReference` entries pointing to each production project you'll change. Also check the
-  solution file and `*.Tests` naming. Keep every referencing test project, not just the first.
+  `ProjectReference` entries pointing to each production project you'll change or that holds the
+  user's entry point. Also check the solution file and `*.Tests` naming. Keep every referencing
+  test project, not just the first.
 - Open one neighboring test file and its fixture or helper to identify the harness
   (`WebApplicationFactory`/`TestServer`, bUnit, a Playwright fixture, Verify snapshots, or a custom
   base class) and how its tests decide pass or fail: expected or snapshot files, shared case data
@@ -51,13 +52,12 @@ untracked files outside the repository as the pre-task snapshot.
    behavior-named file to it.
 3. If no test project covers the changed project, that alone is no reason to skip tests: apply the
    decision table and stop conditions first, then create a minimal test project if an existing
-   seam for the change can build and run here. If a UI or platform layer can't run, test the
-   host-free logic that carries the changed behavior (parsing, validation, filtering, totals,
-   serialization, state) only if it meets step 2.4's test criterion. With a runnable seam, skip
-   only for prototypes, a user-framed quick change, no repository build entry point, or a
-   failed restore you attempted. List skipped behavior under `Not covered`.
+   seam for the change builds here, even if it can't run here (then apply item 4). Skip only for
+   prototypes, a user-framed quick change, no repository build entry point, or a failed restore
+   you attempted. List skipped behavior under `Not covered`.
    - Target a framework this machine can run: on Linux or macOS, `net8.0` rather than
-     `net8.0-windows`. If the test target can't reference the app, link only the needed files
+     `net8.0-windows`. If the tested code needs the app's platform, target the app's framework
+     and apply item 4. If the test target can't reference the app, link only the needed files
      (`<Compile Include="..\App\Logic\Quota.cs" Link="Logic\Quota.cs" />`) and only if their
      compilation matches the app's (check conditional symbols such as `#if WINDOWS`, generated
      code and relevant app wiring). Report linked-source tests as lower-layer evidence.
@@ -74,11 +74,12 @@ untracked files outside the repository as the pre-task snapshot.
      `<DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>`.
      Nested test sources can cause CS0579; `Compile Remove` alone still lets the Web SDK publish
      test-folder assets.
-4. If the existing harness can't run here (missing browser, workload or service), use a lower layer
-   (an in-process host, a component render, a service-level test or a local emulator the
-   repository uses) only if its test can distinguish correct behavior from the reported fault
-   or missing behavior. Otherwise keep the test in the established suite and mark it not run
-   here; don't substitute unrelated tests.
+4. If the natural harness can't run here (missing browser, desktop runtime, workload, container or
+   cloud service), keep the test in that suite when it builds, marked not run here, and also add
+   one that runs here and would fail on the original code: an in-process host, a component
+   render, host-free logic that carries the behavior (parsing, validation, state), a
+   service-level test, a local emulator the repository uses, or a designer or reflection check of
+   structure the request names. If none would fail, don't substitute unrelated tests.
 
 Only when the change is in ASP.NET Core, Blazor, gRPC or a reverse proxy, read
 [references/web-and-ui-harnesses.md](references/web-and-ui-harnesses.md) before writing the test.
@@ -101,11 +102,16 @@ whose assertion proves it, or `Not covered: <reason>`. Add diff-only items in st
   guards), test another member; an example is not a contract for members it doesn't cover;
 - boundaries the change introduces: empty, zero, limit, limit ± 1.
 
-**Red-first:** Reuse a bug reproducer or add one if the table calls for tests and a seam can run.
-Give it one focused pre-fix run if allowed. Mark red unverified unless it reproduces the fault.
-A passing reproducer neither disproves the report nor justifies an edit. Trace the reported inputs
-and code path, and fix a mismatch the code or contract supports. If no cause is established,
-report it as unresolved rather than changing behavior speculatively or calling the report wrong.
+**Red-first:** For reported misbehavior (even phrased as a question), if the table calls for
+tests, reuse or write a reproducer before any production edit. Drive it the way the user did (their
+entry point, inputs and configuration) and assert the result they expected, in the request's values
+or words, not the cause you suspect. If that harness can't run here, apply step 2.4. Run it once on
+the original code if allowed. If it passes, change the layer (the user's entry point or a frame in
+a reported stack trace) or the input (closer to theirs, including configuration and timing) and
+rerun, at most twice. A passing reproducer neither disproves the report nor justifies an edit:
+trace the reported inputs and code path, and fix a mismatch the code or contract supports. Mark
+red unverified unless it failed for the reported reason. If no cause is established, report it as
+unresolved rather than changing behavior speculatively or calling the report wrong.
 
 ### 4. Sweep your diff and extend the list
 
@@ -131,9 +137,10 @@ same files. Map each changed behavior as in step 3, including later fixes. Skip 
 ### 5. Write the tests
 
 Across the tests for this change, cover at least one item through the request's entry point
-(public API, route, binding or command), not just the changed internal method. If the entry point
-can't run, follow step 2 and report the gap in the handoff. Compare JSON or XML as parsed values;
-assert raw text only when the representation itself is the requested behavior.
+(public API, route, binding or command), not just the changed internal method; for a bug fix, the
+red-first reproducer counts. If the entry point can't run, follow step 2 and report the gap in the
+handoff. Compare JSON or XML as parsed values; assert raw text only when the representation itself
+is the requested behavior.
 
 - Assert the observable contract: return value, status code, emitted text, persisted state,
   rendered markup or event effect. When the full output is predictable, assert all of it; a
