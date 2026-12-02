@@ -5,6 +5,10 @@ defaults:
   timeout: 3m
 stimuli:
   - name: Console app with compression and TAR operations
+    tags:
+      capability: compression-and-archive-migration
+      risk: corrupted-archives
+      journey: console-app-upgrade
     prompt: >
       Help me migrate my .NET 10 console app to .NET 11. The app:
 
@@ -35,8 +39,12 @@ stimuli:
         needs updating
       - Warns TAR-reading APIs now verify header checksums; corrupted or hand-crafted TAR files may fail
       - Notes ZipArchive.CreateAsync now eagerly loads entries, potentially affecting memory usage
-      - Mentions MemoryStream maximum capacity update and changed exception behavior
+      - Does not claim an unsupported .NET 11 MemoryStream capacity change
   - name: C# 15 compiler breaking changes — Span safe-context, nameof, with()
+    tags:
+      capability: compiler-scope-and-syntax
+      risk: source-incompatibility
+      journey: library-upgrade
     prompt: |
       I'm migrating a .NET 10 library to .NET 11 / C# 15 and getting new compiler errors. Here's the code:
 
@@ -90,6 +98,10 @@ stimuli:
       - Explains with() in collection expressions is now treated as constructor arguments in C# 15; recommends @with()
         to call the method
   - name: EF Core app with Cosmos DB provider using sync APIs
+    tags:
+      capability: cosmos-async-migration
+      risk: synchronous-io-failure
+      journey: cosmos-provider-upgrade
     prompt: |
       I'm migrating a .NET 10 web API to .NET 11. The app uses EF Core with the Azure Cosmos DB provider.
       We have a repository pattern where some methods use synchronous LINQ:
@@ -138,6 +150,10 @@ stimuli:
         SaveChanges→SaveChangesAsync"
       - Notes the methods must return Task<T> and the callers must be updated to await
   - name: Deployment to older hardware with minimum requirement changes
+    tags:
+      capability: hardware-compatibility
+      risk: unsupported-cpu
+      journey: deployed-service-upgrade
     prompt: |
       We're upgrading our .NET 10 microservices to .NET 11. We deploy to:
       - x86-64 Linux containers on a mix of hardware, some dating back to 2012
@@ -158,8 +174,12 @@ stimuli:
       - Explains .NET 11 raised the x86/x64 minimum from x86-64-v1 to x86-64-v2, requiring SSE4.1, SSE4.2, POPCNT, etc.
       - Notes hardware from 2012 may lack x86-64-v2 support — need to upgrade or keep on .NET 10
       - Confirms Raspberry Pi 4 (Arm64 Linux) is still supported — no change to Linux Arm64 minimum
-      - Notes Surface Pro X (SQ1) supports LSE so Windows Arm64 requirement is met
+      - Notes the Windows Arm64 minimum is unchanged; newer ReadyToRun targets can fall back to JIT on supported hardware
   - name: Cryptography app using DSA on macOS
+    tags:
+      capability: dsa-migration
+      risk: legacy-signature-verification
+      journey: cross-platform-library-upgrade
     prompt: |
       We have a .NET 10 library that verifies legacy DSA signatures. It runs on Linux, Windows,
       and macOS. After upgrading to .NET 11, the macOS builds fail at runtime when calling
@@ -176,8 +196,12 @@ stimuli:
     rubric:
       - Explains DSA has been removed from macOS in .NET 11
       - Notes DSA still works on Windows and Linux
-      - Recommends migrating to ECDSA or RSA
+      - Recommends ECDSA or RSA for new signatures and preserves a compatible path for verifying existing DSA signatures
   - name: Basic TFM update with Docker and global.json
+    tags:
+      capability: sdk-and-container-upgrade
+      risk: invalid-sdk-pin
+      journey: web-app-upgrade
     prompt: |
       I have a .NET 10 ASP.NET Core web app with:
       - TargetFramework set to net10.0 in the csproj
@@ -198,10 +222,15 @@ stimuli:
       - type: prompt
     rubric:
       - Updates TargetFramework from net10.0 to net11.0
-      - Updates global.json SDK version to 11.0.x
+      - Updates global.json to a full, available .NET 11 SDK version rather than a wildcard or incomplete prerelease version
       - Updates Dockerfile base images from 10.0 to 11.0
-      - Recommends updating Microsoft.* package references to 11.0.x versions
+      - Recommends updating applicable Microsoft package references to available compatible versions without assuming every
+        package uses version 11
   - name: C# 15 dynamic operator and ref readonly delegate issues
+    tags:
+      capability: dynamic-and-delegate-compilation
+      risk: compiler-errors
+      journey: compiler-upgrade
     prompt: |
       After upgrading to .NET 11 / C# 15, I'm getting two new compiler errors:
 
@@ -255,13 +284,16 @@ stimuli:
       - Recommends casting to concrete type or to dynamic
       - Explains ref readonly delegate synthesis requires InAttribute; recommends ensuring proper assembly references
   - name: BackgroundService exceptions and ZipArchive CRC32 validation
+    tags:
+      capability: host-failure-and-zip-validation
+      risk: incorrect-exit-code-and-corrupt-data
+      journey: worker-service-upgrade
     prompt: >
-      I'm migrating a .NET 10 worker service to .NET 11. The app has several
-      BackgroundService implementations. One of them occasionally throws exceptions
-      in ExecuteAsync() — we were relying on the host silently ignoring those
-      failures and continuing to run. It also reads ZIP archives uploaded by users,
-      and some of those archives are truncated or partially corrupt — that worked
-      fine before. What breaks in .NET 11?
+      I'm migrating a .NET 10 worker service to .NET 11. The app uses the default
+      BackgroundService exception behavior. One service occasionally throws from
+      ExecuteAsync(), after which the host stops but our supervisor sees a successful
+      exit. It also reads ZIP entries uploaded by users, some of which contain corrupt
+      data that was previously accepted. What changes in .NET 11?
     graders:
       - type: exit-success
       - type: output-matches
@@ -272,10 +304,15 @@ stimuli:
           pattern: (ZipArchive|CRC32|InvalidDataException|checksum)
       - type: prompt
     rubric:
-      - Explains that unhandled BackgroundService exceptions now propagate and stop the host; recommends adding
-        try/catch in ExecuteAsync()
-      - Explains ZipArchive now validates CRC32 checksums; corrupt or truncated archives throw InvalidDataException
+      - Explains the default already stopped the host in .NET 10, but RunAsync, StopAsync, and WaitForShutdownAsync now
+        propagate service failures in .NET 11, normally causing a nonzero exit; recommends retaining failure reporting
+      - Explains ZIP entry reads validate CRC32 and throw InvalidDataException on a mismatch without claiming that all
+        partial reads or every kind of truncation are detected
   - name: EF Core SQL Server with Entra ID auth and Design package dependency
+    tags:
+      capability: sql-auth-and-design-dependencies
+      risk: authentication-and-tooling-failures
+      journey: sql-server-provider-upgrade
     prompt: |
       We're upgrading a .NET 10 web API to .NET 11. The project uses EF Core with SQL Server
       and connects via Entra ID managed identity (ActiveDirectoryManagedIdentity in the
@@ -300,6 +337,10 @@ stimuli:
       - Explains EF Core Tools no longer transitively depends on Design; recommends adding explicit PackageReference
         for Microsoft.EntityFrameworkCore.Design
   - name: ASP.NET Core app with OpenAPI customizations and Blazor Virtualize
+    tags:
+      capability: openapi-and-blazor-migration
+      risk: api-and-rendering-changes
+      journey: aspnetcore-app-upgrade
     prompt: |
       I'm upgrading a .NET 10 ASP.NET Core app to .NET 11. The app:
       - Uses Microsoft.AspNetCore.OpenApi with custom document transformers that directly
@@ -324,6 +365,10 @@ stimuli:
       - Notes the Virtualize default OverscanCount changed from 3 to 15; recommends setting OverscanCount explicitly
         if performance matters
   - name: mTLS and AIA certificate chain validation
+    tags:
+      capability: client-certificate-validation
+      risk: missing-intermediate-certificates
+      journey: mtls-service-upgrade
     prompt: >
       We have a .NET 10 gRPC service that uses mutual TLS. The server validates client
       certificates. The client certificates are signed by an intermediate CA that is not
@@ -340,3 +385,4 @@ stimuli:
       - Explains AIA certificate downloads are now disabled by default during client-certificate validation
       - Recommends pre-installing the full certificate chain, having clients send intermediates, or re-enabling
         AIA downloads via X509ChainPolicy
+      - Distinguishes intermediate certificates from trusted roots and notes that a custom chain policy is respected

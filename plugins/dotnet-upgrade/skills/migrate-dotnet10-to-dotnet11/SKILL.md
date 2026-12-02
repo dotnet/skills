@@ -7,11 +7,10 @@ description: >
   USE FOR: upgrading TargetFramework from net10.0 to net11.0, fixing build errors
   after updating the .NET 11 SDK, resolving source-breaking and behavioral changes
   in .NET 11 runtime, C# 15 compiler, and EF Core 11, adapting to updated minimum
-  hardware requirements (x86-64-v2, Arm64 LSE), and updating CI/CD pipelines and
+  hardware requirements (x86-64-v2), and updating CI/CD pipelines and
   Dockerfiles for .NET 11.
   DO NOT USE FOR: .NET Framework migrations, upgrading from .NET 9 or earlier,
   greenfield .NET 11 projects, or cosmetic modernization unrelated to the upgrade.
-  NOTE: .NET 11 is in preview. Covers breaking changes through Preview 3.
 license: MIT
 ---
 
@@ -19,7 +18,7 @@ license: MIT
 
 Migrate a .NET 10 project or solution to .NET 11, systematically resolving all breaking changes. The outcome is a project targeting `net11.0` that builds cleanly, passes tests, and accounts for every behavioral, source-incompatible, and binary-incompatible change introduced in .NET 11.
 
-> **Note:** .NET 11 is currently in preview. This skill covers breaking changes documented through Preview 3.
+> The bundled references are not exhaustive. Check the current [official .NET 11 breaking changes](https://learn.microsoft.com/en-us/dotnet/core/compatibility/11), including the linked ASP.NET Core and EF Core lists, for the project's technology areas.
 
 ## When to Use
 
@@ -47,14 +46,12 @@ Migrate a .NET 10 project or solution to .NET 11, systematically resolving all b
 
 ## Workflow
 
-> **Answer directly from the loaded reference documents for information about .NET 11 breaking changes.** You may inspect the local repository (project/solution files, source code, configuration, build/test scripts) as needed to determine which changes apply. Do not fetch web pages or other external sources for breaking change information — the loaded references are the authoritative source. Focus on identifying which breaking changes apply and providing concrete fixes.
->
-> **Commit strategy:** Commit at each logical boundary — after updating the TFM (Step 2), after resolving build errors (Step 3), after addressing behavioral changes (Step 4), and after updating infrastructure (Step 5). This keeps each commit focused and reviewable.
+> For a focused question, answer the specific question directly with actionable fixes and links to the relevant official guidance. For a migration, inspect the project and apply the workflow below. If current official guidance is unavailable, state that the bundled references may be incomplete.
 
 ### Step 1: Assess the project
 
 1. Identify how the project is built and tested. Look for build scripts, `.sln`/`.slnx` files, or individual `.csproj` files.
-2. Run `dotnet --version` to confirm the .NET 11 SDK is installed. If it is not, stop and inform the user.
+2. Run `dotnet --list-sdks` to check for an installed .NET 11 SDK. An existing `global.json` may still select .NET 10; after updating it, run `dotnet --version` to confirm the selected SDK. If no suitable SDK is installed, stop and inform the user.
 3. Determine which technology areas the project uses by examining:
    - **SDK attribute**: `Microsoft.NET.Sdk.Web` → ASP.NET Core; `Microsoft.NET.Sdk.WindowsDesktop` with `<UseWPF>` or `<UseWindowsForms>` → WPF/WinForms
    - **PackageReferences**: `Microsoft.EntityFrameworkCore.*` → EF Core; `Microsoft.EntityFrameworkCore.Cosmos` → Cosmos DB provider
@@ -63,7 +60,7 @@ Migrate a .NET 10 project or solution to .NET 11, systematically resolving all b
    - **Compression API usage** → DeflateStream/GZipStream/ZipArchive changes relevant
    - **TAR API usage** → Header checksum validation and HardLink entry changes relevant
    - **`NamedPipeClientStream` usage with `SafePipeHandle`** → SYSLIB0063 constructor obsoletion relevant
-   - **`BackgroundService` usage** → Unhandled exceptions now stop the host
+   - **`BackgroundService` usage** → Host shutdown methods now report service failures
    - **`Microsoft.OpenApi` direct usage** → v3 API breaking changes in ASP.NET Core OpenAPI
    - **EF Core SQL Server with Entra ID auth** → SqlClient 7.0 auth dependency changes
    - **NativeAOT native libraries on Unix** → Output filename prefix changed
@@ -82,7 +79,7 @@ Migrate a .NET 10 project or solution to .NET 11, systematically resolving all b
    ```
    For multi-targeted projects, add `net11.0` to `<TargetFrameworks>` or replace `net10.0`.
 
-2. Update all `Microsoft.Extensions.*`, `Microsoft.AspNetCore.*`, `Microsoft.EntityFrameworkCore.*`, and other Microsoft package references to their 11.0.x versions. If using Central Package Management (`Directory.Packages.props`), update versions there.
+2. Update applicable Microsoft package references to available versions compatible with .NET 11; do not assume every package uses version 11. If using Central Package Management (`Directory.Packages.props`), update versions there.
 
 3. Run `dotnet restore`. Fix any restore errors before continuing.
 
@@ -114,13 +111,13 @@ Work through each build error systematically. Common patterns:
 
 5. **Dynamic `&&`/`||` with interface operand** — Interface types as left operand of `&&`/`||` with `dynamic` right operand now errors at compile time. Cast to concrete type or `dynamic`.
 
-6. **EF Core Cosmos sync I/O removal** — `ToList()`, `SaveChanges()`, etc. on Cosmos provider always throw. Convert to async equivalents.
+6. **EF Core Cosmos sync I/O removal** — `ToList()`, `SaveChanges()`, etc. on Cosmos provider always throw. Convert to async equivalents, return `Task` or `Task<T>`, and update callers to await them.
 
 7. **SYSLIB0063: `NamedPipeClientStream` `isConnected` parameter obsoleted** — The constructor overload taking `bool isConnected` is obsoleted. Remove the `isConnected` argument and use the new 3-parameter constructor. Projects with `TreatWarningsAsErrors` will fail to build.
 
 8. **`when` switch-expression-arm parsing** — `(X.Y) when` is now parsed as a constant pattern with a `when` clause instead of a cast expression, which can cause existing code to fail to compile or change meaning. Review switch expressions using `when` and adjust syntax as needed.
 
-9. **Microsoft.OpenApi v3 breaking changes** — `Microsoft.AspNetCore.OpenApi` now depends on `Microsoft.OpenApi` 3.x. Code using `Microsoft.OpenApi` types directly (`OpenApiDocument`, `OpenApiSchema`, etc.) will have compile errors. Follow the v3 upgrade guide.
+9. **Microsoft.OpenApi v3 breaking changes** — `Microsoft.AspNetCore.OpenApi` now depends on `Microsoft.OpenApi` 3.x. Code using changed object-model APIs may need updates. Follow the v3 upgrade guide.
 
 10. **EF Core Design package no longer transitive** — `Microsoft.EntityFrameworkCore.Tools` and `.Tasks` no longer depend on `.Design`. Add an explicit `PackageReference` if needed.
 
@@ -132,11 +129,11 @@ These changes compile successfully but alter runtime behavior. Review each one a
 
 1. **DeflateStream/GZipStream empty payload** — Now writes headers and footers even for empty payloads. If your code checks for zero-length output, update the check.
 
-2. **MemoryStream maximum capacity** — Maximum capacity updated and exception behavior changed. Review code that creates large MemoryStreams or relies on specific exception types.
+2. **Cosmos unmapped properties** — EF Core 11 no longer preserves unmapped JSON properties when saving a document. Map all properties that must survive or use `CosmosClient` directly; test with existing documents before deployment.
 
 3. **TAR header checksum validation** — TAR-reading APIs now verify checksums. Corrupted or hand-crafted TAR files may now fail to read.
 
-4. **ZipArchive.CreateAsync eager loading** — `ZipArchive.CreateAsync` eagerly loads entries. May affect memory usage for large archives.
+4. **ZipArchive.CreateAsync eager loading** — `ZipArchive.CreateAsync` reads the central directory eagerly. Malformed entry errors can occur during creation instead of `Entries` access; account for upfront work for large archives.
 
 5. **Environment.TickCount consistency** — Made consistent with Windows timeout behavior. Code relying on specific tick count behavior may need adjustment.
 
@@ -144,17 +141,17 @@ These changes compile successfully but alter runtime behavior. Review each one a
 
 7. **Japanese Calendar minimum date** — Minimum supported date corrected. Code using very early Japanese Calendar dates may be affected.
 
-8. **Minimum hardware requirements** — x86/x64 baseline moved to `x86-64-v2`; Windows Arm64 requires `LSE`. Verify deployment targets meet requirements.
+8. **Minimum hardware requirements** — x86/x64 baseline moved to `x86-64-v2`. Arm64 minimums did not change; some ReadyToRun targets changed and may fall back to JIT on older supported hardware.
 
 9. **Mono launch target for .NET Framework** — No longer set automatically. If using Mono for .NET Framework apps on Linux, specify explicitly.
 
-10. **Unhandled BackgroundService exceptions stop the host** — Exceptions from `ExecuteAsync()` now propagate and crash the host. Add try/catch in background services that should not bring down the application.
+10. **BackgroundService failure reporting** — With the default `StopHost` behavior, an unhandled `ExecuteAsync()` exception already stopped the host in .NET 10. In .NET 11, `RunAsync`, `StopAsync`, and `WaitForShutdownAsync` also throw, usually resulting in a nonzero exit code. Check exit-code handling; retain failure reporting unless success on failure is explicitly required.
 
-11. **ZipArchive CRC32 validation** — ZIP reads now validate CRC32 checksums. Corrupt or truncated archives that previously succeeded will now throw `InvalidDataException`.
+11. **ZipArchive CRC32 validation** — Entry reads validate CRC32 checksums and throw `InvalidDataException` for a mismatch. Handle invalid archives; do not assume partially read entries have been validated.
 
 12. **TarWriter emits HardLink entries** — Hard-linked files are now written as `HardLink` entries instead of duplicated data. Consumers of .NET-produced tar archives must handle `HardLink` entries.
 
-13. **AIA certificate downloads disabled** — Server-side client-certificate validation no longer downloads intermediate CAs via AIA by default. Pre-install the full chain or have clients send intermediates.
+13. **AIA certificate downloads disabled** — Server-side `SslStream` client-certificate validation without a custom chain policy no longer downloads intermediate CAs via AIA by default. Supply intermediates on the server or have clients send them.
 
 14. **Blazor Virtualize OverscanCount default changed** — Default `OverscanCount` changed from 3 to 15. Set explicitly if performance-sensitive.
 
@@ -162,7 +159,7 @@ These changes compile successfully but alter runtime behavior. Review each one a
 
 16. **SqlVector&lt;T&gt; excluded from SELECT** — Vector properties are no longer auto-loaded. Use explicit projections to include vector values.
 
-17. **SQLitePCLRaw encryption bundles removed** — `bundle_e_sqlcipher` and other encryption bundle packages removed in SQLitePCLRaw 3.0.
+17. **SQLitePCLRaw bundles** — Several older bundles, including `bundle_e_sqlcipher`, are unmaintained and incompatible with SQLitePCLRaw.Core 3.x. Select a supported provider and verify existing encrypted databases remain readable.
 
 18. **NativeAOT Unix native library `lib` prefix** — Output filenames now include `lib` prefix on Linux/macOS (e.g., `libMyLib.so`).
 
@@ -178,22 +175,9 @@ These changes compile successfully but alter runtime behavior. Review each one a
    FROM mcr.microsoft.com/dotnet/aspnet:11.0
    ```
 
-2. **CI/CD pipelines**: Update SDK version references. If using `global.json`, update the `sdk.version` in your existing file while preserving other keys (such as `rollForward` and test configuration):
-   ```diff
-    {
-      "sdk": {
-   -    "version": "10.0.100",
-   -    "rollForward": "latestFeature"
-   +    "version": "11.0.100-preview.3",
-   +    "rollForward": "latestFeature"
-      },
-      "otherSettings": {
-        "...": "..."
-      }
-    }
-   ```
+2. **CI/CD pipelines**: Update SDK version references. For `global.json`, check the [current .NET 11 SDK release](https://dotnet.microsoft.com/en-us/download/dotnet/11.0) and set `sdk.version` to a full installed version, not `11.0.x` or an incomplete prerelease version. Preserve other keys and the existing roll-forward policy; make the selected version available in CI.
 
-3. **Hardware deployment targets**: Verify all deployment targets meet the updated minimum hardware requirements (x86-64-v2 for x86/x64, LSE for Windows Arm64).
+3. **Hardware deployment targets**: Verify x86/x64 targets meet the x86-64-v2 minimum; check ReadyToRun startup performance on older supported Arm64 devices.
 
 ### Step 6: Verify
 
@@ -205,7 +189,7 @@ These changes compile successfully but alter runtime behavior. Review each one a
    - TAR file reading (checksum validation and HardLink entries)
    - EF Core Cosmos DB operations (must be async)
    - DSA usage on macOS
-   - Memory-intensive MemoryStream usage
+   - Preservation of unmapped Cosmos document properties
    - Span collection expression assignments
    - BackgroundService exception handling
    - mTLS / client certificate chain validation

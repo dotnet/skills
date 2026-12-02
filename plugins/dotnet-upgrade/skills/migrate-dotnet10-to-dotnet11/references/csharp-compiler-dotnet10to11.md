@@ -2,7 +2,7 @@
 
 These breaking changes are introduced by the Roslyn compiler shipping with the .NET 11 SDK. They affect all projects targeting `net11.0` (which uses C# 15 by default). These are maintained separately from the runtime breaking changes at: https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/breaking-changes/compiler%20breaking%20changes%20-%20dotnet%2011
 
-> **Note:** .NET 11 is in preview. Additional compiler breaking changes may be introduced in later previews.
+> This reference is selective; check the current official list for other changes.
 
 ## Source-Incompatible Changes
 

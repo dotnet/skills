@@ -2,7 +2,7 @@
 
 These breaking changes affect all .NET 11 projects regardless of application type. Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/11
 
-> **Note:** .NET 11 is in preview. Additional breaking changes are expected in later previews.
+> This reference is selective; check the current official list for other changes.
 
 ## Obsoleted APIs
 
@@ -46,14 +46,6 @@ using (var gz = new GZipStream(ms, CompressionMode.Compress, leaveOpen: true))
 
 Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/deflatestream-gzipstream-empty-payload
 
-### MemoryStream maximum capacity updated and exception behavior changed
-
-**Impact: Medium.** The maximum capacity of `MemoryStream` has been updated and the exception behavior for exceeding capacity has changed.
-
-**Fix:** Review code that creates very large `MemoryStream` instances or catches specific exception types related to capacity limits.
-
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/memorystream-max-capacity
-
 ### TAR-reading APIs verify header checksums when reading
 
 **Impact: Medium.** TAR-reading APIs now verify header checksums during reading. Previously, invalid checksums were silently ignored.
@@ -70,7 +62,9 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-librari
 
 ### ZipArchive.CreateAsync eagerly loads ZIP archive entries
 
-**Impact: Low.** `ZipArchive.CreateAsync` now eagerly loads ZIP archive entries instead of lazy loading. This may affect memory usage for very large archives.
+**Impact: Low.** `ZipArchive.CreateAsync` reads the central directory asynchronously during creation rather than at `Entries` access. This moves the work and malformed-entry errors earlier, and may affect memory usage for archives with many entries.
+
+**Fix:** Handle `InvalidDataException` around `CreateAsync` and check upfront resource use.
 
 Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/ziparchive-createasync-eager-load
 
@@ -86,43 +80,21 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-librari
 
 Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/globalization/11/japanese-calendar-min-date
 
-### ZipArchive now validates CRC32 when reading entries (Preview 3)
+### ZipArchive now validates CRC32 when reading entries
 
-**Impact: Low–Medium.** ZIP archive reads now validate the CRC32 checksum of each entry. Previously, corrupt or truncated archives were silently accepted; they now throw `InvalidDataException`.
+**Impact: Low–Medium.** ZIP entry reads now validate CRC32. A checksum mismatch throws `InvalidDataException`; a partial read must not be treated as integrity validation.
 
 **Fix:** Ensure ZIP files are not corrupted. If processing partially-written or legacy archives, add error handling for `InvalidDataException`.
 
-Source: https://github.com/dotnet/runtime/pull/124766
+Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/ziparchive-entry-crc32-validation
 
-### Unhandled BackgroundService exceptions now stop the host (Preview 3)
+### Host shutdown methods report BackgroundService failures
 
-**Impact: Medium.** Unhandled exceptions thrown from `BackgroundService.ExecuteAsync()` now propagate and stop the host application. Previously they were silently swallowed.
+**Impact: Medium.** With the default `BackgroundServiceExceptionBehavior.StopHost`, an unhandled `ExecuteAsync()` exception stopped the host in .NET 10 too. Previously `RunAsync`, `StopAsync`, and `WaitForShutdownAsync` completed successfully; in .NET 11 they throw the failure, or `AggregateException` for multiple failures, usually causing a nonzero exit code. `Ignore` is a different configured behavior.
 
-```csharp
-// .NET 10: exception silently swallowed, host continues
-// .NET 11: exception propagates, host stops
-protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-{
-    throw new InvalidOperationException("oops"); // now kills the host
-}
+**Fix:** Normally keep the failure exit code and update monitoring or callers. If preserving a successful exit is explicitly required, catch and log the exception around the host call. Do not silently suppress failures in `ExecuteAsync`.
 
-// FIX: Add proper exception handling
-protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-{
-    try
-    {
-        // ... work ...
-    }
-    catch (Exception ex) when (ex is not OperationCanceledException)
-    {
-        _logger.LogError(ex, "Background service failed");
-    }
-}
-```
-
-**Fix:** Add try/catch in `ExecuteAsync()` for any `BackgroundService` that should not crash the host on failure.
-
-Source: https://github.com/dotnet/runtime/pull/124863
+Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/11/ihost-runasync-stopasync-throw-backgroundservice-failure
 
 ### TarWriter emits HardLink entries for hard-linked files (Preview 3)
 

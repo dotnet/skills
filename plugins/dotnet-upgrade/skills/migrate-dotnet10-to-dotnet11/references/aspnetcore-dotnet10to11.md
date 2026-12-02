@@ -2,19 +2,19 @@
 
 These breaking changes affect ASP.NET Core projects. Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/11
 
-> **Note:** .NET 11 is in preview. Additional ASP.NET Core breaking changes are expected in later previews.
+> This reference is selective; check the current official list for other changes.
 
 ## Source-Incompatible Changes
 
-### Microsoft.OpenApi updated to v3 with OpenAPI 3.2.0 support (Preview 2)
+### Microsoft.OpenApi updated to v3 with OpenAPI 3.2.0 support
 
 **Impact: Medium.** `Microsoft.AspNetCore.OpenApi` updated its dependency from `Microsoft.OpenApi` 2.x to 3.x, adding OpenAPI 3.2.0 document generation. The underlying `Microsoft.OpenApi` library has breaking API changes in the v2→v3 transition.
 
-Code that directly uses `Microsoft.OpenApi` types (`OpenApiDocument`, `OpenApiSchema`, `OpenApiOperation`, etc.) will have compile errors.
+Code that uses changed `Microsoft.OpenApi` object-model APIs may need updates. Transformer parameters remain concrete types, but nested types can now be interfaces; replace removed `OpenApiAny` values with `JsonNode` values as needed.
 
-**Fix:** Follow the [Microsoft.OpenApi v3 upgrade guide](https://github.com/microsoft/OpenAPI.NET/blob/main/docs/upgrade-guide-3.md). If you only use the ASP.NET Core OpenAPI integration (`.WithOpenApi()`, `MapOpenApi()`) without touching the object model directly, no changes are needed.
+**Fix:** Follow the [Microsoft.OpenApi v3 upgrade guide](https://github.com/microsoft/OpenAPI.NET/blob/main/docs/upgrade-guide-3.md). Also check consumers of generated documents: the default output changes from OpenAPI 3.1 to 3.2; set `OpenApiOptions.OpenApiVersion` to `OpenApi3_1` if required.
 
-Source: https://github.com/dotnet/aspnetcore/pull/65415
+Sources: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/microsoft-openapi-3x and https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/openapi-version-default-3-2
 
 ## Behavioral Changes
 

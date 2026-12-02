@@ -2,13 +2,13 @@
 
 These breaking changes affect the .NET runtime and JIT compiler. Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/11
 
-> **Note:** .NET 11 is in preview. Additional runtime breaking changes are expected in later previews.
+> This reference is selective; check the current official list for other changes.
 
 ## Behavioral Changes
 
 ### Minimum hardware requirements updated
 
-**Impact: High for deployments on older hardware.** .NET 11 updates the minimum hardware requirements for both x86/x64 and Arm64 architectures.
+**Impact: High for deployments on older x86/x64 hardware.** .NET 11 updates x86/x64 minimums and some ReadyToRun targets; Arm64 minimums are unchanged.
 
 #### x86/x64 changes
 
@@ -30,13 +30,13 @@ The ReadyToRun (R2R) target is updated to `x86-64-v3` for Windows and Linux, add
 
 - **Apple**: No change to minimum hardware or R2R target.
 - **Linux**: No change to minimum hardware (still supports Raspberry Pi). R2R target updated to include `LSE`.
-- **Windows**: Baseline updated to require `LSE` (Load-Store Exclusive), required by Windows 11 and all Arm64 CPUs officially supported by Windows 10. R2R target updated to `armv8.2-a + RCPC`.
+- **Windows**: No change to the minimum hardware. R2R target updated to `armv8.2-a + RCPC`; older supported devices can fall back to JIT.
 
 | OS | Previous JIT/AOT min | New JIT/AOT min | Previous R2R target | New R2R target |
 |----|---------------------|-----------------|--------------------|--------------------|
 | Apple | Apple M1 | (No change) | Apple M1 | (No change) |
 | Linux | armv8.0-a | (No change) | armv8.0-a | armv8.0-a + LSE |
-| Windows | armv8.0-a | armv8.0-a + LSE | armv8.0-a | armv8.2-a + RCPC |
+| Windows | armv8.0-a | (No change) | armv8.0-a | armv8.2-a + RCPC |
 
 #### Impact
 
@@ -46,7 +46,7 @@ Starting with .NET 11, .NET fails to run on older hardware and prints:
 
 For ReadyToRun-capable assemblies, there may be additional startup overhead on supported hardware that doesn't meet the R2R target.
 
-**Fix:** Verify all deployment targets meet the new minimum requirements. For x86/x64, any CPU from ~2013 or later should be fine. For Windows Arm64, ensure `LSE` support (all Windows 11 compatible Arm64 devices).
+**Fix:** Verify the instruction sets of x86/x64 deployment CPUs. On supported Arm64 devices below the R2R target, account for possible JIT startup overhead.
 
 Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/jit/11/minimum-hardware-requirements
 

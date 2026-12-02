@@ -2,7 +2,15 @@
 
 These breaking changes affect projects using Entity Framework Core 11. Source: https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-11.0/breaking-changes
 
-> **Note:** .NET 11 is in preview. The changes below were introduced in **Preview 1 through Preview 3**. Additional EF Core breaking changes are expected in later previews.
+> This reference is selective; check the current official list for other changes.
+
+## High-Impact Changes
+
+### Cosmos unmapped properties are no longer preserved
+
+EF Core 11 ignores unmapped JSON properties when reading a Cosmos document, so saving the entity can lose those properties. Map every property that must be preserved or use `CosmosClient` directly; test reads and saves with representative existing documents.
+
+Source: https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-11.0/breaking-changes#cosmos-unmapped-properties-are-no-longer-preserved
 
 ## Medium-Impact Changes
 
@@ -35,7 +43,9 @@ await context.SaveChangesAsync();
 - `SaveChanges()` → `await SaveChangesAsync()`
 - `Any()` → `await AnyAsync()`
 
-Tracking issue: https://github.com/dotnet/efcore/issues/37059
+Return `Task` or `Task<T>` and update callers to await them.
+
+Source: https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-11.0/breaking-changes#sync-io-via-the-azure-cosmos-db-provider-has-been-fully-removed
 
 ### Cosmos: empty owned collections return empty collection instead of null (Preview 1)
 
@@ -59,7 +69,7 @@ Source: https://github.com/dotnet/efcore/pull/37839
 
 **Impact: Low.** The `Microsoft.EntityFrameworkCore.Tools` and `Microsoft.EntityFrameworkCore.Tasks` NuGet packages no longer have a transitive dependency on `Microsoft.EntityFrameworkCore.Design`.
 
-**Fix:** If your project relied on this transitive reference, add it explicitly:
+**Fix:** If your project relied on this transitive reference, add it explicitly, using an available EF Core version compatible with the project's other EF Core packages. For example:
 
 ```xml
 <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" PrivateAssets="all" />
@@ -87,18 +97,18 @@ Source: https://github.com/dotnet/efcore/pull/37829
 
 **Impact: Medium.** EF Core's SQL Server provider now depends on `Microsoft.Data.SqlClient` 7.0. In v7, Azure/Entra ID authentication dependencies (`Azure.Core`, `Azure.Identity`, `Microsoft.Identity.Client`) have been removed from the core package.
 
-**Fix:** If using Entra ID authentication (e.g., `ActiveDirectoryDefault`, `ActiveDirectoryManagedIdentity`), add:
+**Fix:** If using Entra ID authentication (e.g., `ActiveDirectoryDefault`, `ActiveDirectoryManagedIdentity`), add an available compatible version of the separate Azure extension package. For example:
 
 ```xml
 <PackageReference Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="7.0.0" />
 ```
 
-Source: https://github.com/dotnet/efcore/pull/37949
+Source: https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-11.0/breaking-changes#microsoftdatasqlclient-has-been-updated-to-70
 
-### Encryption-enabled SQLite packages removed (Preview 3)
+### SQLitePCLRaw bundle compatibility
 
-**Impact: Medium.** `SQLitePCLRaw 3.0` (used by `Microsoft.Data.Sqlite` 11) removed `bundle_e_sqlcipher` and several other bundle packages.
+**Impact: Medium.** Several older bundles, including `bundle_e_sqlcipher`, are no longer maintained and are incompatible with `SQLitePCLRaw.Core` 3.x.
 
-**Fix:** Switch to SQLite Encryption Extension (SEE), SQLCipher from Zetetic, or `SQLite3MultipleCiphers-NuGet`.
+**Fix:** Choose a supported provider such as SEE, SQLCipher, or SQLite3 Multiple Ciphers. For the latter, use `Microsoft.Data.Sqlite.Core` and `SQLite3MC.PCLRaw.bundle` with compatible available versions; configure the cipher for existing SQLCipher databases. Verify reads and writes against a backup before migration.
 
-Source: https://github.com/dotnet/efcore/issues/37059
+Source: https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-11.0/breaking-changes#some-sqlitepclraw-bundle-packages-are-no-longer-maintained

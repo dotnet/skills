@@ -2,7 +2,7 @@
 
 These changes affect the .NET SDK, CLI tooling, NuGet, and MSBuild behavior. Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/11
 
-> **Note:** .NET 11 is in preview. Additional SDK/MSBuild breaking changes are expected in later previews.
+> This reference is selective; check the current official list for other changes.
 
 ## Behavioral Changes
 
