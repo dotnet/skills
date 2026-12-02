@@ -186,6 +186,52 @@ test('pair status flags the latest native completion regression and never counts
   assert.equal(report.current.valueSummary.decidedPairs, 2);
 });
 
+test('missing native outcomes cannot imply favorable status or recovery from a regression', () => {
+  for (const nativeField of ['completionRegressed', 'targetActivationFailed']) {
+    for (const missing of [undefined, null, 'false']) {
+      const report = buildReport({
+        dashboard: { entries: [
+          entry('2026-10-10T00:00:00Z', skill({ completionRegressed: true })),
+          entry('2026-10-15T00:00:00Z', skill()),
+          entry('2026-10-17T00:00:00Z', skill({ [nativeField]: missing })),
+        ] },
+        workflowRuns: [], windowEnd: '2026-10-21T17:00:00Z',
+      });
+      const pair = report.current.byModelPair[0];
+      assert.equal(pair.assessment.status, 'insufficient');
+      assert.equal(pair.insufficientReason, 'native-outcome-unverified');
+      assert.equal(report.current.valueSummary.favorablePairs, 0);
+      assert.equal(report.current.valueSummary.decidedPairs, 0);
+      assert.deepEqual(report.current.skillFocus.doingWell, []);
+      assert.match(report.current.skillFocus.skills[0].nextStep, /native completion/);
+      assert.equal(report.current.measurementHealth.insufficientPairsByReason['native-outcome-unverified'], 1);
+      assert.equal(report.infrastructureIssues.items.find(item =>
+        item.category === 'insufficient:native-outcome-unverified').count, 1);
+      assert.equal(report.comparison.statusTransitions.categories['gained-benefit'], 0);
+      assert.equal(report.comparison.statusTransitions.categories['resolved-regression'], 0);
+    }
+  }
+});
+
+test('known native failures take priority over other missing native outcome fields', () => {
+  const report = buildReport({
+    dashboard: { entries: [
+      entry('2026-10-17T00:00:00Z', skill({
+        skill: 'completion', completionRegressed: true, targetActivationFailed: undefined,
+      })),
+      entry('2026-10-17T00:00:00Z', skill({
+        skill: 'activation', completionRegressed: undefined, targetActivationFailed: true,
+      })),
+    ] },
+    workflowRuns: [], windowEnd: '2026-10-21T17:00:00Z',
+  });
+  assert.deepEqual(Object.fromEntries(report.current.byModelPair.map(pair =>
+    [pair.skill, pair.assessment.status])), {
+    completion: 'completion-regression',
+    activation: 'activation-contract-failed',
+  });
+});
+
 test('weekly report separates reliability, differentiation, and pass rate', () => {
   const report = buildReport({
     dashboard: {
@@ -812,6 +858,46 @@ test('skill focus lists well-performing skills and the highest-severity issue wi
   assert.deepEqual(focus.doingWell.map(item => item.skill),
     Array.from({ length: 10 }, (_, index) => `good-${String(index).padStart(2, '0')}`));
   assert.equal(focus.doingWell[0].bestPair.status, 'worth');
+});
+
+test('skill focus uses latest pair results and does not flag recovered completion regressions', () => {
+  const report = buildReport({
+    dashboard: { entries: [
+      entry('2026-10-17T00:00:00Z', skill({ skill: 'recovered', completionRegressed: true })),
+      entry('2026-10-18T00:00:00Z', skill({ skill: 'recovered' })),
+      entry('2026-10-17T00:00:00Z', skill({ skill: 'mixed', completionRegressed: true })),
+      entry('2026-10-18T00:00:00Z', skill({ skill: 'mixed' })),
+      entry('2026-10-17T00:00:00Z', skill({ skill: 'mixed', completionRegressed: true }), 'other'),
+      entry('2026-10-18T00:00:00Z', skill({ skill: 'mixed', completionRegressed: true }), 'other'),
+    ] },
+    workflowRuns: [], windowEnd: '2026-10-21T17:00:00Z',
+  });
+  const focus = report.current.skillFocus;
+  assert.equal(report.current.completionRegressionResults, 4);
+  assert.deepEqual(focus.doingWell.map(item => item.skill), ['recovered']);
+  assert.equal(focus.doingWell[0].completionRegressionResults, 0);
+  assert.equal(focus.needsAttentionTotal, 1);
+  const mixed = focus.needsAttention[0];
+  assert.equal(mixed.skill, 'mixed');
+  assert.equal(mixed.completionRegressionResults, 1);
+  assert.equal(mixed.affectedPairs, 1);
+  assert.equal(mixed.pairCount, 2);
+  assert.equal(mixed.examplePair.model, 'other');
+  assert.equal(mixed.examplePair.status, 'completion-regression');
+});
+
+test('skill focus agrees with pair selection when latest result dates tie', () => {
+  const report = buildReport({
+    dashboard: { entries: [
+      entry('2026-10-18T00:00:00Z', skill({ skill: 'healthy-first' })),
+      entry('2026-10-18T00:00:00Z', skill({ skill: 'healthy-first', completionRegressed: true })),
+      entry('2026-10-18T00:00:00Z', skill({ skill: 'regressed-first', completionRegressed: true })),
+      entry('2026-10-18T00:00:00Z', skill({ skill: 'regressed-first' })),
+    ] },
+    workflowRuns: [], windowEnd: '2026-10-21T17:00:00Z',
+  });
+  assert.deepEqual(report.current.skillFocus.doingWell.map(item => item.skill), ['healthy-first']);
+  assert.deepEqual(report.current.skillFocus.needsAttention.map(item => item.skill), ['regressed-first']);
 });
 
 test('excludes workflow packages from all skill evidence but keeps shared run health', () => {

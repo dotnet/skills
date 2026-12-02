@@ -413,31 +413,6 @@ safe-outputs:
                 core.setOutput("data_sha", snapshot.sha);
                 core.setOutput("window_end", snapshot.windowEnd);
               };
-              // Reports published before the evidence marker used the creation time of
-              // the run that posted them, not the comment time. Find that run: it was
-              // active when the comment was posted and matches the report's stated end.
-              const legacySnapshot = async comment => {
-                const postedAt = Date.parse(comment.created_at);
-                if (!Number.isFinite(postedAt)) {
-                  throw new Error("Legacy report creation time is invalid");
-                }
-                const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
-                  owner, repo,
-                  workflow_id: currentRun.data.workflow_id,
-                  created: `${new Date(postedAt - 86400000).toISOString()}..${comment.created_at}`,
-                  per_page: 100,
-                });
-                const statedEnd = (comment.body || "").match(/Windows end at (\d{2}:\d{2}:\d{2}) UTC/)?.[1];
-                const publishers = runs.filter(run =>
-                  Date.parse(run.created_at) <= postedAt &&
-                  Date.parse(run.updated_at) >= postedAt &&
-                  (!statedEnd || run.created_at.slice(11, 19) === statedEnd)
-                );
-                if (publishers.length !== 1) {
-                  throw new Error("Legacy report evidence window cannot be determined");
-                }
-                return selectSnapshot(publishers[0].created_at);
-              };
               const snapshot = await selectSnapshot(currentRun.data.created_at);
               const evidenceMarker =
                 `<!-- weekly-eval-evidence:v1:${snapshot.sha}:${snapshot.windowEnd} -->`;
@@ -502,11 +477,12 @@ safe-outputs:
               if (alreadyPublished) {
                 core.info(`A report for ${weekKey} already exists`);
                 const recorded = (alreadyPublished.body || "").match(evidencePattern);
+                if (!recorded) {
+                  throw new Error("Legacy report has no recorded immutable snapshot; refusing follow-ups from reconstructed evidence");
+                }
                 publishOutputs(
                   alreadyPublished.html_url,
-                  recorded
-                    ? { sha: recorded[1], windowEnd: recorded[2] }
-                    : await legacySnapshot(alreadyPublished)
+                  { sha: recorded[1], windowEnd: recorded[2] }
                 );
                 return;
               }
@@ -733,7 +709,10 @@ automatically reopen them or create a new issue for the same signal.
   `regression`, `completion-regression`, `insufficient`, and
   `activation-contract-failed`. `completion-regression` marks a pair whose
   latest result has a native completion regression; it overrides the
-  dashboard preference label and is never favorable. Do not invent
+  dashboard preference label and is never favorable. Missing native completion
+  or target activation outcome fields give `insufficient` with
+  `native-outcome-unverified`, not a favorable result or proof of recovery.
+  Do not invent
   confidence labels or derive recommendations from completion pass rates.
 - Compare weeks only through `comparison.matched`, preserving plugin, skill,
   executor model, and judge model. These are pair identities; look up each
@@ -821,7 +800,8 @@ issues only in Evaluation run health, not in another duplicate table here.
    Columns: #, skill, issue, evidence, recommended next step (`nextStep`,
    verbatim), and **Impact and tracking**. Leave every Impact and tracking cell
    empty; do not insert a dash, pending text, a link, or an inferred status. For
-   evidence, use `completionRegressionResults` for `completion-regression`;
+   evidence, use `completionRegressionResults` (selected latest results, one
+   per affected pair) for `completion-regression`;
    otherwise use `affectedPairs` of `pairCount` plus the `examplePair` executor,
    judge, wins/ties/losses, and net win. State `unprovenTotal` and
    `insufficientTotal` separately; neither means poor performance.

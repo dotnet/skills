@@ -348,7 +348,7 @@ function modelPairKey(row) {
 }
 
 // Mirrors aggregate's latest-result selection (date descending, first entry wins ties).
-function latestCompletionRegressions(entries) {
+function latestNativeOutcomes(entries) {
   const latest = new Map();
   for (const entry of entries) {
     for (const skill of entry.skills ?? []) {
@@ -360,25 +360,30 @@ function latestCompletionRegressions(entries) {
       });
       const date = entry.date || 0;
       if (!latest.has(key) || date > latest.get(key).date) {
-        latest.set(key, { date, regressed: skill.completionRegressed === true });
+        latest.set(key, { date, skill });
       }
     }
   }
-  return new Set([...latest].filter(([, value]) => value.regressed).map(([key]) => key));
+  return latest;
 }
 
 function dashboardRows(entries, startMs, endMs) {
   const windowEntries = entries.filter(entry =>
     Number.isFinite(entry.date) && entry.date >= startMs && entry.date < endMs);
-  const completionRegressed = latestCompletionRegressions(windowEntries);
+  const nativeOutcomes = latestNativeOutcomes(windowEntries);
   return skillValue.aggregate(windowEntries)
     .map(row => {
-      // valueAssessment reads only preference evidence; an objective completion
-      // regression in the same latest result must override a favorable label.
+      // The dashboard aggregate omits native outcomes; use the same latest result
+      // to distinguish verified success, known failure, and missing evidence.
+      const native = nativeOutcomes.get(modelPairKey(row))?.skill ?? {};
       const preferenceAssessment = skillValue.valueAssessment(row);
-      const assessment = completionRegressed.has(modelPairKey(row))
-        ? { ...preferenceAssessment, status: 'completion-regression' }
-        : preferenceAssessment;
+      let status = preferenceAssessment.status;
+      if (native.completionRegressed === true) status = 'completion-regression';
+      else if (native.targetActivationFailed === true) status = 'activation-contract-failed';
+      else if (status !== 'activation-contract-failed' && !hasNativeOutcomeEvidence(native)) {
+        status = 'insufficient';
+      }
+      const assessment = { ...preferenceAssessment, status };
       return {
         plugin: row.plugin,
         skill: row.skill,
@@ -387,7 +392,9 @@ function dashboardRows(entries, startMs, endMs) {
         date: row.date,
         commit: revisionId(row),
         assessment,
-        insufficientReason: assessment.status === 'insufficient' ? insufficientReason(row) : null,
+        insufficientReason: status === 'insufficient'
+          ? (!hasNativeOutcomeEvidence(native) ? 'native-outcome-unverified' : insufficientReason(row))
+          : null,
         baseline: row.baseline,
         treatment: row.treatment,
         hasPass: row.hasPass,
@@ -438,6 +445,7 @@ function rankSkills(rows) {
 const FAVORABLE_STATUSES = new Set(['worth', 'tradeoff', 'preference-only']);
 const FOCUS_SIZE = 10;
 const INSUFFICIENT_REASONS = [
+  'native-outcome-unverified',
   'activation-unverified',
   'no-preference-evidence',
   'measurement-incomplete',
@@ -474,6 +482,8 @@ const NEXT_STEPS = {
   unproven:
     'Check that scenarios test guidance the model lacks without the skill. Do not retire the skill on this result alone.',
   'insufficient:activation-unverified': 'Add or repair activation contract evidence in the eval.',
+  'insufficient:native-outcome-unverified':
+    'Restore native completion and target activation outcome evidence before judging this pair.',
   'insufficient:no-preference-evidence': 'Restore preference grading output for this pair.',
   'insufficient:measurement-incomplete':
     'Repair or rerun the measurement; preference evidence was not conclusive.',
@@ -513,19 +523,16 @@ function byNetWin(direction) {
     || modelPairKey(left).localeCompare(modelPairKey(right));
 }
 
-function skillFocus(rows, legacySkills) {
-  const completionRegressions = new Map(legacySkills
-    .filter(skill => skill.completionRegressionResults > 0)
-    .map(skill => [JSON.stringify([skill.plugin, skill.skill]), skill.completionRegressionResults]));
+function skillFocus(rows) {
   const doingWell = [];
   const needsAttention = [];
   const skills = [];
 
-  for (const [key, pairs] of groupBy(rows, row => JSON.stringify([row.plugin, row.skill]))) {
+  for (const pairs of groupBy(rows, row => JSON.stringify([row.plugin, row.skill])).values()) {
     const statusCounts = countBy(pairs, pair => pair.assessment.status);
     const withStatus = status => pairs.filter(pair => pair.assessment.status === status);
     const favorable = pairs.filter(pair => FAVORABLE_STATUSES.has(pair.assessment.status));
-    const completionRegressionResults = completionRegressions.get(key) ?? 0;
+    const completionRegressionResults = withStatus('completion-regression').length;
     const summary = {
       plugin: pairs[0].plugin,
       skill: pairs[0].skill,
@@ -538,6 +545,7 @@ function skillFocus(rows, legacySkills) {
     let affected = [];
     if (completionRegressionResults > 0) {
       issue = 'completion-regression';
+      affected = withStatus('completion-regression').sort(byNetWin(1));
     } else if (withStatus('regression').length > 0) {
       issue = 'regression';
       affected = withStatus('regression').sort(byNetWin(1));
@@ -577,7 +585,7 @@ function skillFocus(rows, legacySkills) {
       issue,
       insufficientReason: reason,
       nextStep: NEXT_STEPS[reason ? `${issue}:${reason}` : issue],
-      affectedPairs: issue === 'completion-regression' ? null : affected.length,
+      affectedPairs: affected.length,
       examplePair: affected.length > 0 ? pairEvidence(affected[0]) : null,
     };
     skills.push(item);
@@ -799,7 +807,7 @@ function aggregateWindow(entries, startMs, endMs) {
     byModelPair,
     valueSummary: valueSummary(byModelPair),
     measurementHealth: measurementHealth(records, byModelPair),
-    skillFocus: skillFocus(byModelPair, allSkills),
+    skillFocus: skillFocus(byModelPair),
     treatmentPassRate: overall.treatmentPassRate,
     baselinePassRate: overall.baselinePassRate,
     passRateLift: overall.passRateLift,
@@ -921,6 +929,10 @@ const FAILURE_CATEGORIES = [
 ];
 
 const MEASUREMENT_GAPS = {
+  'insufficient:native-outcome-unverified': {
+    description: 'Model pairs without verified native completion and target activation outcomes.',
+    impact: 'Neither skill benefit nor recovery can be judged until native outcome evidence exists.',
+  },
   'nonconclusive-results': {
     description: 'Retained results whose preference evidence was not conclusive.',
     impact: 'These results cannot support any skill-value status.',
@@ -1138,7 +1150,7 @@ function buildReport({ dashboard, workflowRuns, windowEnd, failedJobs }) {
       judgeBreakdown:
         'Differentiation depends on the judge model. byJudge reports each judge separately so judge population changes are not read as skill improvement.',
       skillRanking:
-        'Use byModelPair: the dashboard aggregate and valueAssessment functions select the latest result per plugin, skill, executor model, and judge model in each window. Status labels and evidence gates are identical to the dashboard, except that a native completion regression in the selected latest result overrides the preference label as completion-regression. Most differentiated contains worth, tradeoff, and preference-only; least differentiated contains unproven, regression, and completion-regression. Sort by latest preference netWin, not completion pass rate. Insufficient evidence and activation-contract-failed are separate, never ranked as poor skills.',
+        'Use byModelPair: the dashboard aggregate and valueAssessment functions select the latest result per plugin, skill, executor model, and judge model in each window. Native outcomes from that same result override the dashboard preference label: completionRegressed=true gives completion-regression; targetActivationFailed=true gives activation-contract-failed; missing boolean outcome fields give insufficient with native-outcome-unverified unless a failure is already known. Most differentiated contains worth, tradeoff, and preference-only; least differentiated contains unproven, regression, and completion-regression. Sort by latest preference netWin, not completion pass rate. Insufficient evidence and activation-contract-failed are separate, never ranked as poor skills.',
       modelPairComparison:
         'comparison lists pair identities; look up their evidence in current.byModelPair and previous.byModelPair. Only comparison.matched pairs may have week-over-week trends. New and missing pairs are coverage changes, not improvement or regression. Matching model pairs does not control changes in skill revision, scenarios, graders, or infrastructure. Window-wide and byJudge totals remain descriptive diagnostics, not controlled trends.',
       resourceDeduplication:
@@ -1154,9 +1166,9 @@ function buildReport({ dashboard, workflowRuns, windowEnd, failedJobs }) {
       measurementHealth:
         'Answers: of the results we retained, how many were measurable? Denominator: retainedResults for conclusiveRate; pairCount for insufficientPairsByReason. Nonconclusive means preference evidence is missing or not marked conclusive; it can reflect incomplete or invalid comparison evidence. Underpowered is separate: underpoweredConclusiveResults is a subset of conclusiveResults. A changed conclusiveRate is a measurement change, not a skill-value change.',
       insufficientReason:
-        'Why an insufficient pair is insufficient, in the dashboard valueAssessment branch order: activation-unverified, no-preference-evidence, measurement-incomplete, too-few-trials. Exactly one reason per insufficient pair.',
+        'Why an insufficient pair is insufficient: native-outcome-unverified comes first when completionRegressed or targetActivationFailed is not a boolean; otherwise use the dashboard valueAssessment branch order: activation-unverified, no-preference-evidence, measurement-incomplete, too-few-trials. Exactly one reason per insufficient pair.',
       skillFocus:
-        'Per-skill rollup of byModelPair. skills contains every skill for plugin tables; doingWell and needsAttention contain at most 10 ranked entries each. doingWell requires a favorable pair and no completion regression, regression, or activation-contract-failed pair; rank by favorablePairs, best netWin, then pValue and name. needsAttention uses completion-regression > regression > activation-contract-failed, then affected count and name. Unproven and insufficient skills are separate totals and are not poor performers. Use supplied nextStep and pair evidence; labels are triage signals, not verified author defects.',
+        'Per-skill rollup of byModelPair, using only the selected latest result for each pair. skills contains every skill for plugin tables; doingWell and needsAttention contain at most 10 ranked entries each. completionRegressionResults counts selected latest results with completion-regression, not all historical results in the window. doingWell requires a favorable pair and no completion regression, regression, or activation-contract-failed pair; rank by favorablePairs, best netWin, then pValue and name. needsAttention uses completion-regression > regression > activation-contract-failed, then affected count and name. Unproven and insufficient skills are separate totals and are not poor performers. Use supplied nextStep and pair evidence; labels are triage signals, not verified author defects.',
       statusTransitions:
         'For comparison.matched pairs only: previous status to current status. Categories in priority order: new-regression, lost-benefit, gained-benefit, resolved-regression, other-change, still-insufficient, unchanged. Favorable means worth, tradeoff, or preference-only. new-regression and resolved-regression treat regression and completion-regression as regressions. revisionChanged is true when the skill commit differs, null when unknown; a transition with a changed revision can come from skill, scenario, or grader changes.',
       infrastructureIssues:

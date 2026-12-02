@@ -119,15 +119,12 @@ function mockGithub(options = {}) {
   const snapshotReads = [];
   const listForRepo = async () => {};
   const listComments = async () => {};
-  const listWorkflowRuns = async () => {};
-  const runQueries = [];
   const github = {
     rest: {
       actions: {
         getWorkflowRun: async () => ({
           data: { created_at: '2026-11-06T17:00:00Z', workflow_id: 406 },
         }),
-        listWorkflowRuns,
       },
       repos: {
         listCommits: async input => {
@@ -151,14 +148,10 @@ function mockGithub(options = {}) {
     paginate: async (method, input) => {
       if (method === listForRepo) return options.issues ?? [];
       if (method === listComments) return options.comments ?? [];
-      if (method === listWorkflowRuns) {
-        runQueries.push(input);
-        return options.workflowRuns ?? [];
-      }
       throw new Error('Unexpected paginated request');
     },
   };
-  return { github, calls, snapshotReads, runQueries };
+  return { github, calls, snapshotReads };
 }
 
 function mockCore() {
@@ -180,7 +173,7 @@ async function detect(f) {
 }
 
 async function publish(f, options = {}) {
-  const { github, calls, snapshotReads, runQueries } = mockGithub(options);
+  const { github, calls, snapshotReads } = mockGithub(options);
   const core = mockCore();
   const execute = new AsyncFunction(
     'require', 'process', 'core', 'github', 'context', publisherScript,
@@ -196,7 +189,7 @@ async function publish(f, options = {}) {
     github,
     { repo: { owner: 'dotnet', repo: 'skills' }, runId: 123 },
   );
-  return { core, calls, snapshotReads, runQueries };
+  return { core, calls, snapshotReads };
 }
 
 function dashboard(number = 17) {
@@ -544,42 +537,31 @@ function legacyComment(body = 'Existing report. Windows end at 17:11:30 UTC.') {
   };
 }
 
-const publisherRun = { created_at: '2026-11-06T17:11:30Z', updated_at: '2026-11-06T17:21:00Z' };
-
-test('treats a bot-authored report for the same week as success', async t => {
-  const f = fixture(t);
-  const { core, calls, snapshotReads, runQueries } = await publish(f, {
-    issues: [dashboard()],
-    comments: [legacyComment()],
-    workflowRuns: [
-      { created_at: '2026-11-06T16:00:00Z', updated_at: '2026-11-06T16:05:00Z' },
-      publisherRun,
-    ],
-  });
-  assert.deepEqual(core.failures, []);
-  assert.match(core.messages[0], /already exists/);
-  assert.equal(core.outputs.report_url, 'https://github.com/dotnet/skills/issues/17#issuecomment-123');
-  // A legacy report without an evidence marker is pinned to its publishing run's start.
-  assert.equal(runQueries[0].workflow_id, 406);
-  assert.equal(snapshotReads.at(-1).until, '2026-11-06T17:11:30Z');
-  assert.equal(core.outputs.window_end, '2026-11-06T17:11:30Z');
-  assert.deepEqual(calls, { issues: [], comments: [] });
-});
-
-test('fails closed when the legacy report window cannot be determined', async t => {
-  const overlapping = { created_at: '2026-11-06T17:15:00Z', updated_at: '2026-11-06T17:25:00Z' };
-  const cases = [
-    ['no publishing run', [], undefined],
-    ['ambiguous runs without a stated end', [publisherRun, overlapping], 'Existing report'],
-    ['stated end matches no run', [overlapping], undefined],
-  ];
-  for (const [name, workflowRuns, body] of cases) {
-    await t.test(name, async t => {
-      await assert.rejects(publish(fixture(t), {
-        issues: [dashboard()],
-        comments: [legacyComment(body)],
-        workflowRuns,
-      }), /evidence window cannot be determined/);
+test('refuses to infer immutable evidence for legacy reports, even with an explicit window end', async t => {
+  for (const body of [
+    'Existing report',
+    'Windows end at 17:11:30 UTC.',
+    'Windows end at 25:11:30 UTC.',
+    'Windows end at 17:11:30 UTC. Windows end at 17:15:00 UTC.',
+  ]) {
+    await t.test(body, async t => {
+      const { github, calls, snapshotReads } = mockGithub({
+        issues: [dashboard()], comments: [legacyComment(body)],
+      });
+      const core = mockCore();
+      const f = fixture(t);
+      const execute = new AsyncFunction(
+        'require', 'process', 'core', 'github', 'context', publisherScript,
+      );
+      await assert.rejects(execute(require, { env: {
+        GH_AW_AGENT_OUTPUT: f.outputPath,
+        EXPECTED_REPOSITORY: 'dotnet/skills',
+        GH_AW_ACTIONS_DIR: process.env.GH_AW_ACTIONS_DIR,
+      } }, core, github, { repo: { owner: 'dotnet', repo: 'skills' }, runId: 123 }),
+      /no recorded immutable snapshot/);
+      assert.deepEqual(calls, { issues: [], comments: [] });
+      assert.deepEqual(core.outputs, {});
+      assert.equal(snapshotReads.length, 1);
     });
   }
 });
