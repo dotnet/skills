@@ -685,7 +685,7 @@ function statusTransitions(currentRows, previousRows) {
       .sort((left, right) => right.count - left.count
         || left.from.localeCompare(right.from) || left.to.localeCompare(right.to)),
     changesTotal: changes.length,
-    changes: changes.slice(0, 50),
+    changes,
   };
 }
 

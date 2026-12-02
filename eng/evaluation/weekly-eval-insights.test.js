@@ -865,6 +865,26 @@ test('regression transitions need decided evidence before they count as resolved
   assert.equal(report.comparison.statusTransitions.categories['resolved-regression'], 1);
 });
 
+test('preserves every matched status change for plugin details', () => {
+  const preference = skill().preference;
+  const worse = { ...preference, direction: 'worse', netWin: -1 };
+  const entries = Array.from({ length: 51 }, (_, index) => {
+    const name = `changed-${String(index).padStart(2, '0')}`;
+    return [
+      entry('2026-10-10T00:00:00Z', skill({ skill: name })),
+      entry('2026-10-17T00:00:00Z', skill({ skill: name, preference: worse })),
+    ];
+  }).flat();
+  const report = buildReport({
+    dashboard: { entries }, workflowRuns: [], windowEnd: '2026-10-21T17:00:00Z',
+  });
+  const transitions = report.comparison.statusTransitions;
+  assert.equal(transitions.categories['new-regression'], 51);
+  assert.equal(transitions.changesTotal, 51);
+  assert.equal(transitions.changes.length, 51);
+  assert.equal(transitions.changes[50].skill, 'changed-50');
+});
+
 test('infrastructure issues list workflow causes with fixed tracking, then measurement gaps', () => {
   const report = buildReport({
     dashboard: { entries: [
