@@ -770,17 +770,42 @@ test('skill focus lists well-performing skills and the highest-severity issue wi
   assert.deepEqual(focus.needsAttention.map(item => [item.skill, item.issue, item.insufficientReason]), [
     ['native', 'completion-regression', null],
     ['mixed', 'regression', null],
-    ['flat', 'unproven', null],
-    ['sparse', 'insufficient', 'too-few-trials'],
   ]);
   assert.match(focus.needsAttention[1].nextStep, /losing scenarios/);
-  assert.match(focus.needsAttention[2].nextStep, /Do not retire/);
+  assert.equal(focus.needsAttentionTotal, 2);
+  assert.equal(focus.unprovenTotal, 1);
+  assert.equal(focus.insufficientTotal, 1);
+  assert.equal(focus.skills.length, 17);
+  assert.equal(focus.skillCount, 17);
+  assert.match(focus.skills.find(item => item.skill === 'flat').nextStep, /Do not retire/);
+  assert.equal(focus.skills.find(item => item.skill === 'sparse').insufficientReason, 'too-few-trials');
   assert.equal(focus.needsAttention[1].examplePair.model, 'other-executor');
   assert.equal(focus.doingWellTotal, 13);
   assert.equal(focus.doingWell.length, 10);
   assert.deepEqual(focus.doingWell.map(item => item.skill),
     Array.from({ length: 10 }, (_, index) => `good-${String(index).padStart(2, '0')}`));
   assert.equal(focus.doingWell[0].bestPair.status, 'worth');
+});
+
+test('excludes workflow packages from all skill evidence but keeps shared run health', () => {
+  const excluded = entry('2026-10-17T00:00:00Z', skill({ completionRegressed: true }));
+  excluded.plugin = 'agentic-workflows';
+  const priorExcluded = { ...excluded, date: Date.parse('2026-10-10T00:00:00Z') };
+  const report = buildReport({
+    dashboard: { entries: [excluded, priorExcluded, entry('2026-10-17T00:00:00Z', skill())] },
+    workflowRuns: [{ id: 1, created_at: '2026-10-17T00:00:00Z', conclusion: 'failure' }],
+    windowEnd: '2026-10-21T17:00:00Z',
+  });
+  assert.equal(report.current.publishedResults, 1);
+  assert.equal(report.current.skillFocus.skillCount, 1);
+  assert.equal(report.current.valueSummary.pairCount, 1);
+  assert.equal(report.current.measurementHealth.retainedResults, 1);
+  assert.equal(report.previous.publishedResults, 0);
+  for (const section of [report.current, report.previous, report.comparison]) {
+    assert.doesNotMatch(JSON.stringify(section), /agentic-workflows/);
+  }
+  assert.equal(report.workflowRuns.count, 1);
+  assert.equal(report.workflowRuns.conclusions.failure, 1);
 });
 
 test('status transitions categorize matched pairs and flag revision changes', () => {

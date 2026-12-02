@@ -491,6 +491,7 @@ function skillFocus(rows, legacySkills) {
     .map(skill => [JSON.stringify([skill.plugin, skill.skill]), skill.completionRegressionResults]));
   const doingWell = [];
   const needsAttention = [];
+  const skills = [];
 
   for (const [key, pairs] of groupBy(rows, row => JSON.stringify([row.plugin, row.skill]))) {
     const statusCounts = countBy(pairs, pair => pair.assessment.status);
@@ -525,11 +526,15 @@ function skillFocus(rows, legacySkills) {
 
     if (issue === null) {
       const best = [...favorable].sort(byNetWin(-1))[0];
-      doingWell.push({
+      const item = {
         ...summary,
         favorablePairs: favorable.length,
         bestPair: pairEvidence(best),
-      });
+        issue: null,
+        nextStep: 'Retain the guidance; confirm the favorable pairs on the next comparable run.',
+      };
+      doingWell.push(item);
+      skills.push(item);
       continue;
     }
 
@@ -539,20 +544,22 @@ function skillFocus(rows, legacySkills) {
       reason = INSUFFICIENT_REASONS
         .reduce((top, candidate) => ((reasons[candidate] ?? 0) > (reasons[top] ?? 0) ? candidate : top));
     }
-    needsAttention.push({
+    const item = {
       ...summary,
       issue,
       insufficientReason: reason,
       nextStep: NEXT_STEPS[reason ? `${issue}:${reason}` : issue],
       affectedPairs: issue === 'completion-regression' ? null : affected.length,
       examplePair: affected.length > 0 ? pairEvidence(affected[0]) : null,
-    });
+    };
+    skills.push(item);
+    if (!['unproven', 'insufficient'].includes(issue)) needsAttention.push(item);
   }
 
   doingWell.sort((left, right) =>
     right.favorablePairs - left.favorablePairs
-    || (right.statusCounts.worth ?? 0) - (left.statusCounts.worth ?? 0)
     || (right.bestPair.netWin ?? 0) - (left.bestPair.netWin ?? 0)
+    || (left.bestPair.pValue ?? 1) - (right.bestPair.pValue ?? 1)
     || compareSkillNames(left, right));
   needsAttention.sort((left, right) =>
     ATTENTION_ISSUES.indexOf(left.issue) - ATTENTION_ISSUES.indexOf(right.issue)
@@ -561,12 +568,15 @@ function skillFocus(rows, legacySkills) {
     || compareSkillNames(left, right));
 
   return {
-    skillCount: doingWell.length + needsAttention.length,
+    skillCount: skills.length,
+    skills: skills.sort(compareSkillNames),
     doingWellTotal: doingWell.length,
     doingWell: doingWell.slice(0, FOCUS_SIZE),
     needsAttentionTotal: needsAttention.length,
     needsAttentionByIssue: countBy(needsAttention, item => item.issue),
     needsAttention: needsAttention.slice(0, FOCUS_SIZE),
+    unprovenTotal: skills.filter(item => item.issue === 'unproven').length,
+    insufficientTotal: skills.filter(item => item.issue === 'insufficient').length,
   };
 }
 
@@ -1053,8 +1063,9 @@ function buildReport({ dashboard, workflowRuns, windowEnd, failedJobs }) {
   if (!Number.isFinite(endMs)) throw new Error(`Invalid --window-end value: ${windowEnd}`);
   const startMs = endMs - (7 * DAY_MS);
   const previousStartMs = startMs - (7 * DAY_MS);
-  const current = aggregateWindow(dashboard.entries ?? [], startMs, endMs);
-  const previous = aggregateWindow(dashboard.entries ?? [], previousStartMs, startMs);
+  const entries = (dashboard.entries ?? []).filter(entry => entry.plugin !== 'agentic-workflows');
+  const current = aggregateWindow(entries, startMs, endMs);
+  const previous = aggregateWindow(entries, previousStartMs, startMs);
   const previousPairs = new Set(previous.byModelPair.map(modelPairKey));
   const currentPairs = new Set(current.byModelPair.map(modelPairKey));
   const pairIdentity = ({ plugin, skill, model, judge }) => ({ plugin, skill, model, judge });
@@ -1066,6 +1077,10 @@ function buildReport({ dashboard, workflowRuns, windowEnd, failedJobs }) {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
     weekKey: isoWeekKey(new Date(endMs)),
+    scope: {
+      excludedPlugins: ['agentic-workflows'],
+      workflowRuns: 'Shared pipeline counts cover all plugins; failed jobs cannot be assigned to the skill scope.',
+    },
     metricContract: {
       observation:
         'One published plugin, skill, executor-model, and judge-model evaluation result in the reporting window.',
@@ -1103,7 +1118,7 @@ function buildReport({ dashboard, workflowRuns, windowEnd, failedJobs }) {
       insufficientReason:
         'Why an insufficient pair is insufficient, in the dashboard valueAssessment branch order: activation-unverified, no-preference-evidence, measurement-incomplete, too-few-trials. Exactly one reason per insufficient pair.',
       skillFocus:
-        'Per-skill rollup of current.byModelPair, at most 10 entries per list. doingWell: at least one favorable pair (worth, tradeoff, preference-only) and no completion regression, regression, or activation-contract-failed pair. needsAttention: the highest-severity issue (completion-regression > regression > activation-contract-failed > unproven with no favorable pair > insufficient with no favorable pair) with a fixed nextStep. Unproven is not evidence that a skill is bad. Use only the evidence fields supplied.',
+        'Per-skill rollup of byModelPair. skills contains every skill for plugin tables; doingWell and needsAttention contain at most 10 ranked entries each. doingWell requires a favorable pair and no completion regression, regression, or activation-contract-failed pair; rank by favorablePairs, best netWin, then pValue and name. needsAttention uses completion-regression > regression > activation-contract-failed, then affected count and name. Unproven and insufficient skills are separate totals and are not poor performers. Use supplied nextStep and pair evidence; labels are triage signals, not verified author defects.',
       statusTransitions:
         'For comparison.matched pairs only: previous status to current status. Categories in priority order: new-regression, lost-benefit, gained-benefit, resolved-regression, other-change, still-insufficient, unchanged. Favorable means worth, tradeoff, or preference-only. revisionChanged is true when the skill commit differs, null when unknown; a transition with a changed revision can come from skill, scenario, or grader changes.',
       infrastructureIssues:

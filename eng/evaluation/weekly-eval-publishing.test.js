@@ -57,19 +57,33 @@ function reportParts(bytes) {
 
 function report(size = 23409) {
   const headings = [
-    '### For week 2026-10-30 to 2026-11-06',
-    '### This week at a glance',
-    '### High-level stats',
-    '### Progress on matched pairs',
-    '### Evaluation run health',
-    '### Most and least differentiated skills versus baseline',
-    '### Cost of skills: tokens and time',
+    '### Weekly evaluation report - 2026-W45\n\n**Current:** Oct 30-Nov 6, 2026. **Prior:** Oct 23-30, 2026.',
     '### Executive insights',
     '### Recommendations',
     '### Trends',
+    '### This week at a glance',
+    '### High-level stats',
+    '### Evaluation run health',
+    '### Progress on matched pairs',
+    '### Most and least differentiated skills versus baseline',
     '### Plugin and skill details',
+    '### Resource use: tokens and time',
     '### Methodology and evidence limits',
-  ].join('\n\n');
+  ].map((heading, index) => {
+    let content = heading;
+    if (index === 4) {
+      content += '\n\n**Skills doing well**\n\n| # | Skill | Evidence |\n|---|---|---|\n' +
+        '\n**Skills that need attention**\n\n' +
+        '| # | Skill | Issue | Evidence | Recommended next step | Impact and tracking |\n' +
+        '|---|---|---|---|---|---|\n| 1 | example | regression | 0/0/8 | Review |  |';
+    }
+    if (index === 9) {
+      content += '\n\n<details><summary>plugin</summary>\n\n' +
+        '| Skill | Category | Pair statuses | Key evidence | Conclusive | Pass T/B | Tokens T/B | Time T/B | Change vs prior week | Next step |\n' +
+        '|---|---|---|---|---|---|---|---|---|---|\n\n</details>';
+    }
+    return index < 8 ? content : `<details><summary>Details</summary>\n\n${content}\n\n</details>`;
+  }).join('\n\n');
   const prefix = `${headings}\n\nEvidence for @example.\n`;
   assert.ok(size >= Buffer.byteLength(prefix));
   return Buffer.from(prefix + 'x'.repeat(size - Buffer.byteLength(prefix)));
@@ -97,7 +111,6 @@ function fixture(t, options = {}) {
     }
     fs.rmdirSync(root);
   });
-
   return { root, outputPath, detectionPath, bytes, item };
 }
 
@@ -278,7 +291,7 @@ test('sanitizes links, HTML, and control characters before posting', async t => 
     '<!<!-- x -->-- spoof -->',
     'red\u001b[31m text\u0007 \u202eltr',
   ].join('\n');
-  const bytes = Buffer.concat([report(1000), Buffer.from(hostile)]);
+  const bytes = Buffer.concat([report(2000), Buffer.from(hostile)]);
   const f = fixture(t, { bytes });
   await detect(f);
   const { core, calls } = await publish(f);
@@ -296,7 +309,7 @@ test('sanitizes links, HTML, and control characters before posting', async t => 
 });
 
 test('rejects a comment that grows too large after mention escaping', async t => {
-  const bytes = Buffer.concat([report(1000), Buffer.from(' @x'.repeat(19000))]);
+  const bytes = Buffer.concat([report(2000), Buffer.from(' @x'.repeat(19000))]);
   const f = fixture(t, { bytes });
   await detect(f);
   const { core, calls } = await publish(f);
@@ -310,7 +323,7 @@ test('preserves bold labels, tables, details, and a data-only Mermaid chart', as
     '**Rates:** 95.52%. **Executor models:** recorded.',
     '| Metric | Current | Prior |',
     '|---|---:|---:|',
-    '| Invalid results | 64 | 16 |',
+    '| Nonconclusive results | 64 | 16 |',
     '<details><summary>Plugin details</summary>',
     '',
     '**Status:** native completion regression.',
@@ -325,7 +338,7 @@ test('preserves bold labels, tables, details, and a data-only Mermaid chart', as
     '```',
     '[run](https://github.com/dotnet/skills/actions/runs/1)',
   ].join('\n');
-  const f = fixture(t, { bytes: Buffer.concat([report(1000), Buffer.from(markdown)]) });
+  const f = fixture(t, { bytes: Buffer.concat([report(2000), Buffer.from(markdown)]) });
   const { core, calls } = await publish(f);
   assert.deepEqual(core.failures, []);
   assert.ok(calls.comments[0].body.includes(markdown));
@@ -360,7 +373,7 @@ test('filters complete URL authorities containing Markdown delimiters', async t 
         `[external]: ${destination}`,
         destination,
       ].join('\n');
-      const f = fixture(t, { bytes: Buffer.concat([report(1000), Buffer.from(suffix)]) });
+      const f = fixture(t, { bytes: Buffer.concat([report(2000), Buffer.from(suffix)]) });
       const { core, calls } = await publish(f);
       assert.deepEqual(core.failures, []);
       assert.doesNotMatch(calls.comments[0].body, /evil\.example|password/);
@@ -390,7 +403,7 @@ test('filters encoded inline, image, and reference destinations', async t => {
         '[reference][external]',
         `[external]: <${destination}>`,
       ].join('\n');
-      const f = fixture(t, { bytes: Buffer.concat([report(1000), Buffer.from(suffix)]) });
+      const f = fixture(t, { bytes: Buffer.concat([report(2000), Buffer.from(suffix)]) });
       const { core, calls } = await publish(f);
       assert.deepEqual(core.failures, []);
       const posted = calls.comments[0].body.replace('&#64;example', '@example');
@@ -407,7 +420,7 @@ test('filters GFM autolinks after Markdown emphasis delimiters', async t => {
   for (const prefix of ['_', '*', '~', '(']) {
     await t.test(prefix, async t => {
       const f = fixture(t, {
-        bytes: Buffer.concat([report(1000), Buffer.from(`\n${prefix}www.evil.example/report`)]),
+        bytes: Buffer.concat([report(2000), Buffer.from(`\n${prefix}www.evil.example/report`)]),
       });
       const { core, calls } = await publish(f);
       assert.deepEqual(core.failures, []);
@@ -420,7 +433,7 @@ test('filters GFM autolinks after Markdown emphasis delimiters', async t => {
 test('preserves an encoded GitHub link after normalization', async t => {
   const f = fixture(t, {
     bytes: Buffer.concat([
-      report(1000),
+      report(2000),
       Buffer.from('\n[run](https:&#47;&#47;github.com/dotnet/skills/actions/runs/1)'),
     ]),
   });
@@ -431,14 +444,19 @@ test('preserves an encoded GitHub link after normalization', async t => {
   ));
 });
 
-test('enforces the report byte limits at their boundaries', async t => {
-  for (const size of [499, 500, 65000, 65001]) {
+test('enforces report byte limits and still requires the layout at the minimum size', async t => {
+  for (const size of [499, 500, 2000, 65000, 65001]) {
     await t.test(`${size} bytes`, async t => {
-      const f = fixture(t, { bytes: report(size) });
+      const f = fixture(t, { bytes: size <= 500 ? Buffer.alloc(size, 'x') : report(size) });
       if (size < 500 || size > 65000) {
         await assert.rejects(detect(f), /encoding or size is invalid/);
         const { core, calls } = await publish(f);
         assert.match(core.failures[0], /encoding or size is invalid/);
+        assert.deepEqual(calls, { issues: [], comments: [] });
+      } else if (size === 500) {
+        await detect(f);
+        const { core, calls } = await publish(f);
+        assert.match(core.failures[0], /input failed validation/);
         assert.deepEqual(calls, { issues: [], comments: [] });
       } else {
         await detect(f);
@@ -446,6 +464,34 @@ test('enforces the report byte limits at their boundaries', async t => {
         assert.deepEqual(core.failures, []);
         assert.equal(calls.comments.length, 1);
       }
+    });
+
+  }
+});
+
+test('rejects report layout drift before any publication', async t => {
+  const body = report().toString();
+  for (const [name, changed] of [
+    ['hidden glance', body.replace('### This week at a glance', '<details>\n\n### This week at a glance')
+      .replace('### High-level stats', '</details>\n\n### High-level stats')],
+    ['hidden top tables', body.replace('**Skills doing well**', '<details>\n\n**Skills doing well**')
+      .replace('### High-level stats', '</details>\n\n### High-level stats')],
+    ['missing tracking column', body.replace(' | Impact and tracking', '')],
+    ['filled tracking cell', body.replace('| Review |  |', '| Review | pending |')],
+    ['run health after progress', body.replace('### Evaluation run health', '### SWAP')
+      .replace('### Progress on matched pairs', '### Evaluation run health')
+      .replace('### SWAP', '### Progress on matched pairs')],
+    ['uncollapsed details', body.replaceAll('<details>', '').replaceAll('</details>', '')],
+    ['unbalanced details', `${body}\n</details>`],
+    ['non-tabular plugin view', body.replace('| Skill | Category | Pair statuses | Key evidence |', 'Skill prose')],
+    ['missing plugin evidence column', body.replace('| Conclusive |', '| Missing |')],
+    ['excluded population', `${body}\nagentic-workflows/unskip-closed-tests`],
+  ]) {
+    await t.test(name, async t => {
+      const f = fixture(t, { bytes: Buffer.from(changed) });
+      const { core, calls } = await publish(f);
+      assert.match(core.failures[0], /input failed validation/);
+      assert.deepEqual(calls, { issues: [], comments: [] });
     });
   }
 });

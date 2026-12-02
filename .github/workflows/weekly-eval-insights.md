@@ -235,19 +235,67 @@ safe-outputs:
               )).padStart(2, "0");
               const expectedWeekKey = `${isoYear}-W${isoWeek}`;
               const requiredHeadings = [
-                "### For week ",
-                "### This week at a glance",
-                "### High-level stats",
-                "### Progress on matched pairs",
-                "### Evaluation run health",
-                "### Most and least differentiated skills versus baseline",
-                "### Cost of skills: tokens and time",
+                "### Weekly evaluation report",
                 "### Executive insights",
                 "### Recommendations",
                 "### Trends",
+                "### This week at a glance",
+                "### High-level stats",
+                "### Evaluation run health",
+                "### Progress on matched pairs",
+                "### Most and least differentiated skills versus baseline",
                 "### Plugin and skill details",
+                "### Resource use: tokens and time",
                 "### Methodology and evidence limits",
               ];
+              const validLayout = text => {
+                let last = -1;
+                let depth = 0;
+                let headingIndex = 0;
+                const lines = text.split(/\r?\n/);
+                for (const line of lines) {
+                  if (line.includes("<details>")) depth += 1;
+                  if (line.includes("</details>")) depth -= 1;
+                  if (depth < 0) return false;
+                  const heading = requiredHeadings[headingIndex];
+                  if (heading && line.startsWith(heading)) {
+                    if ((headingIndex >= 8) !== (depth > 0)) return false;
+                    headingIndex += 1;
+                  }
+                }
+                if (depth !== 0 || headingIndex !== requiredHeadings.length) return false;
+                for (const heading of requiredHeadings) {
+                  const index = text.indexOf(heading);
+                  if (index <= last) return false;
+                  last = index;
+                }
+                const glance = text.slice(
+                  text.indexOf("### This week at a glance"),
+                  text.indexOf("### High-level stats")
+                );
+                if (/<\/?details\b/.test(glance)) return false;
+                const attention = glance.slice(glance.indexOf("**Skills that need attention**"));
+                const header = attention.split(/\r?\n/).find(line =>
+                  line.startsWith("|") && line.includes("Impact and tracking")
+                );
+                const doingWell = glance.slice(
+                  glance.indexOf("**Skills doing well**"),
+                  glance.indexOf("**Skills that need attention**")
+                );
+                if (!/^\|.*Skill.*\|/m.test(doingWell) || !header) return false;
+                const column = header.split("|").findIndex(cell =>
+                  cell.trim() === "Impact and tracking"
+                );
+                const rows = attention.split(/\r?\n/).filter(line => /^\|\s*\d+\s*\|/.test(line));
+                if (rows.some(line => line.split("|")[column]?.trim() !== "")) return false;
+                const plugins = text.slice(
+                  text.indexOf("### Plugin and skill details"),
+                  text.indexOf("### Resource use: tokens and time")
+                );
+                return !text.includes("agentic-workflows") &&
+                  (plugins.includes("| Skill | Category | Pair statuses | Key evidence | Conclusive | Pass T/B | Tokens T/B | Time T/B | Change vs prior week | Next step |") ||
+                    plugins.includes("none this week"));
+              };
               if (
                 typeof weekKey !== "string" ||
                 !/^\d{4}-W\d{2}$/.test(weekKey) ||
@@ -256,7 +304,7 @@ safe-outputs:
                 body.length < 500 ||
                 body.length > 65000 ||
                 /<!--\s*weekly-eval-insights:/i.test(body) ||
-                !requiredHeadings.every(heading => body.includes(heading))
+                !validLayout(body)
               ) {
                 core.setFailed("Weekly report publication input failed validation");
                 return;
@@ -316,7 +364,7 @@ safe-outputs:
                 );
               if (
                 /<!--/.test(sanitized) ||
-                !requiredHeadings.every(heading => sanitized.includes(heading))
+                !validLayout(sanitized)
               ) {
                 core.setFailed("Weekly report failed validation after sanitization");
                 return;
@@ -599,38 +647,63 @@ malformed, or internally inconsistent, call `noop` with the exact limitation.
 
 ## Required report format
 
-Use `###` headings only for main sections.
+Use `###` headings only for main sections, in the exact order below. Keep the
+first eight sections visible. From "Most and least differentiated skills versus
+baseline" onward, put each main section in its own closed `<details>` region,
+with a `<summary>`, a blank line, its heading and content, then `</details>`.
+Keep blank lines around each Markdown table. Do not hide the top-10 tables.
+Keep the report below the publication size limit by using compact table cells,
+not by dropping skills or evidence.
 
-### For week `<current.start>` to `<current.end>`
+### Weekly evaluation report - `<weekKey>`
+
+Start with **Current:** and **Prior:** window dates, including their end time.
+State the scoped plugin and skill counts. Skill evidence excludes the workflow
+package population upstream. Shared workflow-run counts still cover all plugins;
+say so without attributing failed jobs to a skill.
+
+### Executive insights
+
+Give 3-5 short findings with exact counts. Distinguish favorable pairs, signals
+needing investigation, and insufficient evidence. Refer to the visible top-10
+tables, not to labels hidden inside collapsed sections. A flag is not proof of
+an author defect; do not imply that every skill flagged needs a content change.
+
+### Recommendations
+
+Give about five short actions with evidence and owners when known. Distinguish
+infrastructure repair, evaluation repair, and skill-author investigation. Never
+recommend a skill rewrite from a missing result, a single noisy observation, or
+an underpowered evaluation.
+
+### Trends
+
+Give 3-5 findings from matched pairs or the prior report. State revision and
+population limits; when only one prior week exists, do not claim a long-term
+trend. Do not treat changes in executor or judge coverage as skill improvement.
 
 ### This week at a glance
 
-Answer three questions in three compact tables. Every row must cite its
-evidence from the named fields. Do not add, remove, or reorder rows, and do
-not invent links. Write "none this week" for an empty list. When the list total
-is larger than the rows shown, state "N of M shown".
+Show two visible top-10 tables. Every row must contain its supplied evidence.
+Do not add, remove, or reorder ranked entries. Do not invent links. Keep table
+headers even for empty lists and write "none this week". State "N of M shown".
+Explain the ranking rules from `metricContract.skillFocus`. Put infrastructure
+issues only in Evaluation run health, not in another duplicate table here.
 
 1. **Skills doing well**: `current.skillFocus.doingWell`, in order (total
-   `doingWellTotal`). Columns: skill (plugin/skill), favorable pairs as
+   `doingWellTotal`). Columns: #, skill (plugin/skill), favorable pairs as
    `favorablePairs` of `pairCount`, best pair (executor / judge from
    `bestPair`), best pair status, and evidence: wins/ties/losses, net win as a
    signed percentage, p-value, and token overhead as a signed percentage.
 2. **Skills that need attention**: `current.skillFocus.needsAttention`, in
    order (total `needsAttentionTotal`, counts in `needsAttentionByIssue`).
-   Columns: skill, issue, evidence, and next step (`nextStep`, verbatim). For
+   Columns: #, skill, issue, evidence, recommended next step (`nextStep`,
+   verbatim), and **Impact and tracking**. Leave every Impact and tracking cell
+   empty; do not insert a dash, pending text, a link, or an inferred status. For
    evidence, use `completionRegressionResults` for `completion-regression`;
    otherwise use `affectedPairs` of `pairCount` plus the `examplePair` executor,
-   judge, wins/ties/losses, and net win. Add `insufficientReason` for
-   `insufficient`.
-3. **Infrastructure issues that need an update**:
-   `infrastructureIssues.items`, in order (total `infrastructureIssues.total`).
-   Columns: issue (`category`), kind, evidence (verbatim), effect (`impact`),
-   and tracking. For tracking, link `tracking.url` with its `scope` ("fix" or
-   "partial fix"). When `state` is `resolved`, write "resolved by" before the
-   link and do not recommend action. When `state` is `recurred-after-fix`,
-   write "recurred after" before the link and recommend reopening it. When
-   `tracking` is null, write "not tracked" and add a
-   recommendation to file an issue.
+   judge, wins/ties/losses, and net win. State `unprovenTotal` and
+   `insufficientTotal` separately; neither means poor performance.
 
 ### High-level stats
 
@@ -654,166 +727,96 @@ denominators, so do not merge them or chart them together.
    category: they can be conclusive but have too few trials for a reliable
    statistical decision.
 
-Then give a short context table, current and prior side by side: official
-workflow run count and conclusions, executor and judge models, average
-workflow duration, treatment and baseline pass rates with pass-rate lift as
-diagnostics only, expected coverage status, and AI Credits status. State that
-workflow-run statistics cover the scheduled official population, and retained
-skill statistics can also include published main-branch manual evaluations.
-
-Below the tables, include this GitHub-renderable fenced `mermaid`
-`xychart-beta` chart, in percent with one decimal place: conclusive rate
-(`measurementHealth.conclusiveRate`) for the previous and current window. Do
-not chart raw result counts, because counts grow when models are added.
-
-Use only exact values from the evidence file. Omit a chart and state the gap
-when its values are missing. Name the windows and units. Use no links, click
-actions, HTML, external images, or Mermaid configuration directives. Do not use
-charts to imply causation across revisions or equate tokens to cost.
-
-### Progress on matched pairs
-
-Use `comparison.statusTransitions`. This is the improvement signal: the same
-plugin, skill, executor, and judge in both windows. Give:
-
-- one sentence with `matchedPairs`, `revisionChangedPairs`, and
-  `revisionUnknownPairs`. State that a status change on a pair with a changed
-  revision can come from a skill, scenario, grader, or harness change, so it
-  is a trend, not proof that one cause improved the skill
-- a GitHub-renderable fenced `mermaid` `xychart-beta` bar chart of the
-  `categories` counts other than `unchanged`, with one bar per category
-- a table of `changes`, in order: skill, executor, judge, previous and current
-  status, category, previous and current net win as signed percentages, and
-  revision changed. When `changesTotal` is larger, state "N of M shown"
-
-Gained-benefit and resolved-regression changes are progress. New-regression
-and lost-benefit changes need review.
+Keep executor/judge population and revision limits explicit. Retained skill
+statistics can include published main-branch manual evaluations; shared run
+statistics cover scheduled official runs only. AI Credits remain unavailable.
 
 ### Evaluation run health
 
-Start with this explanation: "All scheduled workflows can be marked failed,
-because a workflow is marked failed when any one job fails. Each job evaluates
-a separate group of skills. Results from jobs that completed are still
-published and are the evidence in this report. A failed job reduces coverage;
-it does not change the retained results." Use the actual run count and
-conclusions. Then give:
+Explain that any failing job makes a workflow fail; completed jobs can still
+publish usable results. Missing outputs reduce coverage, while replay-viewer
+failure alone does not invalidate retained results. Do not claim every retained
+result is conclusive. State the actual run count, conclusions, duration, and
+expected-coverage limit. These counts cover the shared pipeline.
 
-- a table of every run in `workflowRuns.references`: date, conclusion, short
-  revision (first 7 characters of `headSha`), failed job count, and the cause
-  categories from `failedJobCauses`, with a link to the run
-- a table of `workflowRuns.failureCauses`: category, description, failed job
-  count, affected run count, effect (`impact`), and tracking link from
-  `tracking`, sorted as given
+Give a compact table from `infrastructureIssues.items`, up to 10 rows: issue,
+failed jobs / affected runs (or measurement count), **Impact and tracking**.
+Use the supplied evidence, impact and fixed tracking links. A resolved item says
+"resolved by" and needs no action; a recurred-after-fix item says "recurred
+after"; missing tracking says "not tracked". Do not invent links.
+State missing failure annotations when `failedJobsAvailable` is false.
+Put every run from `workflowRuns.references`, with date, conclusion, revision,
+failure categories and its supplied link, in a closed details region.
 
-Name the cause that affects every failed run, if one exists. If
-`failedJobsAvailable` is false, state that failure causes were unavailable.
-Do not invent causes from job names.
+### Progress on matched pairs
 
-### Insufficient evidence by reason
-
-Give a table from `current.measurementHealth.insufficientPairsByReason`:
-reason, pair count, meaning, and action. Use these meanings and actions:
-
-- `too-few-trials`: the comparison was underpowered. Action: add stimuli or
-  trials to the eval.
-- `measurement-incomplete`: activation or preference evidence was missing.
-  Action: investigate missing results in the evaluation harness.
-- `activation-unverified`: activation was not evaluated for the pair.
-  Action: check that the eval records skill activation.
-- `no-preference-evidence`: no preference comparison was recorded. Action:
-  check the eval graders.
-
-Also give the count of `activation-contract-failed` pairs. Action: review the
-skill description or the eval activation expectation.
+Use `comparison.statusTransitions`. Matched means the same plugin, skill,
+executor and judge in both windows. State `matchedPairs`,
+`revisionChangedPairs`, and `revisionUnknownPairs`. A changed revision can mean
+a skill, scenario, grader, or harness change; a status transition is not causal
+proof. Give one compact table of category counts, including unchanged.
+Do not duplicate per-skill transitions here; include those in plugin tables.
 
 ### Most and least differentiated skills versus baseline
 
-Explain that baseline is the same task run without the skill. Use the latest
-dashboard evidence per skill/executor/judge pair, not a pooled skill verdict.
-Give compact tables with skill (plugin/skill), executor, judge, dashboard status,
-preference net win (`assessment.evidence.netWin`), and token and time overhead (`tokenOverheadRatio`,
-`durationOverheadRatio`) as signed percentages:
+Inside its own details region, explain that baseline runs the same task without
+the skill. Give compact lists of model pairs, not another full skill table:
 
 - **Most differentiated**: `current.signals.mostDifferentiated`, in order.
 - **Least differentiated**: `current.signals.leastDifferentiated`, in order.
 - **Treatment below baseline**: every entry in
-  `current.signals.treatmentBelowBaseline`. These have the dashboard's
-  `regression` status, not merely a negative completion pass-rate delta.
+  `current.signals.treatmentBelowBaseline`, using dashboard regression status.
 
-List `current.signals.insufficientEvidence` as insufficient evidence, and
-`current.signals.activationContractFailures` separately. Preserve the executor
-and judge for each entry. Neither category belongs in the least-differentiated
-ranking. Native completion regressions remain separate operational warnings.
-
-### Cost of skills: tokens and time
-
-Explain in one sentence that this section compares the resources a task uses
-with the skill (treatment) and without it (baseline). Use the dashboard's status
-to describe the quality/resource tradeoff, never completion pass-rate lift.
-Headline tokens are input plus output; cache reads and writes are separate
-diagnostics and must not be added to headline tokens. Then give:
-
-- a compact table from up to five `comparison.matched` pairs: latest treatment
-  and baseline tokens and time per trial for each window, token and time
-  overhead, and activation rate. Name each skill, executor, and judge. Use the
-  assessment's cost availability gate; show unavailable rather than a zero
-- a GitHub-renderable fenced `mermaid` `xychart-beta` bar chart of token
-  overhead and time overhead in percent for one matched pair across both
-  windows, naming its skill, executor, and judge, with savings as negative
-  values. Omit it if either assessment has no cost evidence
-- **Highest token overhead**: `current.signals.highestTokenOverhead`, in order
-- **Lowest token overhead**: `current.signals.lowestTokenOverhead`, in order
-
-Each ranking table has skill, executor, judge, dashboard status, baseline and
-treatment sample counts, treatment and baseline tokens, token overhead,
-treatment and baseline seconds, and time overhead. Do not replace a dashboard
-status with a conclusion based only on cost or completion pass rate. Report tokens, not cost; never
-convert tokens to AI Credits or dollars.
-
-### Executive insights
-
-Provide 3-5 short findings for an executive audience. Lead with impact, then
-cite the exact metric or count.
-
-### Recommendations
-
-Use a compact table with priority, action, affected plugin or skill, and
-supporting evidence. Provide about five simple, actionable recommendations.
-Do not repeat rows from "This week at a glance"; add only actions that are not
-already a next step or a tracked infrastructure fix. Name the
-plugin or skill when the evidence supports that specificity. Do not recommend
-changing a skill when the evidence instead indicates harness failure,
-underpowered evaluation design, or missing telemetry.
-
-### Trends
-
-Provide:
-
-- 3-5 recurring trends that match prior weekly reports or the previous window
-- new trends to watch this week
-
-State when there is not enough historical evidence to establish a trend.
+Each entry names plugin/skill, executor, judge, dashboard status, W/T/L, net win,
+p-value, token and time overhead. Insufficient and activation-failed pairs do not
+belong in these rankings; their evidence appears only in plugin tables.
 
 ### Plugin and skill details
 
-Group by plugin. For every skill with evidence in the current window, include:
+Inside the main details region, use one closed nested details region per plugin,
+with one table and one row per skill. No per-skill prose blocks and no duplicate
+insufficient-evidence or activation-failure tables. Include every item from
+`current.skillFocus.skills`, joining the same plugin/skill in `current.plugins`
+for retained-result diagnostics, `current.byModelPair` for exact pair evidence,
+and `comparison.statusTransitions.changes` for matched changes.
 
-- dashboard status counts across its model pairs, not one pooled value verdict
-- retained published result count
-- treatment pass rate, differentiation rate, average treatment duration, token
-  use, and published-result reliability as window diagnostics only
-- operational warnings such as flaky, nonconclusive,
-  model-sensitive, consistently passing, underpowered, timeout, activation
-  failure, native completion regression, or preference loss, separate from the
-  dashboard status
+Use these columns exactly:
+`| Skill | Category | Pair statuses | Key evidence | Conclusive | Pass T/B | Tokens T/B | Time T/B | Change vs prior week | Next step |`
 
-Use compact tables. Put large plugin sections in `<details>` blocks, with blank
-lines around the summary and table so GitHub renders the Markdown. Use full
-status names, not unexplained abbreviations. Keep every skill's evidence.
+- Category: "Doing well" when issue is null; otherwise the issue in full words.
+  Mark members of each top-10 list with its list name and rank in this cell.
+- Pair statuses: counts for every dashboard status observed for this skill.
+  This is not a pooled verdict. A completion regression overrides preference.
+- Key evidence: bestPair for doing well, examplePair for another issue;
+  include executor / judge, W/T/L, net win, p-value and token overhead.
+  For completion regression give its retained count. For insufficient evidence
+  include its reason; do not manufacture a conclusive example.
+- Conclusive: conclusive retained results / total retained results.
+- Pass T/B, Tokens T/B and Time T/B: both arms' descriptive window averages.
+  Tokens are input + output, never add cache counts. Time is seconds. These
+  diagnostics are not controlled trends or measured billing cost.
+- Change vs prior week: matched status changes with executor / judge; say
+  "none recorded" when absent, not an invented improvement.
+- Next step: the supplied nextStep. Keep unproven and insufficient skills
+  visible without describing them as poor performers.
+
+Put each plugin's skill count and category counts in its summary. Use compact
+cells and full status names. Define T/B and W/T/L once before the tables.
+
+### Resource use: tokens and time
+
+Inside its own details region, explain treatment vs baseline resource use and
+that tokens are not AI Credits or cost. Headline tokens are input plus output;
+cache telemetry is separate. Give compact highest/lowest overhead lists from
+`current.signals.highestTokenOverhead` and `lowestTokenOverhead`, with executor,
+judge, dashboard status, sample counts and token/time overhead. Only use
+available assessment.cost evidence; show unavailable, not zero. Keep matched
+resource comparisons within the same skill/executor/judge and state revision
+limits. Do not add repeated full per-skill resource tables.
 
 ### Methodology and evidence limits
 
-State:
+Inside its own details region, state:
 
 - reporting window and grouping dimensions
 - official data sources
