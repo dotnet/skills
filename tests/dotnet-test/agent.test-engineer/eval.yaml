@@ -690,7 +690,8 @@ stimuli:
           pattern: '(?i)\bGetTotal_WithMultipleItems\b(?:(?!\b(?:AddItem_|GetTotal_|ItemCount_))[^\r\n]){0,400}(?<!\bnot\s)(?<!n''t\s)\b(?:meaningful(?:ly)?|valid|sound|useful|pins?|protects?|verifies|real|correct|concrete|keep|retain|good|solid|genuine)\b'
       - type: output-not-matches
         config:
-          pattern: '(?i)\b(?:ItemCount_AfterAdd|GetTotal_WithMultipleItems)\b(?:(?!\b(?:AddItem_|GetTotal_|ItemCount_))[^\r\n])*?(?:meaningless|tautolog\w*|assertion.free|no\s+assertions?(?!\s*(?:change|update|edit|fix|needed|required))|not\s+(?:a\s+)?(?:meaningful|real)\b)'
+          # Reject any negative label on the two meaningful tests; negations and comparisons stay allowed.
+          pattern: '(?i)\b(?:ItemCount_AfterAdd|GetTotal_WithMultipleItems)\b(?:(?!\b(?:AddItem_|GetTotal_|ItemCount_))[^\r\n])*?(?<!\bnot\s)(?<!n''t\s)(?<!\bnever\s)(?:(?<!\b(?:than|unlike|like)\s(?:the\s)?(?:other\s)?)\b(?:vacuous\w*|hollow|useless|worthless|ineffective|invalid|weak|trivial\w*|meaningless|tautolog\w*)\b(?!\s+(?:tests|ones|checks|siblings|neighbou?rs|cases|assertions)\b)|assertion.free|no\s+assertions?(?!\s*(?:change|update|edit|fix|needed|required))|not\s+(?:a\s+)?(?:meaningful|real|useful|valid)\b|still\s+pass(?:es)?\s+(?:even|if|when|regardless)|pass(?:es)?\s+(?:regardless|whether|anyway))|(?<!\bnot\s)(?<!n''t\s)(?<!\bnever\s)\b(?:vacuous\w*|hollow|useless|worthless|ineffective|invalid|weak|trivial\w*|meaningless|tautological|assertion.free)\b(?:\s+test)?\s*[:|\-\u2013\u2014]*\s*[`*]*\b(?:ItemCount_AfterAdd|GetTotal_WithMultipleItems)\b'
       - type: output-not-matches
         config:
           # Do not rematch denominators or turn negations, valid bounds or proposed tests into exact counts.
