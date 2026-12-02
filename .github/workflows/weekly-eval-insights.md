@@ -413,6 +413,31 @@ safe-outputs:
                 core.setOutput("data_sha", snapshot.sha);
                 core.setOutput("window_end", snapshot.windowEnd);
               };
+              // Reports published before the evidence marker used the creation time of
+              // the run that posted them, not the comment time. Find that run: it was
+              // active when the comment was posted and matches the report's stated end.
+              const legacySnapshot = async comment => {
+                const postedAt = Date.parse(comment.created_at);
+                if (!Number.isFinite(postedAt)) {
+                  throw new Error("Legacy report creation time is invalid");
+                }
+                const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
+                  owner, repo,
+                  workflow_id: currentRun.data.workflow_id,
+                  created: `${new Date(postedAt - 86400000).toISOString()}..${comment.created_at}`,
+                  per_page: 100,
+                });
+                const statedEnd = (comment.body || "").match(/Windows end at (\d{2}:\d{2}:\d{2}) UTC/)?.[1];
+                const publishers = runs.filter(run =>
+                  Date.parse(run.created_at) <= postedAt &&
+                  Date.parse(run.updated_at) >= postedAt &&
+                  (!statedEnd || run.created_at.slice(11, 19) === statedEnd)
+                );
+                if (publishers.length !== 1) {
+                  throw new Error("Legacy report evidence window cannot be determined");
+                }
+                return selectSnapshot(publishers[0].created_at);
+              };
               const snapshot = await selectSnapshot(currentRun.data.created_at);
               const evidenceMarker =
                 `<!-- weekly-eval-evidence:v1:${snapshot.sha}:${snapshot.windowEnd} -->`;
@@ -477,12 +502,11 @@ safe-outputs:
               if (alreadyPublished) {
                 core.info(`A report for ${weekKey} already exists`);
                 const recorded = (alreadyPublished.body || "").match(evidencePattern);
-                // Reports published before the evidence marker use their own creation time.
                 publishOutputs(
                   alreadyPublished.html_url,
                   recorded
                     ? { sha: recorded[1], windowEnd: recorded[2] }
-                    : await selectSnapshot(alreadyPublished.created_at)
+                    : await legacySnapshot(alreadyPublished)
                 );
                 return;
               }
@@ -705,8 +729,11 @@ automatically reopen them or create a new issue for the same signal.
 - Use the metric contract in the evidence file. Do not replace it with an
   intuitive or approximate definition.
 - Use `byModelPair[].assessment.status` for skill-value labels, exactly as
-  supplied by the dashboard: `worth`, `tradeoff`, `preference-only`, `unproven`,
-  `regression`, `insufficient`, and `activation-contract-failed`. Do not invent
+  supplied: `worth`, `tradeoff`, `preference-only`, `unproven`,
+  `regression`, `completion-regression`, `insufficient`, and
+  `activation-contract-failed`. `completion-regression` marks a pair whose
+  latest result has a native completion regression; it overrides the
+  dashboard preference label and is never favorable. Do not invent
   confidence labels or derive recommendations from completion pass rates.
 - Compare weeks only through `comparison.matched`, preserving plugin, skill,
   executor model, and judge model. These are pair identities; look up each
@@ -805,10 +832,10 @@ Give two separate tables. They answer different questions and use different
 denominators, so do not merge them or chart them together.
 
 1. **Skill value**: from `current.valueSummary` and `previous.valueSummary`.
-   Show the status counts for all seven dashboard statuses, `decidedPairs`,
+   Show the status counts for all eight statuses, `decidedPairs`,
    `favorablePairs`, and `favorableRateOfDecided` as a percentage. Explain in
    one sentence that the denominator is decided model pairs (worth, tradeoff,
-   preference-only, unproven, and regression). Insufficient and
+   preference-only, unproven, regression, and completion-regression). Insufficient and
    activation-contract-failed pairs are not decided.
 2. **Measurement health**: from `current.measurementHealth` and
    `previous.measurementHealth`. Show `retainedResults`, `conclusiveResults`,

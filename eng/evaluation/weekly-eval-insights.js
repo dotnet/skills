@@ -347,11 +347,38 @@ function modelPairKey(row) {
   return JSON.stringify([row.plugin, row.skill, row.model, row.judge]);
 }
 
+// Mirrors aggregate's latest-result selection (date descending, first entry wins ties).
+function latestCompletionRegressions(entries) {
+  const latest = new Map();
+  for (const entry of entries) {
+    for (const skill of entry.skills ?? []) {
+      const key = modelPairKey({
+        plugin: entry.plugin,
+        skill: skill.skill,
+        model: entry.model || 'unknown',
+        judge: entry.judgeModel || 'unknown',
+      });
+      const date = entry.date || 0;
+      if (!latest.has(key) || date > latest.get(key).date) {
+        latest.set(key, { date, regressed: skill.completionRegressed === true });
+      }
+    }
+  }
+  return new Set([...latest].filter(([, value]) => value.regressed).map(([key]) => key));
+}
+
 function dashboardRows(entries, startMs, endMs) {
-  return skillValue.aggregate(entries.filter(entry =>
-    Number.isFinite(entry.date) && entry.date >= startMs && entry.date < endMs))
+  const windowEntries = entries.filter(entry =>
+    Number.isFinite(entry.date) && entry.date >= startMs && entry.date < endMs);
+  const completionRegressed = latestCompletionRegressions(windowEntries);
+  return skillValue.aggregate(windowEntries)
     .map(row => {
-      const assessment = skillValue.valueAssessment(row);
+      // valueAssessment reads only preference evidence; an objective completion
+      // regression in the same latest result must override a favorable label.
+      const preferenceAssessment = skillValue.valueAssessment(row);
+      const assessment = completionRegressed.has(modelPairKey(row))
+        ? { ...preferenceAssessment, status: 'completion-regression' }
+        : preferenceAssessment;
       return {
         plugin: row.plugin,
         skill: row.skill,
@@ -397,7 +424,8 @@ function rankSkills(rows) {
     mostDifferentiated: rows.filter(row => favorable.has(row.assessment.status))
       .sort(byEffect).slice(0, RANKING_SIZE),
     leastDifferentiated: rows
-      .filter(row => ['unproven', 'regression'].includes(row.assessment.status))
+      .filter(row =>
+        ['unproven', 'regression', 'completion-regression'].includes(row.assessment.status))
       .sort((left, right) => byEffect(right, left)).slice(0, RANKING_SIZE),
     treatmentBelowBaseline: rows.filter(row => row.assessment.status === 'regression')
       .sort((left, right) => byEffect(right, left)),
@@ -626,11 +654,13 @@ const TRANSITION_CATEGORIES = [
   'unchanged',
 ];
 
+const REGRESSION_STATUSES = new Set(['regression', 'completion-regression']);
+
 function transitionCategory(from, to) {
-  if (to === 'regression' && from !== 'regression') return 'new-regression';
+  if (REGRESSION_STATUSES.has(to) && !REGRESSION_STATUSES.has(from)) return 'new-regression';
   if (FAVORABLE_STATUSES.has(from) && !FAVORABLE_STATUSES.has(to)) return 'lost-benefit';
   if (!FAVORABLE_STATUSES.has(from) && FAVORABLE_STATUSES.has(to)) return 'gained-benefit';
-  if (from === 'regression' && to === 'unproven') return 'resolved-regression';
+  if (REGRESSION_STATUSES.has(from) && to === 'unproven') return 'resolved-regression';
   if (from === to) return from === 'insufficient' ? 'still-insufficient' : 'unchanged';
   return 'other-change';
 }
@@ -1108,7 +1138,7 @@ function buildReport({ dashboard, workflowRuns, windowEnd, failedJobs }) {
       judgeBreakdown:
         'Differentiation depends on the judge model. byJudge reports each judge separately so judge population changes are not read as skill improvement.',
       skillRanking:
-        'Use byModelPair: the dashboard aggregate and valueAssessment functions select the latest result per plugin, skill, executor model, and judge model in each window. Status labels and evidence gates are identical to the dashboard. Most differentiated contains worth, tradeoff, and preference-only; least differentiated contains unproven and regression. Sort by latest preference netWin, not completion pass rate. Insufficient evidence and activation-contract-failed are separate, never ranked as poor skills.',
+        'Use byModelPair: the dashboard aggregate and valueAssessment functions select the latest result per plugin, skill, executor model, and judge model in each window. Status labels and evidence gates are identical to the dashboard, except that a native completion regression in the selected latest result overrides the preference label as completion-regression. Most differentiated contains worth, tradeoff, and preference-only; least differentiated contains unproven, regression, and completion-regression. Sort by latest preference netWin, not completion pass rate. Insufficient evidence and activation-contract-failed are separate, never ranked as poor skills.',
       modelPairComparison:
         'comparison lists pair identities; look up their evidence in current.byModelPair and previous.byModelPair. Only comparison.matched pairs may have week-over-week trends. New and missing pairs are coverage changes, not improvement or regression. Matching model pairs does not control changes in skill revision, scenarios, graders, or infrastructure. Window-wide and byJudge totals remain descriptive diagnostics, not controlled trends.',
       resourceDeduplication:
@@ -1120,7 +1150,7 @@ function buildReport({ dashboard, workflowRuns, windowEnd, failedJobs }) {
       failureCauses:
         'Each failed job in a failed scheduled run is assigned one fixed category from its failure annotations, in a fixed priority order. Raw annotation text is not reported. A run can have several causes.',
       valueSummary:
-        'Answers: of the model pairs with decidable evidence, how many show benefit? Denominator: decidedPairs (worth, tradeoff, preference-only, unproven, regression). insufficient and activation-contract-failed pairs are excluded from the denominator and reported in measurementHealth.',
+        'Answers: of the model pairs with decidable evidence, how many show benefit? Denominator: decidedPairs (worth, tradeoff, preference-only, unproven, regression, completion-regression). insufficient and activation-contract-failed pairs are excluded from the denominator and reported in measurementHealth.',
       measurementHealth:
         'Answers: of the results we retained, how many were measurable? Denominator: retainedResults for conclusiveRate; pairCount for insufficientPairsByReason. Nonconclusive means preference evidence is missing or not marked conclusive; it can reflect incomplete or invalid comparison evidence. Underpowered is separate: underpoweredConclusiveResults is a subset of conclusiveResults. A changed conclusiveRate is a measurement change, not a skill-value change.',
       insufficientReason:
@@ -1128,7 +1158,7 @@ function buildReport({ dashboard, workflowRuns, windowEnd, failedJobs }) {
       skillFocus:
         'Per-skill rollup of byModelPair. skills contains every skill for plugin tables; doingWell and needsAttention contain at most 10 ranked entries each. doingWell requires a favorable pair and no completion regression, regression, or activation-contract-failed pair; rank by favorablePairs, best netWin, then pValue and name. needsAttention uses completion-regression > regression > activation-contract-failed, then affected count and name. Unproven and insufficient skills are separate totals and are not poor performers. Use supplied nextStep and pair evidence; labels are triage signals, not verified author defects.',
       statusTransitions:
-        'For comparison.matched pairs only: previous status to current status. Categories in priority order: new-regression, lost-benefit, gained-benefit, resolved-regression, other-change, still-insufficient, unchanged. Favorable means worth, tradeoff, or preference-only. revisionChanged is true when the skill commit differs, null when unknown; a transition with a changed revision can come from skill, scenario, or grader changes.',
+        'For comparison.matched pairs only: previous status to current status. Categories in priority order: new-regression, lost-benefit, gained-benefit, resolved-regression, other-change, still-insufficient, unchanged. Favorable means worth, tradeoff, or preference-only. new-regression and resolved-regression treat regression and completion-regression as regressions. revisionChanged is true when the skill commit differs, null when unknown; a transition with a changed revision can come from skill, scenario, or grader changes.',
       infrastructureIssues:
         'At most 10 items: open workflow failure causes by failed-job count, then measurement gaps by count, then resolved causes. tracking is a fixed link maintained in code, or null when no owner is tracked. state is open, resolved (every occurrence predates the tracking fix merge), or recurred-after-fix. Never invent a tracking link.',
     },

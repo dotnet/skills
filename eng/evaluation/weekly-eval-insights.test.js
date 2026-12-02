@@ -167,6 +167,25 @@ test('native completion regression overrides favorable preference evidence', () 
   assert.equal(report.current.signals.completionRegressions.length, 1);
 });
 
+test('pair status flags the latest native completion regression and never counts it as favorable', () => {
+  const regressed = skill({ completionRegressed: true });
+  const report = buildReport({
+    dashboard: { entries: [
+      entry('2026-10-15T00:00:00Z', skill({ skill: 'recovered', completionRegressed: true })),
+      entry('2026-10-17T00:00:00Z', skill({ skill: 'recovered' })),
+      entry('2026-10-17T00:00:00Z', regressed),
+    ] },
+    workflowRuns: [],
+    windowEnd: '2026-10-21T17:00:00Z',
+  });
+  const status = Object.fromEntries(report.current.byModelPair.map(row => [row.skill, row.assessment.status]));
+  assert.deepEqual(status, { example: 'completion-regression', recovered: 'worth' });
+  assert.deepEqual(report.current.signals.mostDifferentiated.map(row => row.skill), ['recovered']);
+  assert.deepEqual(report.current.signals.leastDifferentiated.map(row => row.skill), ['example']);
+  assert.equal(report.current.valueSummary.favorablePairs, 1);
+  assert.equal(report.current.valueSummary.decidedPairs, 2);
+});
+
 test('weekly report separates reliability, differentiation, and pass rate', () => {
   const report = buildReport({
     dashboard: {
