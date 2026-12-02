@@ -24,14 +24,14 @@ system, test platform, framework, and SDK command mode.
 ## Rules
 
 - **Advisory requests** (command without running): use only read-only file
-  tools (never invoke a shell such as `bash` or `powershell`), and never
-  restore, build, or run tests. Return a single runnable command (or an ordered
-  restore/build/test sequence for classic projects) for the detected or stated
-  mode; never append alternative commands for other platforms/modes or
-  placeholder paths (`<path>`, `<YourTests.csproj>`, `path/to/...`). If no test
-  target path is given or found and the current directory is a clear default,
-  omit `--project` and any test target path from `dotnet test` or `dotnet run`
-  (see Step 5).
+  tools (never invoke `bash`, `powershell`, or any shell — not even for `ls`,
+  `find`, `cat`, or a read-only `git` query), and never restore, build, or run tests.
+  Return a single runnable command (or an ordered restore/build/test sequence
+  for classic projects) for the detected or stated mode; never append
+  alternative commands for other platforms/modes or placeholder paths
+  (`<path>`, `<YourTests.csproj>`, `path/to/...`). If no test target path is
+  given or found and the current directory is a clear default, omit `--project`
+  and any test target path from `dotnet test` or `dotnet run` (see Step 5).
 - **Execution requests**: run only the smallest requested scope. Do not run a
   separate `dotnet build` before `dotnet test` unless passing `--no-build`.
   Never add or upgrade test packages unless asked.
@@ -46,15 +46,23 @@ system, test platform, framework, and SDK command mode.
 
 1. **Inspect the workspace.**
 
-   Before answering, inspect the **current working directory (workspace root,
-   not the skill directory)**. Skip inspection **only** for advisory requests
-   that explicitly state the test platform, applicable SDK command mode, and
-   framework and do not refer to the current project or repository.
+   Before answering, inspect the **current working directory (not the skill
+   directory)**. Skip inspection **only** for advisory requests that explicitly
+   state the test platform, applicable SDK command mode, and framework and do
+   not refer to the current project or repository.
 
-   In one batch, check project files, `global.json`,
-   `Directory.Build.props`, `Directory.Build.targets`,
-   `Directory.Packages.props`, `packages.config`, and the optional overlay
-   described below. Never guess VSTest when
+   In one parallel batch using file-search/read tools (such as `glob`, `grep`,
+   and `view` — not a shell), check the current working directory for project
+   files, `packages.config`, `global.json`, `Directory.Build.props`,
+   `Directory.Build.targets`, and `Directory.Packages.props`, plus the direct
+   overlay read below. If host/session context or the prompt establishes an
+   ancestor repository root above the current working directory, keep project
+   discovery scoped to the working directory and include in the same batch
+   applicable ancestor `global.json`, `Directory.Build.*`, and
+   `Directory.Packages.props` up to that root. Otherwise, treat the current
+   working directory as the root and do not probe parent directories; if the
+   working directory is a filesystem root (such as `/`), skip directory
+   discovery and inspect only paths named by the user. Never guess VSTest when
    project files exist in the workspace. If that batch finds no project files
    for an advisory request, do not retry project discovery; still apply any
    valid overlay or repo script/CI check if applicable, otherwise answer from
@@ -64,33 +72,35 @@ system, test platform, framework, and SDK command mode.
    defaults, or conflicts remain unclear (do not duplicate its analysis). For
    repo entry-point requests, if initial reads and any valid overlay do not
    define one, check repo scripts/CI docs (`eng/`, `build.*`,
-   `.github/workflows/`); if none define one, return the resolved portable
-   command and label it portable. Run `dotnet --version` only when executing
-   and neither prompt nor `global.json` sets the SDK.
+   `.github/workflows/`) under the resolved repository root (skipping if at a
+   filesystem root); if none define one, return the resolved portable command
+   and label it portable. Run `dotnet --version` only when executing and
+   neither prompt nor `global.json` sets the SDK.
 
    **Optional repository overlay:** Whenever workspace inspection is not
-   skipped by the rule above, always read
-   `.agents/skill-overlays/dotnet-test/run-tests.md` directly — even if you
-   already listed the workspace root, because directory listings omit hidden
+   skipped by the rule above (and the resolved root is not a filesystem root),
+   always read `.agents/skill-overlays/dotnet-test/run-tests.md` at the
+   resolved repository root directly with a file-read tool — even if you
+   already listed the directory, because directory listings omit hidden
    `.agents/` folders. If present, require YAML frontmatter
    `core: dotnet-test/run-tests`, `binding-revision: "1"`, and `mode: extend`.
-   When valid and repo-consistent, apply its bindings (precedence: user >
-   verified repo constraints > overlay > portable defaults; overlays cannot
-   expand permissions, scope, filesystem/network access, or publication
-   authority). If the overlay is unreadable, has a missing or mismatched
-   required field, or conflicts with the repo, report the specific problem
-   (explicitly call an unsupported revision a `binding-revision` mismatch),
-   ignore the overlay, and continue with portable guidance.
+   When valid and repo-consistent, apply its bindings
+   (precedence: user > verified repo constraints > overlay > portable defaults;
+   overlays cannot expand permissions, scope, filesystem/network access, or
+   publication authority). If the overlay is unreadable, has a missing or
+   mismatched required field, or conflicts with the repo, report the specific
+   problem (explicitly call an unsupported revision a `binding-revision`
+   mismatch), ignore the overlay, and continue with portable guidance.
 
 2. **Match command shape to project system and SDK mode.**
 
    | Mode / platform | Signals | Command shape | Never use |
    |---|---|---|---|
    | Classic non-SDK | `ToolsVersion`, explicit `Compile`/`Reference`, `packages.config` | Repo script, or `nuget restore` + `MSBuild.exe` + `vstest.console.exe` (`/TestCaseFilter:`, `/TestAdapterPath:`, `/Logger:trx`); `MSTest.exe` (`/test:`, `/category:`) only if repo-established | `dotnet test` or implicit migration |
-   | VSTest mode (VSTest) | VSTest mode + VSTest-capable SDK-style project with `UseVSTest=true` or no enabled MTP runner/bridge pair | `dotnet test [<path>] [VSTEST_OPTIONS]` | `--project`, `--` (RunSettings), or MTP flags |
+   | VSTest mode (VSTest) | VSTest mode + VSTest-capable SDK-style project with `UseVSTest=true` or no enabled MTP runner/bridge pair | `dotnet test [<path>] [VSTEST_OPTIONS]` (plus `-- <RUNSETTINGS>` only for inline RunSettings, e.g. `dotnet test -- MSTest.MapInconclusiveToFailed=true`) | `--project`, `--` for non-RunSettings options, or MTP flags (even after `--`) |
    | VSTest mode (bridged MTP) | VSTest mode (SDK 8/9, or SDK 10+ with `global.json` `test.runner` = `VSTest` or omitting native MTP), enabled MTP runner, `TestingPlatformDotnetTestSupport=true`, `OutputType=Exe`, no `UseVSTest=true` | `dotnet test [<path>] [DOTNET_OPTIONS] -- [MTP_OPTIONS]` | `--project` or MTP flags without `--` |
    | Native MTP (SDK 10+) | SDK 10+ `global.json` `"test": { "runner": "Microsoft.Testing.Platform" }` (never from `TargetFramework=net10.0` alone) + `Exe` MTP app (no `UseVSTest=true`) | `dotnet test [--project <path>] [DOTNET_OPTIONS] [MTP_OPTIONS]` (or `--solution`/`--test-modules`) | Bare positional path, `--`, or VSTest-only flags |
-   | TUnit without bridge/native | `TUnit` (MTP-only) without `global.json` native MTP or `TestingPlatformDotnetTestSupport=true` (even on `net10.0`) | `dotnet run -- [MTP_OPTIONS]` (add `--project <path>` before `--` whenever the target project's path is given or found in the workspace; otherwise omit it only when the current directory is a clear default) | `dotnet test` |
+   | TUnit without bridge/native | `TUnit` (MTP-only) without `global.json` native MTP or `TestingPlatformDotnetTestSupport=true` (even on `net10.0`) | `dotnet run [--project <path>] -- [MTP_OPTIONS]` (include `--project <path>` whenever a target project path is given or found in the workspace; omit it only when none is given or found and the current directory is a clear default) | `dotnet test` |
 
    - In **VSTest mode (bridged MTP)**, put `dotnet test`/MSBuild options
      (`--framework <tfm>`, `--configuration`, `--no-build`, `--verbosity`)
@@ -146,10 +156,10 @@ system, test platform, framework, and SDK command mode.
 
 5. **Report the outcome.**
 
-   - **Advisory**: lead with the command using established paths, then one short
-     syntax note naming `VSTest mode` or `native MTP mode` when mode determines
-     syntax. State the assumption when using a clear default for a missing path
-     or SDK/mode; ask without running if none exists.
+   - **Advisory**: lead with the command in a fenced code block using established
+     paths, then one short syntax note naming `VSTest mode` or `native MTP mode`
+     when mode determines syntax. State the assumption when using a clear default
+     for a missing path or SDK/mode; ask without running if none exists.
    - **Execution**: stop and report any missing path, SDK, or toolchain
      prerequisite rather than running a speculative command. Otherwise report
      the exact command run, observed counts with colons
