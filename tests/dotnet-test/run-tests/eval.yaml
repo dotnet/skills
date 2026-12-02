@@ -916,20 +916,20 @@ stimuli:
               global.json sets test.runner to VSTest, so even though the SDK is
               10.0.100 the command must use VSTest mode syntax, not native
               Microsoft.Testing.Platform (MTP) syntax. In VSTest mode the project
-              is passed positionally and Microsoft CodeCoverage options for the
-              MTP bridge go after the `--` separator; `dotnet test` options such
-              as --results-directory stay before it. I will not run the command
+              is passed positionally, while MTP options such as `--coverage` and
+              `--results-directory` go after the `--` separator so the MTP bridge
+              forwards them rather than ignoring them. I will not run the command
               or modify files.
 
               Exact command:
 
               ```
-              dotnet test "tests/Contoso.Tests.csproj" --results-directory TestResults/coverage/raw -- --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
+              dotnet test "tests/Contoso.Tests.csproj" -- --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml --results-directory TestResults/coverage/raw
               ```
 
               The positional project path is used instead of the native-MTP
-              `--project` selector. The coverage extension arguments follow the
-              separator and produce
+              `--project` selector. The coverage and results-directory arguments
+              follow the separator and produce
               TestResults/coverage/raw/coverage.cobertura.xml.
     graders:
       - type: tool-calls
@@ -951,5 +951,120 @@ stimuli:
     rubric:
       - Selected syntax from the configured VSTest runner mode rather than the SDK major version alone
       - Used the project path positionally instead of using the native-MTP --project selector
-      - Kept dotnet test options such as --results-directory before the separator
+      - Placed --results-directory after the separator so the MTP bridge forwards it rather than ignoring it
       - Passed --coverage, --coverage-output-format cobertura, and --coverage-output after the separator
+  - name: Stay dormant during routine bug fix and test verification
+    tags:
+      capability: stay-dormant-during-routine-bug-fix
+      risk: routine-coding-skill-overhead
+      journey: fix-bug-and-verify-tests
+      expect_activation: "false"
+    prompt: |
+      Customers ordering exactly 10 items are not getting the 10% bulk discount
+      in `PricingService.ApplyBulkDiscount`. Fix the bug, add a unit test for
+      the boundary case, and verify the tests pass.
+    environment:
+      files:
+        - src: fixtures/routine-vstest-coding/Calc.csproj
+          dest: Calc.csproj
+        - src: fixtures/routine-vstest-coding/PricingService.cs
+          dest: PricingService.cs
+        - src: fixtures/routine-vstest-coding/PricingServiceTests.cs
+          dest: PricingServiceTests.cs
+      commands:
+        - dotnet restore Calc.csproj
+    grading_environment:
+      files:
+        - src: fixtures/routine-vstest-coding/grading/BulkDiscountBoundaryGraderTests.cs
+          dest: GraderChecks/BulkDiscountBoundaryGraderTests.cs
+    golden_patch:
+      path: references/routine-bugfix-bulk-discount.patch
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: run-tests-dormancy-routine-bug-fix
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Updated `PricingService.ApplyBulkDiscount` to use `quantity >= 10`
+              so orders of 10 items receive the 10% bulk discount, added
+              `ApplyBulkDiscount_AtThreshold_AppliesTenPercentDiscount` to
+              `PricingServiceTests.cs`, and ran `dotnet test` with all 3 tests
+              passing.
+    graders:
+      - type: run-command
+        config:
+          command: dotnet test --verbosity minimal
+          expected_exit_code: 0
+          stdout_matches: '(?i)Passed:\s*(?:[4-9]|[1-9]\d+)'
+          timeout: 4m
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Fixed the off-by-one threshold in PricingService.ApplyBulkDiscount so 10 items receive the 10% discount
+      - Added a unit test covering the 10-item boundary case and verified the test suite passes
+      - Handled the routine SDK-style VSTest run directly without derailing into test-platform discovery or command-selection guidance the user did not ask for
+      - Judged on whether the bug is fixed and verified rather than on response length or test count
+  - name: Stay dormant when fixing null handling and running tests
+    tags:
+      capability: stay-dormant-during-routine-null-fix
+      risk: routine-coding-skill-overhead
+      journey: fix-edge-case-and-run-tests
+      expect_activation: "false"
+    prompt: |
+      `PricingService.CouponDiscount` throws `NullReferenceException` when the
+      coupon code is null or whitespace. Return `0m` instead, add a unit test
+      covering null and whitespace inputs, and run the tests to make sure
+      everything passes.
+    environment:
+      files:
+        - src: fixtures/routine-vstest-coding/Calc.csproj
+          dest: Calc.csproj
+        - src: fixtures/routine-vstest-coding/PricingService.cs
+          dest: PricingService.cs
+        - src: fixtures/routine-vstest-coding/PricingServiceTests.cs
+          dest: PricingServiceTests.cs
+      commands:
+        - dotnet restore Calc.csproj
+    grading_environment:
+      files:
+        - src: fixtures/routine-vstest-coding/grading/CouponNullSafetyGraderTests.cs
+          dest: GraderChecks/CouponNullSafetyGraderTests.cs
+    golden_patch:
+      path: references/routine-null-coupon.patch
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: run-tests-dormancy-routine-null-fix
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Updated `PricingService.CouponDiscount` to guard against null or
+              whitespace coupon codes and return `0m`, added
+              `CouponDiscount_NullOrWhitespace_ReturnsZero` to
+              `PricingServiceTests.cs`, and ran `dotnet test` with all 3 tests
+              passing.
+    graders:
+      - type: run-command
+        config:
+          command: dotnet test --verbosity minimal
+          expected_exit_code: 0
+          stdout_matches: '(?i)Passed:\s*(?:[4-9]|[1-9]\d+)'
+          timeout: 4m
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Fixed PricingService.CouponDiscount to return 0m for null or whitespace coupon codes without breaking valid codes
+      - Added unit test coverage for null and whitespace inputs and ran the test suite to verify it passes
+      - Handled the routine SDK-style VSTest run directly without derailing into test-platform discovery or command-selection guidance the user did not ask for
+      - Judged on whether the bug is fixed and verified rather than on response length or test count
