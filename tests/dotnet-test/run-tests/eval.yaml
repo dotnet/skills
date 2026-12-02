@@ -944,6 +944,12 @@ stimuli:
       - type: output-matches
         config:
           pattern: (?ims)dotnet\s+test\s+"?tests[\\/]Contoso\.Tests\.csproj"?.*?\s--\s+--coverage\b
+      - type: output-matches
+        config:
+          pattern: '(?im)^\s*(?:[$>]\s*)?dotnet\s+test[^\r\n]*["'']?tests[\\/]Contoso\.Tests\.csproj["'']?[^\r\n]*\s--\s+[^\r\n]*--results-directory(?:\s+|=)["'']?TestResults[/\\]coverage[/\\]raw["'']?(?:\s|$)'
+      - type: output-not-matches
+        config:
+          pattern: (?im)^\s*(?:[$>]\s*)?dotnet\s+test[^\r\n]*--results-directory[^\r\n]*\s--(?:\s|$)
       - type: output-not-matches
         config:
           pattern: (?im)^\s*(?:[$>]\s*)?dotnet\s+test\s+--project\b

@@ -12,5 +12,6 @@ public class CouponNullSafetyGraderTests
         Assert.AreEqual(0m, PricingService.CouponDiscount(string.Empty, 100m));
         Assert.AreEqual(0m, PricingService.CouponDiscount("   ", 100m));
         Assert.AreEqual(10m, PricingService.CouponDiscount("SAVE10", 100m));
+        Assert.AreEqual(10m, PricingService.CouponDiscount(" save10 ", 100m));
     }
 }

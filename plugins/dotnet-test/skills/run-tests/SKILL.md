@@ -1,15 +1,15 @@
 ---
 name: run-tests
 description: >-
-  Chooses .NET test commands (and repo overlays) across classic non-SDK
+  Chooses non-obvious .NET test commands across classic non-SDK
   (net4x/packages.config), VSTest, bridged MTP (`--`), and SDK 10+ native MTP
-  (`--project`) for MSTest/xUnit/NUnit/TUnit. Use for "exact command" / "what
-  command should I use", filtered/xUnit/TUnit, TRX/coverage/diagnostics/dump
-  flags, classic projects, detecting the test platform to run tests, or
-  option/filter errors. Otherwise, during SDK-style code/bug-fix tasks that
-  just run or verify tests, do not use — run `dotnet test` directly unless it
-  fails. Not for detection alone, writing tests, coverage analysis, migration,
-  or hot-reload.
+  (`--project`) for MSTest/xUnit/NUnit/TUnit. DO NOT USE for generic requests
+  to run or verify tests in coding tasks: default to `dotnet test`; load
+  if it fails or for known classic net4x. USE for "exact command" / "what
+  command should I use", filtered/xUnit/TUnit commands, TRX/coverage/diagnostics/dump
+  flags, classic projects, detecting the test platform to run tests,
+  option/filter errors, or repo overlays. Not for detection alone, writing
+  tests, coverage analysis, migration, or hot-reload.
 license: MIT
 metadata:
   portability: portable
