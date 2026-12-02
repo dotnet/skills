@@ -33,8 +33,12 @@ Shell path checks allow only the exact null-device name (`/dev/null` on Unix,
 case-insensitive `NUL` on Windows) outside the normal directory checks. This
 exception does not apply to file tools, other device paths, network requests,
 link creation, or explicit shell-denial policies. Each typed permission denial
-is saved as `evaluator.permission_denied` with the request type, shell/read/write
-request metadata, and scenario work directory. Use these events to distinguish a real
+is saved as `evaluator.permission_denied` with only the request type, `toolCallId`,
+the checked paths (shell `possiblePaths`, read `path`, or write `fileName`; at most
+20), and for shell requests a `urlCount`. Command text, intention, URL values, and
+file contents/diffs are never recorded because these artifacts are published and
+those fields can contain credentials. The work directory is in `metrics.workDir`.
+Use these events to distinguish a real
 outside-path request from missing or incorrect SDK shell-path metadata, including
 when the originating tool is `view`. Old artifacts do not contain this metadata;
 a generic shell-policy rejection alone cannot identify the refused path.

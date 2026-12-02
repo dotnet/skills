@@ -814,6 +814,43 @@ public class BuildSessionConfigTests
     }
 
     [TestMethod]
+    public void PermissionDenialRecordOmitsCommandTextUrlsAndContents()
+    {
+        const string secret = "ghp_SECRETTOKENVALUE1234567890";
+        var shell = new PermissionRequestShell
+        {
+            CanOfferSessionApproval = false,
+            Commands = [],
+            FullCommandText = $"curl -H \"Authorization: Bearer {secret}\" https://x.test/?t={secret} > /tmp/out",
+            HasWriteFileRedirection = true,
+            Intention = $"Use token {secret}",
+            PossiblePaths = ["/tmp/out"],
+            PossibleUrls = [new PermissionRequestShellPossibleUrl { Url = $"https://x.test/?t={secret}" }],
+            ToolCallId = "call-1",
+        };
+        var write = new PermissionRequestWrite
+        {
+            Kind = "write",
+            CanOfferSessionApproval = false,
+            FileName = "/tmp/out.txt",
+            Diff = $"+{secret}",
+            NewFileContents = secret,
+            Intention = $"Write {secret}",
+            ToolCallId = "call-2",
+        };
+
+        var shellData = new JsonObject(AgentRunner.DescribePermissionDenial(shell));
+        var writeData = new JsonObject(AgentRunner.DescribePermissionDenial(write));
+
+        Assert.DoesNotContain(secret, shellData.ToJsonString());
+        Assert.DoesNotContain(secret, writeData.ToJsonString());
+        Assert.AreEqual("call-1", (string?)shellData["toolCallId"]);
+        Assert.AreEqual("/tmp/out", (string?)shellData["paths"]![0]);
+        Assert.AreEqual(1, (int)shellData["urlCount"]!);
+        Assert.AreEqual("/tmp/out.txt", (string?)writeData["paths"]![0]);
+    }
+
+    [TestMethod]
     [DataRow("/dev/zero")]
     [DataRow("/dev/null/child")]
     [DataRow("/dev/null-other")]

@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
-using GitHub.Copilot;
 using SkillValidator.Evaluate;
 using SkillValidator.Shared;
 
@@ -25,9 +24,6 @@ namespace SkillValidator;
 [JsonSerializable(typeof(AssertionResult))]
 [JsonSerializable(typeof(Assertion))]
 [JsonSerializable(typeof(AgentEvent))]
-[JsonSerializable(typeof(PermissionRequestShell))]
-[JsonSerializable(typeof(PermissionRequestRead))]
-[JsonSerializable(typeof(PermissionRequestWrite))]
 [JsonSerializable(typeof(MetricBreakdown))]
 [JsonSerializable(typeof(ConfidenceInterval))]
 [JsonSerializable(typeof(PairwiseJudgeResult))]

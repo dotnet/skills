@@ -391,6 +391,38 @@ public static class AgentRunner
             || CheckPermission(path, workDir, skillPath, log, runLabel, pluginRoot, additionalAllowedDirs));
     }
 
+    // Published with evaluation artifacts: keep only path/count metadata. Command text,
+    // intention, URLs, and file contents can carry credentials, so they are never recorded.
+    internal static Dictionary<string, JsonNode?> DescribePermissionDenial(PermissionRequest request)
+    {
+        const int MaxPaths = 20;
+        static JsonArray ToArray(IEnumerable<string?>? paths) =>
+            new((paths ?? []).Where(p => !string.IsNullOrEmpty(p)).Take(MaxPaths)
+                .Select(p => (JsonNode?)JsonValue.Create(p)).ToArray());
+
+        var data = new Dictionary<string, JsonNode?>
+        {
+            ["requestType"] = JsonValue.Create(request.GetType().Name),
+        };
+        switch (request)
+        {
+            case PermissionRequestShell shell:
+                data["toolCallId"] = JsonValue.Create(shell.ToolCallId);
+                data["paths"] = ToArray(shell.PossiblePaths);
+                data["urlCount"] = JsonValue.Create(shell.PossibleUrls?.Length ?? 0);
+                break;
+            case PermissionRequestRead read:
+                data["toolCallId"] = JsonValue.Create(read.ToolCallId);
+                data["paths"] = ToArray([read.Path]);
+                break;
+            case PermissionRequestWrite write:
+                data["toolCallId"] = JsonValue.Create(write.ToolCallId);
+                data["paths"] = ToArray([write.FileName]);
+                break;
+        }
+        return data;
+    }
+
     private static bool IsNullDevicePath(string path) =>
         OperatingSystem.IsWindows()
             ? path.Equals("NUL", StringComparison.OrdinalIgnoreCase)
@@ -1168,18 +1200,8 @@ public static class AgentRunner
                     onPermissionDenied: request =>
                         eventBuffer.Record("evaluator.permission_denied", (agentEvent, _) =>
                         {
-                            agentEvent.Data["requestType"] = JsonValue.Create(request.GetType().Name);
-                            agentEvent.Data["request"] = request switch
-                            {
-                                PermissionRequestShell shell => JsonSerializer.SerializeToNode(
-                                    shell, SkillValidatorJsonContext.Default.PermissionRequestShell),
-                                PermissionRequestRead read => JsonSerializer.SerializeToNode(
-                                    read, SkillValidatorJsonContext.Default.PermissionRequestRead),
-                                PermissionRequestWrite write => JsonSerializer.SerializeToNode(
-                                    write, SkillValidatorJsonContext.Default.PermissionRequestWrite),
-                                _ => null,
-                            };
-                            agentEvent.Data["workDir"] = JsonValue.Create(workDir);
+                            foreach (var (key, value) in DescribePermissionDenial(request))
+                                agentEvent.Data[key] = value;
                         })));
 
             var done = new TaskCompletionSource();
