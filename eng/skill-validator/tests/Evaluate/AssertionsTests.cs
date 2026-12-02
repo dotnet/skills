@@ -134,6 +134,43 @@ public class EvaluateAssertionsTests
     }
 
     [TestMethod]
+    [DataRow(false, false, true, true)]
+    [DataRow(true, false, true, false)]
+    [DataRow(false, true, true, false)]
+    [DataRow(false, false, false, false)]
+    public async Task ExitSuccessIgnoresOnlyRecoveredPermissionRefusals(
+        bool commandFailed, bool fatalError, bool idleAfterRefusal, bool expectedPass)
+    {
+        var events = new List<AgentEvent>
+        {
+            new("tool.execution_complete", 0, new Dictionary<string, JsonNode?>
+            {
+                ["success"] = JsonValue.Create(false),
+                ["result"] = JsonValue.Create(
+                    "The user rejected this tool call. User feedback: Path outside allowed directories, network access requested, or command not allowlisted"),
+            }),
+            new("tool.execution_complete", 1, new Dictionary<string, JsonNode?>
+            {
+                ["success"] = JsonValue.Create(!commandFailed),
+                ["result"] = JsonValue.Create(commandFailed ? "command exited with code 1" : "source read"),
+            }),
+        };
+        if (fatalError)
+            events.Add(new("session.error", 2, []));
+        if (idleAfterRefusal)
+            events.Add(new("session.idle", 3, []));
+        else
+            events.Insert(0, new("session.idle", 0, []));
+        var metrics = MetricsCollector.CollectMetrics(events, "complete output", 1000, WorkDir);
+
+        var results = await AssertionEvaluator.EvaluateAssertions(
+            [new Assertion(AssertionType.ExitSuccess)], metrics.AgentOutput, WorkDir, metrics: metrics);
+
+        Assert.AreEqual(expectedPass, results[0].Passed);
+        Assert.AreEqual(1 + (commandFailed ? 1 : 0) + (fatalError ? 1 : 0), metrics.ErrorCount);
+    }
+
+    [TestMethod]
     public async Task ExitSuccessRequiresSessionIdleWhenMetricsProvided()
     {
         var metrics = new RunMetrics

@@ -285,16 +285,30 @@ public static class AssertionEvaluator
         RunMetrics? metrics)
     {
         var hasOutput = agentOutput.Length > 0;
+        var idleIndex = metrics?.Events?.FindLastIndex(evt => evt.Type == "session.idle") ?? -1;
+        var permissionRefusals = metrics?.Events?.Take(idleIndex).Count(evt =>
+            evt.Type == "tool.execution_complete"
+            && evt.Data.TryGetValue("success", out var successValue)
+            && successValue?.ToString() == "false"
+            && evt.Data.TryGetValue("result", out var result)
+            && result?.ToString().StartsWith(
+                "The user rejected this tool call. User feedback: ",
+                StringComparison.Ordinal) == true) ?? 0;
+        var errors = Math.Max(0, (metrics?.ErrorCount ?? 0) - permissionRefusals);
+        var terminalError = metrics?.TerminalErrorCount > 0
+            || metrics?.Events?.Any(evt => evt.Type is "session.error" or "runner.error") == true;
         var completedCleanly = metrics is null
             || (!metrics.TimedOut
-                && metrics.ErrorCount == 0
-                && metrics.Events?.Any(evt => evt.Type == "session.idle") == true);
+                && errors == 0
+                && !terminalError
+                && idleIndex >= 0);
         bool success = hasOutput && completedCleanly;
         return new AssertionResult(a, success,
             success ? "Agent completed successfully"
             : !hasOutput ? "Agent produced no output"
             : metrics?.TimedOut == true ? "Agent produced output but timed out"
-            : metrics?.ErrorCount > 0 ? $"Agent produced output but recorded {metrics.ErrorCount} error(s)"
+            : terminalError ? "Agent produced output but recorded a terminal error"
+            : errors > 0 ? $"Agent produced output but recorded {errors} error(s)"
             : "Agent produced output but did not reach session.idle");
     }
 

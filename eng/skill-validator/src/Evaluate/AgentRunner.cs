@@ -69,7 +69,7 @@ internal sealed class RunEventBuffer
 
 public static class AgentRunner
 {
-    internal const string ExecutionContractVersion = "workspace-and-typed-shell-permissions-v3";
+    internal const string ExecutionContractVersion = "workspace-and-typed-shell-permissions-v4";
     private static readonly HashSet<string> EvaluatorOnlySetupEntries =
         new(StringComparer.OrdinalIgnoreCase)
         {
@@ -386,15 +386,15 @@ public static class AgentRunner
             return false;
         }
 
-        return CheckPermissions(
-            request.PossiblePaths,
-            workDir,
-            skillPath,
-            log,
-            runLabel,
-            pluginRoot,
-            additionalAllowedDirs);
+        return request.PossiblePaths is null || request.PossiblePaths.All(path =>
+            IsNullDevicePath(path)
+            || CheckPermission(path, workDir, skillPath, log, runLabel, pluginRoot, additionalAllowedDirs));
     }
+
+    private static bool IsNullDevicePath(string path) =>
+        OperatingSystem.IsWindows()
+            ? path.Equals("NUL", StringComparison.OrdinalIgnoreCase)
+            : path.Equals("/dev/null", StringComparison.Ordinal);
 
     internal static IReadOnlyList<string>? GetScopedDotnetCommandPaths(string? command)
     {
@@ -599,7 +599,8 @@ public static class AgentRunner
         bool denyShell = false,
         Action<string?>? onShellDenied = null,
         bool selectAgentAsPrimary = false,
-        bool offlineWorkflow = false)
+        bool offlineWorkflow = false,
+        Action<PermissionRequest>? onPermissionDenied = null)
     {
         denyShell |= offlineWorkflow;
         // Runtime guard: Skill and Agent are mutually exclusive targets.
@@ -862,15 +863,18 @@ public static class AgentRunner
             {
                 if (denyShell && request is PermissionRequestShell)
                     RecordShellDenial(invocation?.SessionId);
-                return Task.FromResult(DecidePermissionRequest(
+                var decision = DecidePermissionRequest(
                     request,
                     workDir,
-                    verbose ? log : null,
+                    log,
                     runLabel,
                     additionalAllowedDirs,
                     sdkMcp,
                     denyShell,
-                    offlineWorkflow));
+                    offlineWorkflow);
+                if (decision.Kind == "reject")
+                    onPermissionDenied?.Invoke(request);
+                return Task.FromResult(decision);
             },
             Hooks = new SessionHooks
             {
@@ -1160,7 +1164,23 @@ public static class AgentRunner
                             agentEvent.Data["sessionId"] = JsonValue.Create(requestingSessionId);
                         }),
                     selectAgentAsPrimary: options.SelectAgentAsPrimary,
-                    offlineWorkflow: offlineWorkflow));
+                    offlineWorkflow: offlineWorkflow,
+                    onPermissionDenied: request =>
+                        eventBuffer.Record("evaluator.permission_denied", (agentEvent, _) =>
+                        {
+                            agentEvent.Data["requestType"] = JsonValue.Create(request.GetType().Name);
+                            agentEvent.Data["request"] = request switch
+                            {
+                                PermissionRequestShell shell => JsonSerializer.SerializeToNode(
+                                    shell, SkillValidatorJsonContext.Default.PermissionRequestShell),
+                                PermissionRequestRead read => JsonSerializer.SerializeToNode(
+                                    read, SkillValidatorJsonContext.Default.PermissionRequestRead),
+                                PermissionRequestWrite write => JsonSerializer.SerializeToNode(
+                                    write, SkillValidatorJsonContext.Default.PermissionRequestWrite),
+                                _ => null,
+                            };
+                            agentEvent.Data["workDir"] = JsonValue.Create(workDir);
+                        })));
 
             var done = new TaskCompletionSource();
             var effectiveTimeout = options.Scenario.Timeout;
@@ -1191,6 +1211,7 @@ public static class AgentRunner
                             }
                             break;
                         case ToolExecutionStartEvent toolStart:
+                            agentEvent.Data["toolCallId"] = JsonValue.Create(toolStart.Data.ToolCallId);
                             agentEvent.Data["toolName"] = JsonValue.Create(toolStart.Data.ToolName);
                             agentEvent.Data["arguments"] = JsonValue.Create(toolStart.Data.Arguments?.ToString());
                             if (options.Verbose)
@@ -1200,6 +1221,7 @@ public static class AgentRunner
                             }
                             break;
                         case ToolExecutionCompleteEvent toolComplete:
+                            agentEvent.Data["toolCallId"] = JsonValue.Create(toolComplete.Data.ToolCallId);
                             agentEvent.Data["success"] = JsonValue.Create(toolComplete.Data.Success);
                             agentEvent.Data["result"] = JsonValue.Create(toolComplete.Data.Result?.Content ?? toolComplete.Data.Error?.Message ?? "");
                             break;

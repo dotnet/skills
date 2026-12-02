@@ -19,6 +19,24 @@
 > evidence: an explicit execution error, a missing or timed-out required arm, a
 > failed run, or a missing pairwise result.
 
+`exit-success` requires nonempty output, `session.idle`, no timeout, and no
+terminal errors. A failed tool call with the SDK's exact permission-refusal
+prefix (`The user rejected this tool call. User feedback: `) does not by itself
+fail this assertion when the session completes. Other failed tool calls,
+including nonzero command exits, still fail it. `RunMetrics.errorCount` retains
+all failures for diagnosis; this exception does not change content assertions.
+
+Shell path checks allow only the exact null-device name (`/dev/null` on Unix,
+case-insensitive `NUL` on Windows) outside the normal directory checks. This
+exception does not apply to file tools, other device paths, network requests,
+link creation, or explicit shell-denial policies. Each typed permission denial
+is saved as `evaluator.permission_denied` with the request type, shell/read/write
+request metadata, and scenario work directory. Use these events to distinguish a real
+outside-path request from missing or incorrect SDK shell-path metadata, including
+when the originating tool is `view`. Old artifacts do not contain this metadata;
+a generic shell-policy rejection alone cannot identify the refused path.
+Tool start and completion events also retain `toolCallId` for request correlation.
+
 > Evaluation selection includes the pinned evaluation toolchain and lockfile,
 > the local skill-evaluation wrapper, native validator sources (including the
 > overfitting judge), SDK/build configuration, and the evaluation NuGet feed.
