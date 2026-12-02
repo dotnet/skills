@@ -20,8 +20,9 @@ license: MIT
 
 Quick, pragmatic analysis of test code in any supported language for anti-patterns and quality issues that undermine test reliability, maintainability, and diagnostic value.
 
-> **Language-specific guidance**: Read the caller-provided or runtime-listed
-> `test-analysis-extensions` catalog and its matching language file when needed.
+> **Language-specific guidance**: When needed, read the caller-provided language
+> file, or `../test-analysis-extensions/extensions/<language>.md` relative to
+> the directory that contains this SKILL.md.
 > Do not invoke the reference-only
 > helper. If its files are absent, use the built-in framework rules below.
 

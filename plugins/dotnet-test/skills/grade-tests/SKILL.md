@@ -36,8 +36,8 @@ After Step 0 admits a bounded scope, enforce these grading invariants:
   test may have no actionable change.
 
 > **Language-specific guidance**: Read the caller-provided matching extension
-> file, or the runtime-listed `test-analysis-extensions` catalog and its matching
-> language file. The reference-only helper is not an invocable skill. If its
+> file, or `../test-analysis-extensions/extensions/<language>.md` relative to
+> the directory that contains this SKILL.md. The reference-only helper is not an invocable skill. If its
 > files are absent, use the embedded rubric and pinned framework APIs; mark an
 > essential unresolved framework construct Uncertain instead of guessing or
 > searching installation directories.
@@ -107,10 +107,11 @@ If a valid bounded scope resolves to zero eligible tests, return
 
 Identify the target codebase's language and test framework from the file
 extensions and the test method markers in the provided list. Read the matching
-caller-provided extension file directly; otherwise read the matching
-`extensions/` file relative to the runtime-listed `test-analysis-extensions`
-catalog (`dotnet.md`, `python.md`, `typescript.md`, `go.md`, etc.).
-Use the catalog for other languages, not a skill invocation.
+caller-provided extension file directly; otherwise read
+`../test-analysis-extensions/extensions/<language>.md` relative to the
+directory that contains this SKILL.md, not the workspace or this skill's own
+directory (`dotnet.md`, `python.md`, `typescript.md`, `go.md`, etc.).
+Use that `extensions/` directory for other languages, not a skill invocation.
 If the input contains tests from
 multiple languages, load each relevant extension and grade each test using
 its language's conventions.

@@ -156,7 +156,10 @@ Three reference skills (`code-testing-extensions`, `test-analysis-extensions`,
 and `filter-syntax`) set `disable-model-invocation: true`, so the CLI keeps them
 out of model invocation. Consumers read their bundled files directly from
 supplied/runtime-listed catalog paths, resolving language files relative to
-that catalog rather than the project workspace. They
+that catalog rather than the project workspace. The `test-analysis-extensions`
+consumers name the exact sibling path
+`../test-analysis-extensions/extensions/<language>.md`, relative to the
+directory that contains the consumer's SKILL.md. They
 deliberately have no direct `tests/dotnet-test/<skill>/eval.yaml`: the
 experiment's skilled arm loads a single skill, which the model could never
 invoke here, so such an eval would compare two identical arms and score judge
