@@ -50,7 +50,11 @@ jobs:
 
           # Select a random index using the seed if specified
           if [ -n "$RANDOM_SEED" ]; then
-            RANDOM=$RANDOM_SEED
+            if [[ ! "$RANDOM_SEED" =~ ^[0-9]{1,5}$ ]] || (( 10#$RANDOM_SEED > 32767 )); then
+              echo "::error::RANDOM_SEED must be a decimal integer from 0 to 32767."
+              exit 1
+            fi
+            RANDOM=$((10#$RANDOM_SEED))
           fi
 
           PAT_INDEX=$(( RANDOM % ${#PAT_NUMBERS[@]} ))
@@ -113,9 +117,9 @@ import-schema:
     required: false
     default: ${{ secrets.COPILOT_PAT_9 }}
   random_seed:
-    type: number
+    type: string
     required: false
     description: >-
-      A seed number to use for the random PAT number selection,
+      An optional decimal seed from 0 to 32767 for PAT number selection,
       for deterministic selection if needed.
 ---
