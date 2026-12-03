@@ -608,7 +608,7 @@ stimuli:
           pattern: '(?i)(assertion.free|no.*assert|missing.*assert)'
       - type: output-matches
         config:
-          pattern: '(?i)(tautolog|self.(?:compar|referen|equal)|same.*value|compar\w{0,10}[^\r\n]{0,40}\bitself\b|equals?\s+itself|against\s+itself|AreEqual\([ \t]*(?<same>\w+)[ \t]*,[ \t]*\k<same>[ \t]*\)|\b(?<lhs>\w+)[ \t]*==[ \t]*\k<lhs>\b)'
+          pattern: '([Tt][Aa][Uu][Tt][Oo][Ll][Oo][Gg]|[Ss][Ee][Ll][Ff].(?:[Cc][Oo][Mm][Pp][Aa][Rr]|[Rr][Ee][Ff][Ee][Rr][Ee][Nn]|[Ee][Qq][Uu][Aa][Ll])|[Ss][Aa][Mm][Ee].*[Vv][Aa][Ll][Uu][Ee]|[Cc][Oo][Mm][Pp][Aa][Rr]\w{0,10}[^\r\n]{0,40}\b[Ii][Tt][Ss][Ee][Ll][Ff]\b|[Ee][Qq][Uu][Aa][Ll][Ss]?\s+[Ii][Tt][Ss][Ee][Ll][Ff]|[Aa][Gg][Aa][Ii][Nn][Ss][Tt]\s+[Ii][Tt][Ss][Ee][Ll][Ff]|AreEqual\([ \t]*(?<same>\w+)[ \t]*,[ \t]*\k<same>[ \t]*\)|\b(?<lhs>\w+)[ \t]*==[ \t]*\k<lhs>\b)'
       - type: output-matches
         config:
           pattern: '(?i)(RemoveItem|GetTotalWithDiscount|coverage gap|untested)'
