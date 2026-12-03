@@ -102,7 +102,8 @@ behavior against the corrected executor.
 > If the AGENTVIZ source cannot be resolved, dashboard deployment verifies the
 > existing viewer and staged evaluation data before publishing without replacing
 > the viewer. The job summary records the retained viewer revision and the job
-> fails after deployment so the source outage remains visible. A missing viewer
+> emits a warning after deployment so the source outage remains visible without
+> failing the run. A missing viewer
 > or evaluation data stops deployment. This fallback does not repair session-data
 > publication or update the viewer.
 
