@@ -252,6 +252,11 @@ unchanged. This is not a dormancy contract: the consumer should still activate
 and use its embedded fallback. The plugin arm still has its production bundle.
 Other stimuli cover the available-bundle path.
 
+PR evaluation treats a manifest change as an evaluation change. Both PR status
+gates require evaluation, and target discovery selects every consumer named on
+either side of the diff, so removed mappings are still evaluated. An edit to a
+declared bundle also selects its consumers. An invalid manifest fails discovery.
+
 Generate the experiment at the content root, beside `tests/` and `plugins/`.
 The generated hook uses absolute paths to the content and the trusted helper;
 keep both trees in place for the run. Paths and setup payloads are encoded before

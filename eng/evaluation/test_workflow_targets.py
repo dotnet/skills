@@ -370,6 +370,94 @@ class WorkflowTargetsTests(unittest.TestCase):
                     )
                 base = head
 
+    def test_pr_isolated_dependency_changes_select_consumers_and_status_gates(self):
+        workflow = yaml.safe_load(
+            (REPO_ROOT / ".github" / "workflows" / "evaluation.yml").read_text(
+                encoding="utf-8"
+            )
+        )
+        status_scripts = [
+            next(
+                step["run"]
+                for step in workflow["jobs"][job]["steps"]
+                if step.get("id") == "discover"
+            )
+            for job in ("pr-status", "fork-pr-status")
+        ]
+        self.create_plugin_fixture(skill_name="first")
+        for skill in ("second", "unrelated", "bundle"):
+            path = self.root / "plugins" / "demo" / "skills" / skill / "SKILL.md"
+            path.parent.mkdir(parents=True)
+            path.write_text(f"---\nname: {skill}\ndescription: Sample.\n---\n", encoding="utf-8")
+            if skill != "bundle":
+                spec = self.root / "tests" / "demo" / skill / "eval.yaml"
+                spec.parent.mkdir(parents=True)
+                spec.write_text(f"name: {skill}\nstimuli: []\n", encoding="utf-8")
+        manifest = self.root / "tests" / "demo" / "isolated-dependencies.json"
+        manifest.write_text('{"first": ["bundle"], "second": ["bundle"]}\n', encoding="utf-8")
+        self.git("init", "--quiet")
+        base = self.commit_fixture("Fixture base")
+
+        def selected(base, head):
+            result = self.run_script(
+                "& .\\eng\\evaluation\\find-targets.ps1",
+                GATE_PR_NUMBER="1",
+                GATE_BASE_SHA=base,
+                GATE_HEAD_SHA=head,
+                EVAL_EVENT_NAME="workflow_dispatch",
+                INPUT_PLUGIN="",
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertNotIn("is_infra=true", self.output.read_text(encoding="utf-8"))
+            return {
+                path
+                for entry in self.entries()
+                if entry["target_kind"] == "skill"
+                for path in entry["skills_path"].split()
+            }
+
+        def verify_status(base, head):
+            for status_script in status_scripts:
+                script = (
+                    status_script.replace("${{ github.event.pull_request.base.sha }}", base)
+                    .replace("${{ github.event.pull_request.head.sha }}", head)
+                    .replace('"FETCH_HEAD"', f'"{head}"')
+                )
+                result = self.run_script(script)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("needs_eval=true", self.output.read_text(encoding="utf-8"))
+
+        both = {"plugins/demo/skills/first", "plugins/demo/skills/second"}
+        cases = (
+            ("Remove a mapping", lambda: manifest.write_text('{"first": ["bundle"]}\n', encoding="utf-8")),
+            ("Add a mapping", lambda: manifest.write_text(
+                '{"first": ["bundle"], "second": ["bundle"]}\n', encoding="utf-8")),
+            ("Edit the bundle", lambda: (
+                self.root / "plugins" / "demo" / "skills" / "bundle" / "extra.md"
+            ).write_text("Changed.\n", encoding="utf-8")),
+            ("Delete the manifest", manifest.unlink),
+        )
+        for message, change in cases:
+            with self.subTest(change=message):
+                change()
+                head = self.commit_fixture(message)
+                self.assertEqual(selected(base, head), both)
+                verify_status(base, head)
+                base = head
+
+        manifest.write_text('{"../escape": ["bundle"]}\n', encoding="utf-8")
+        head = self.commit_fixture("Add an invalid manifest")
+        result = self.run_script(
+            "& .\\eng\\evaluation\\find-targets.ps1",
+            GATE_PR_NUMBER="1",
+            GATE_BASE_SHA=base,
+            GATE_HEAD_SHA=head,
+            EVAL_EVENT_NAME="workflow_dispatch",
+            INPUT_PLUGIN="",
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("invalid skill name", normalized_output(result))
+
     def test_pr_shared_workflow_inputs_select_all_packages(self):
         self.git("init", "--quiet")
         base = self.commit_fixture("Fixture base")
