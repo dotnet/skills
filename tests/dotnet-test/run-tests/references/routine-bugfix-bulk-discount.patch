@@ -10,19 +10,3 @@ diff --git a/PricingService.cs b/PricingService.cs
      }
  
      public static decimal CouponDiscount(string? code, decimal amount)
-diff --git a/PricingServiceTests.cs b/PricingServiceTests.cs
---- a/PricingServiceTests.cs
-+++ b/PricingServiceTests.cs
-@@ -12,6 +12,12 @@ public class PricingServiceTests
-         Assert.AreEqual(50m, PricingService.ApplyBulkDiscount(5, 10m));
-     }
- 
-+    [TestMethod]
-+    public void ApplyBulkDiscount_AtThreshold_AppliesTenPercentDiscount()
-+    {
-+        Assert.AreEqual(90m, PricingService.ApplyBulkDiscount(10, 10m));
-+    }
-+
-     [TestMethod]
-     public void CouponDiscount_ValidCode_AppliesTenPercent()
-     {

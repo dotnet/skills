@@ -1,15 +1,15 @@
 ---
 name: run-tests
 description: >-
-  Chooses non-obvious .NET test commands across classic non-SDK
-  (net4x/packages.config), VSTest, bridged MTP (`--`), and SDK 10+ native MTP
-  (`--project`) for MSTest/xUnit/NUnit/TUnit. DO NOT USE for generic requests
-  to run or verify tests in coding tasks: default to `dotnet test`; load
-  if it fails or for known classic net4x. USE for "exact command" / "what
-  command should I use", filtered/xUnit/TUnit commands, TRX/coverage/diagnostics/dump
-  flags, classic projects, detecting the test platform to run tests,
-  option/filter errors, or repo overlays. Not for detection alone, writing
-  tests, coverage analysis, migration, or hot-reload.
+  Chooses .NET test commands for classic net4x/packages.config, VSTest, bridged
+  MTP, and SDK 10+ native MTP. For routine testing during coding, run the
+  intended tests with the repo command or `dotnet test`; skip this skill
+  unless a trigger below applies. Build errors and failing assertions alone
+  are not triggers. Use for classic projects, exact command requests, runner
+  selection to run tests, filter syntax (including xUnit/TUnit),
+  TRX/coverage/diagnostics/dumps, repo overlays, runner/option errors, or
+  unexplained zero-test runs. Not for detection alone, writing tests, coverage
+  analysis, migration, or hot-reload.
 license: MIT
 metadata:
   portability: portable
@@ -36,9 +36,9 @@ system, test platform, framework, and SDK command mode.
 - **Execution requests**: run only the smallest requested scope. Do not run a
   separate `dotnet build` before `dotnet test` unless passing `--no-build`.
   Never add or upgrade test packages unless asked.
-- **Verify filtered runs**: confirm reported test names or counts match the
-  scope; never treat a zero-test exit-0 run as success. Distinguish
-  restore/build failures from test failures.
+- **Verify execution**: a zero-test run does not verify the code, even at exit
+  0. For a filtered run, confirm the reported names or counts match the scope.
+  Distinguish restore/build failures from test failures.
 - **One-time no-rebuild runs**: add `--no-build` to the selected `dotnet test`
   command (not `dotnet watch`), or before `--` in `dotnet run` for TUnit. For
   classic projects, run the existing assembly or report the missing build.
@@ -48,7 +48,10 @@ system, test platform, framework, and SDK command mode.
 1. **Inspect the workspace.**
 
    Before answering, inspect the **current working directory (not the skill
-   directory)**. Skip inspection **only** for advisory requests that explicitly
+   directory)**. Skip inspection when the user forbids file reads or asks for
+   an answer from supplied content only, and honor those limits in later steps
+   too. "Do not run the tests" alone still permits read-only inspection. Also
+   skip inspection for advisory requests that explicitly
    state the test platform, applicable SDK command mode, and framework and do
    not refer to the current project or repository.
 
@@ -99,7 +102,7 @@ system, test platform, framework, and SDK command mode.
    |---|---|---|---|
    | Classic non-SDK | `ToolsVersion`, explicit `Compile`/`Reference`, `packages.config` | Repo script, or `nuget restore` + `MSBuild.exe` + `vstest.console.exe` (`/TestCaseFilter:`, `/TestAdapterPath:`, `/Logger:trx`); `MSTest.exe` (`/test:`, `/category:`) only if repo-established | `dotnet test` or implicit migration |
    | VSTest mode (VSTest) | VSTest mode + VSTest-capable SDK-style project with `UseVSTest=true` or no enabled MTP runner/bridge pair | `dotnet test [<path>] [VSTEST_OPTIONS]` (plus `-- <RUNSETTINGS>` only for inline RunSettings, e.g. `dotnet test -- MSTest.MapInconclusiveToFailed=true`) | `--project`, `--` for non-RunSettings options, or MTP flags (even after `--`) |
-   | VSTest mode (bridged MTP) | VSTest mode (SDK 8/9, or SDK 10+ with `global.json` `test.runner` = `VSTest` or omitting native MTP), enabled MTP runner, `TestingPlatformDotnetTestSupport=true`, `OutputType=Exe`, no `UseVSTest=true` | `dotnet test [<path>] [DOTNET_OPTIONS] -- [MTP_OPTIONS]` | `--project` or MTP flags without `--` |
+   | VSTest mode (bridged MTP) | SDK 8/9, or SDK 10+ with MTP 1.x and VSTest command mode (selected in `global.json` or used by default); enabled MTP runner, `TestingPlatformDotnetTestSupport=true`, `OutputType=Exe`, no `UseVSTest=true` | `dotnet test [<path>] [DOTNET_OPTIONS] -- [MTP_OPTIONS]` | `--project` or MTP flags without `--` |
    | Native MTP (SDK 10+) | SDK 10+ `global.json` `"test": { "runner": "Microsoft.Testing.Platform" }` (never from `TargetFramework=net10.0` alone) + `Exe` MTP app (no `UseVSTest=true`) | `dotnet test [--project <path>] [DOTNET_OPTIONS] [MTP_OPTIONS]` (or `--solution`/`--test-modules`) | Bare positional path, `--`, or VSTest-only flags |
    | TUnit without bridge/native | `TUnit` (MTP-only) without `global.json` native MTP or `TestingPlatformDotnetTestSupport=true` (even on `net10.0`) | `dotnet run [--project <path>] -- [MTP_OPTIONS]` (include `--project <path>` whenever a target project path is given or found in the workspace; omit it only when none is given or found and the current directory is a clear default) | `dotnet test` |
 
@@ -107,9 +110,10 @@ system, test platform, framework, and SDK command mode.
      (`--framework <tfm>`, `--configuration`, `--no-build`, `--verbosity`)
      **before** `--`, and MTP options (including `--results-directory`)
      **after** `--`.
-   - In native MTP mode, report incompatible projects or `UseVSTest=true`
-     rather than falling back to VSTest. Runner + bridge without `OutputType=Exe`
-     is incomplete.
+   - On SDK 10+, MTP 2.x rejects the VSTest bridge; report the incompatibility
+     instead of giving a bridged command. In native MTP mode, report incompatible
+     projects or `UseVSTest=true` rather than falling back to VSTest. Runner +
+     bridge without `OutputType=Exe` is incomplete.
    - For classic `packages.config`, derive `/TestAdapterPath:` from restored
      packages or `.props`/`.targets` imports and note the Windows Developer
      Command Prompt requirement when unavailable.
@@ -144,15 +148,15 @@ system, test platform, framework, and SDK command mode.
    | Diagnostics | `--diag <file>` (`--verbosity diagnostic` writes no log) | `--diagnostic --diagnostic-output-directory <dir>` |
    | Crash dump | `--blame-crash` | `--crashdump` |
    | Hang dump | `--blame-hang --blame-hang-timeout 5min` | `--hangdump --hangdump-timeout 5min` |
-   | Coverage | `--collect "Code Coverage"` | `--coverage` (Cobertura: `--coverage --coverage-output-format cobertura --coverage-output <file>`) |
+   | Coverage | `--collect "Code Coverage"` | `--coverage` (for Cobertura add `--coverage-output-format cobertura`). Use `--coverage-output <file>` for a requested filename; sharing one path across projects or target frameworks can overwrite reports. |
 
    MTP flags require registered extensions (`TrxReport`, `CrashDump`,
    `HangDump`, `CodeCoverage`); if unrecognized, inspect package references
    before suggesting changes.
 
    ```shell
-   # SDK 10 VSTest mode with MTP bridge (Cobertura coverage)
-   dotnet test tests/App.Tests.csproj -- --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml --results-directory TestResults/coverage
+   # VSTest mode with MTP bridge (Cobertura coverage)
+   dotnet test tests/App.Tests.csproj -- --coverage --coverage-output-format cobertura --results-directory TestResults/coverage
    ```
 
 5. **Report the outcome.**

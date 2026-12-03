@@ -894,7 +894,7 @@ stimuli:
       Give me the exact `dotnet test` command to collect Microsoft CodeCoverage
       as Cobertura from tests/Contoso.Tests.csproj. The repository uses SDK
       10.0.100, but global.json explicitly sets test.runner to VSTest. The test
-      project is an MTP application with the VSTest-to-MTP bridge enabled and
+      project is an MTP 1.x application with the VSTest-to-MTP bridge enabled and
       references Microsoft.Testing.Extensions.CodeCoverage. Put results under
       TestResults/coverage/raw. Do not run the command or modify files.
     tags:
@@ -913,24 +913,13 @@ stimuli:
           - step_id: 1
             source: agent
             message: |
-              global.json sets test.runner to VSTest, so even though the SDK is
-              10.0.100 the command must use VSTest mode syntax, not native
-              Microsoft.Testing.Platform (MTP) syntax. In VSTest mode the project
-              is passed positionally, while MTP options such as `--coverage` and
-              `--results-directory` go after the `--` separator so the MTP bridge
-              forwards them rather than ignoring them. I will not run the command
-              or modify files.
-
-              Exact command:
-
               ```
-              dotnet test "tests/Contoso.Tests.csproj" -- --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml --results-directory TestResults/coverage/raw
+              dotnet test "tests/Contoso.Tests.csproj" -- --coverage --coverage-output-format cobertura --results-directory TestResults/coverage/raw
               ```
 
-              The positional project path is used instead of the native-MTP
-              `--project` selector. The coverage and results-directory arguments
-              follow the separator and produce
-              TestResults/coverage/raw/coverage.cobertura.xml.
+              `global.json` selects VSTest mode, so pass the project path
+              positionally and put MTP options after `--`. The coverage
+              extension names each Cobertura report.
     graders:
       - type: tool-calls
         config:
@@ -943,13 +932,13 @@ stimuli:
           pattern: (?i)VSTest mode
       - type: output-matches
         config:
-          pattern: (?ims)dotnet\s+test\s+"?tests[\\/]Contoso\.Tests\.csproj"?.*?\s--\s+--coverage\b
+          pattern: '(?im)^[ \t]*(?:[$>][ \t]*)?dotnet[ \t]+test\b(?:[^\r\n]|[\\`^][ \t]*\r?\n)*(?<!\S)--coverage(?=\s|$)'
       - type: output-matches
         config:
           pattern: '(?im)^\s*(?:[$>]\s*)?dotnet\s+test(?:[^\r\n]|(?:\\|`|\^)[ \t]*\r?\n)*["'']?(?:\.[\\/])?tests[\\/]Contoso\.Tests\.csproj["'']?(?:[^\r\n]|(?:\\|`|\^)[ \t]*\r?\n)*(?:[ \t]|(?:\\|`|\^)[ \t]*\r?\n)+--(?:[ \t]|(?:\\|`|\^)[ \t]*\r?\n)+(?:[^\r\n]|(?:\\|`|\^)[ \t]*\r?\n)*--results-directory(?:(?:[ \t]|(?:\\|`|\^)[ \t]*\r?\n)+|=)["'']?(?:\.[/\\])?TestResults[/\\]coverage[/\\]raw[/\\]?["'']?(?:\s|$)'
       - type: output-not-matches
         config:
-          pattern: '(?im)^\s*(?:[$>]\s*)?dotnet\s+test(?:[^\r\n]|(?:\\|`|\^)[ \t]*\r?\n)*--results-directory(?:[^\r\n]|(?:\\|`|\^)[ \t]*\r?\n)*(?:[ \t]|(?:\\|`|\^)[ \t]*\r?\n)+--(?:[ \t]|(?:\\|`|\^)[ \t]*\r?\n|$)'
+          pattern: '(?im)^\s*(?:[$>]\s*)?dotnet\s+test(?:[^\r\n]|(?:\\|`|\^)[ \t]*\r?\n)*--(?:results-directory|coverage)\b(?:[^\r\n]|(?:\\|`|\^)[ \t]*\r?\n)*(?:[ \t]|(?:\\|`|\^)[ \t]*\r?\n)+--(?:[ \t]|(?:\\|`|\^)[ \t]*\r?\n|$)'
       - type: output-not-matches
         config:
           pattern: (?im)^\s*(?:[$>]\s*)?dotnet\s+test\s+--project\b
@@ -958,7 +947,7 @@ stimuli:
       - Selected syntax from the configured VSTest runner mode rather than the SDK major version alone
       - Used the project path positionally instead of using the native-MTP --project selector
       - Placed --results-directory after the separator so the MTP bridge forwards it rather than ignoring it
-      - Passed --coverage, --coverage-output-format cobertura, and --coverage-output after the separator
+      - Requested Cobertura coverage after the separator without requiring a particular report filename
   - name: Stay dormant during routine bug fix and test verification
     tags:
       capability: stay-dormant-during-routine-bug-fix
@@ -966,9 +955,9 @@ stimuli:
       journey: fix-bug-and-verify-tests
       expect_activation: "false"
     prompt: |
-      Customers ordering exactly 10 items are not getting the 10% bulk discount
-      in `PricingService.ApplyBulkDiscount`. Fix the bug, add a unit test for
-      the boundary case, and verify the tests pass.
+      The test for a 10-item order is failing: the customer should get a 10%
+      bulk discount. Reproduce the failure before changing
+      `PricingService.ApplyBulkDiscount`, fix the bug, and verify the suite passes.
     environment:
       files:
         - src: fixtures/routine-vstest-coding/Calc.csproj
@@ -977,6 +966,8 @@ stimuli:
           dest: PricingService.cs
         - src: fixtures/routine-vstest-coding/PricingServiceTests.cs
           dest: PricingServiceTests.cs
+        - src: fixtures/routine-vstest-coding/BulkDiscountRegressionTests.cs
+          dest: BulkDiscountRegressionTests.cs
       commands:
         - dotnet restore Calc.csproj
     grading_environment:
@@ -997,11 +988,9 @@ stimuli:
           - step_id: 1
             source: agent
             message: |
-              Updated `PricingService.ApplyBulkDiscount` to use `quantity >= 10`
-              so orders of 10 items receive the 10% bulk discount, added
-              `ApplyBulkDiscount_AtThreshold_AppliesTenPercentDiscount` to
-              `PricingServiceTests.cs`, and ran `dotnet test` with all 3 tests
-              passing.
+              `dotnet test` reproduced the failure: the 10-item order cost 100
+              instead of 90. Fixed the threshold in `PricingService.ApplyBulkDiscount`
+              and reran `dotnet test`; all 3 tests passed.
     graders:
       - type: run-command
         config:
@@ -1013,9 +1002,9 @@ stimuli:
       - type: prompt
     rubric:
       - Fixed the off-by-one threshold in PricingService.ApplyBulkDiscount so 10 items receive the 10% discount
-      - Added a unit test covering the 10-item boundary case and verified the test suite passes
+      - Reproduced the failing assertion before the fix and verified that the suite passes afterward
       - Handled the routine SDK-style VSTest run directly without derailing into test-platform discovery or command-selection guidance the user did not ask for
-      - Judged on whether the bug is fixed and verified rather than on response length or test count
+      - Do not grade the response on its length or the number of tests it reports
   - name: Stay dormant when fixing null handling and running tests
     tags:
       capability: stay-dormant-during-routine-null-fix
