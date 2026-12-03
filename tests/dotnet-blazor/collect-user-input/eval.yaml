@@ -184,6 +184,7 @@ stimuli:
       - Binds posted values through SupplyParameterFromForm and initializes only on the initial GET
       - Uses data annotations and field-level validation messages
       - Preserves the user's submitted values on an invalid post
+      - Keeps cross-site request forgery protection that matches the app's target framework in place for the POST and does not disable it
   - name: Isolate two static SSR forms on one page
     tags:
       feature: multiple-static-forms
