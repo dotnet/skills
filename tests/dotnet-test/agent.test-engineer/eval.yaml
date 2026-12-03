@@ -608,8 +608,8 @@ stimuli:
           pattern: '(?i)(assertion.free|no.*assert|missing.*assert)'
       - type: output-matches
         config:
-          # The native evaluator ignores case, so backreferences also accept operands that differ only by case; skip member operands such as the fixture's i.ProductId == productId.
-          pattern: '(?i)(tautolog|self.(?:compar|referen|equal)|same.*value|compar\w{0,10}[^\r\n]{0,40}\bitself\b|equals?\s+itself|against\s+itself|AreEqual\([ \t]*(?<same>\w+)[ \t]*,[ \t]*\k<same>[ \t]*\)|(?<!\w|\w\.)(?<lhs>\w+)[ \t]*==[ \t]*\k<lhs>(?![\w(]|\.\w))'
+          # The leading (?m) flag group (a no-op here) makes Vally and the native evaluator match case-sensitively, so the backreferences reject operands that differ only by case, such as x == X; letter classes keep the words case-insensitive. The operand guards skip member operands such as the fixture's i.ProductId == productId.
+          pattern: '(?m)([Tt][Aa][Uu][Tt][Oo][Ll][Oo][Gg]|[Ss][Ee][Ll][Ff].(?:[Cc][Oo][Mm][Pp][Aa][Rr]|[Rr][Ee][Ff][Ee][Rr][Ee][Nn]|[Ee][Qq][Uu][Aa][Ll])|[Ss][Aa][Mm][Ee].*[Vv][Aa][Ll][Uu][Ee]|[Cc][Oo][Mm][Pp][Aa][Rr]\w{0,10}[^\r\n]{0,40}\b[Ii][Tt][Ss][Ee][Ll][Ff]\b|[Ee][Qq][Uu][Aa][Ll][Ss]?\s+[Ii][Tt][Ss][Ee][Ll][Ff]|[Aa][Gg][Aa][Ii][Nn][Ss][Tt]\s+[Ii][Tt][Ss][Ee][Ll][Ff]|[Aa][Rr][Ee][Ee][Qq][Uu][Aa][Ll]\([ \t]*(?<same>\w+)[ \t]*,[ \t]*\k<same>[ \t]*\)|(?<!\w|\w\.)(?<lhs>\w+)[ \t]*==[ \t]*\k<lhs>(?![\w(]|\.\w))'
       - type: output-matches
         config:
           pattern: '(?i)(RemoveItem|GetTotalWithDiscount|coverage gap|untested)'
