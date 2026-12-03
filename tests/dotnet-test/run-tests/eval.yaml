@@ -946,7 +946,7 @@ stimuli:
           pattern: (?ims)dotnet\s+test\s+"?tests[\\/]Contoso\.Tests\.csproj"?.*?\s--\s+--coverage\b
       - type: output-matches
         config:
-          pattern: '(?im)^\s*(?:[$>]\s*)?dotnet\s+test(?:[^\r\n]|(?:\\|`|\^)[ \t]*\r?\n)*["'']?tests[\\/]Contoso\.Tests\.csproj["'']?(?:[^\r\n]|(?:\\|`|\^)[ \t]*\r?\n)*(?:[ \t]|(?:\\|`|\^)[ \t]*\r?\n)+--(?:[ \t]|(?:\\|`|\^)[ \t]*\r?\n)+(?:[^\r\n]|(?:\\|`|\^)[ \t]*\r?\n)*--results-directory(?:\s+|=)["'']?TestResults[/\\]coverage[/\\]raw["'']?(?:\s|$)'
+          pattern: '(?im)^\s*(?:[$>]\s*)?dotnet\s+test(?:[^\r\n]|(?:\\|`|\^)[ \t]*\r?\n)*["'']?(?:\.[\\/])?tests[\\/]Contoso\.Tests\.csproj["'']?(?:[^\r\n]|(?:\\|`|\^)[ \t]*\r?\n)*(?:[ \t]|(?:\\|`|\^)[ \t]*\r?\n)+--(?:[ \t]|(?:\\|`|\^)[ \t]*\r?\n)+(?:[^\r\n]|(?:\\|`|\^)[ \t]*\r?\n)*--results-directory(?:(?:[ \t]|(?:\\|`|\^)[ \t]*\r?\n)+|=)["'']?(?:\.[/\\])?TestResults[/\\]coverage[/\\]raw[/\\]?["'']?(?:\s|$)'
       - type: output-not-matches
         config:
           pattern: '(?im)^\s*(?:[$>]\s*)?dotnet\s+test(?:[^\r\n]|(?:\\|`|\^)[ \t]*\r?\n)*--results-directory(?:[^\r\n]|(?:\\|`|\^)[ \t]*\r?\n)*(?:[ \t]|(?:\\|`|\^)[ \t]*\r?\n)+--(?:[ \t]|(?:\\|`|\^)[ \t]*\r?\n|$)'
