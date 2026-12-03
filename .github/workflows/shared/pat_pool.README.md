@@ -107,6 +107,8 @@ gh aw compile <workflow-name> --schedule-seed <org>/<repo>
 
 The `environment` must be specified both to the `pat_pool.md` import and to the containing workflow to ensure both jobs access the PAT pool from the same environment. The `copilot-pat-pool` environment name is recommended as the isolated environment for agentic workflows that use the PAT pool.
 
+The optional `random_seed` import input accepts a decimal integer from `0` to `32767`. Leave it unset for random selection. The pool validates this value before using it as a Bash random seed.
+
 ### Customizing the pool
 
 The import declares 10 optional inputs (`COPILOT_PAT_0` through `COPILOT_PAT_9`), each defaulting to `secrets.COPILOT_PAT_#` of the matching number. To point a workflow at a different pool of repository secrets, use the parameterized `uses`/`with` form when importing and pass the substitute secrets as the `COPILOT_PAT_#` inputs:
