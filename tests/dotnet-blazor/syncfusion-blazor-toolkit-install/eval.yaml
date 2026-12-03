@@ -659,7 +659,8 @@ stimuli:
           XML
           start=$(date +%s)
           printf '%s\n' 'Waiting for Toolkit restore lock' >&2
-          flock --conflict-exit-code 75 --wait 90 /tmp/syncfusion-blazor-toolkit-install-restore.lock \
+          # Keep the lock in flock, not in any build server started by restore.
+          flock --close --conflict-exit-code 75 --wait 90 /tmp/syncfusion-blazor-toolkit-install-restore.lock \
             sh -c 'printf "%s\n" "Lock acquired; restoring Toolkit 2.0.1" >&2
                    exec timeout --kill-after=5s 120s dotnet restore --disable-parallel --configfile "$1" --verbosity normal' sh "$config" >&2
           status=$?
