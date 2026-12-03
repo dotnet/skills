@@ -190,11 +190,12 @@ public class CustomValidator : ComponentBase, IDisposable
 
     public void DisplayErrors(Dictionary<string, List<string>> errors)
     {
+        if (messageStore is null) return; // disposed; a late server response must not re-add errors
         foreach (var (field, messages) in errors)
         {
             foreach (var message in messages)
             {
-                messageStore!.Add(EditContext!.Field(field), message);
+                messageStore.Add(EditContext!.Field(field), message);
             }
         }
         EditContext!.NotifyValidationStateChanged();
@@ -212,6 +213,7 @@ public class CustomValidator : ComponentBase, IDisposable
         EditContext.OnValidationRequested -= OnValidationRequested;
         EditContext.OnFieldChanged -= OnFieldChanged;
         messageStore?.Clear();
+        messageStore = null;
         EditContext.NotifyValidationStateChanged();
     }
 }
@@ -419,7 +421,7 @@ When using raw `<form>` instead of `EditForm` in SSR, add the antiforgery token 
 }
 ```
 
-On Blazor Server, file bytes stream over the circuit in messages within the SignalR limit, but the first message lists all selected files and can exceed that limit when many files are selected. On WebAssembly, unless request streaming is available (Chromium, HTTP/2, HTTPS), the browser reads the whole file into one JavaScript buffer, so very large files can fail. Both obey `maxAllowedSize`.
+On Blazor Server, file bytes stream over the circuit in messages within the SignalR limit, but the first message lists all selected files and can exceed that limit when many files are selected. On WebAssembly, large uploads can fail unless the app uses request streaming, which needs a Chromium-based browser, HTTP/2, and HTTPS. Both obey `maxAllowedSize`.
 
 For multiple files:
 
@@ -427,9 +429,12 @@ For multiple files:
 <InputFile OnChange="OnFilesSelected" multiple />
 
 @code {
+    private const int MaxFiles = 10;
+
     private async Task OnFilesSelected(InputFileChangeEventArgs e)
     {
-        foreach (var file in e.GetMultipleFiles(maxAllowedFiles: 10))
+        if (e.FileCount > MaxFiles) return; // show "Select up to 10 files." — GetMultipleFiles throws above the limit
+        foreach (var file in e.GetMultipleFiles(maximumFileCount: MaxFiles))
         {
             await using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
             // Process each file
@@ -534,7 +539,7 @@ protected override void OnInitialized()
 - Don't forget `Model ??= new()` in `OnInitialized` — the model is null on GET, populated on POST.
 - Don't use `OnSubmit` together with `OnValidSubmit`/`OnInvalidSubmit` — they're mutually exclusive.
 - Don't omit `<DataAnnotationsValidator />` — validation attributes are silently ignored without it.
-- Don't omit `FormName` in SSR when a page has multiple forms — both forms will fire on any submission.
+- Don't omit `FormName` in static SSR, even for a single form — the POST is rejected with HTTP 400. Names must be unique within a `FormMappingScope`; an ambiguous name throws.
 - Don't use `InputFile` in Static SSR — it requires an interactive render mode.
 - Don't use both `Model` and `EditContext` on an `EditForm` — pick one.
 - Don't forget `<AntiforgeryToken />` in plain `<form>` elements when the app calls `app.UseAntiforgery()` — the server rejects the POST without it.
