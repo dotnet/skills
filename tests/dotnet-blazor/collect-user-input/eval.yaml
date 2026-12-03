@@ -239,8 +239,8 @@ stimuli:
       the submit button while saving and do not buffer the whole file in memory.
       Create a minimal DocumentService stub and register it so the project builds.
     environment: *interactive-server-project
-    # Grader-only: runs the built app on loopback and fails when the file input renders as
-    # static SSR (no interactive component marker). Accepts page-level or global interactivity.
+    # Grader-only: runs the built app on loopback, selects a PDF in a headless browser, and
+    # fails unless the page shows the selected file name (a static SSR file input cannot).
     grading_environment:
       files:
         - src: fixtures/grading/check_interactive_route.py

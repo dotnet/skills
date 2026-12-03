@@ -1,34 +1,32 @@
-"""Grader: fail when a routed Blazor page renders its file input as static SSR.
+"""Grader: fail when a routed Blazor upload page does not react to a file selection.
 
 Usage: python3 check_interactive_route.py <route>
 
-Builds the app, runs the built assembly on a free loopback port with a minimal
-environment, and fetches <route>. It passes only when the page's <input type="file">
-is inside an interactive Blazor component marker (page-level @rendermode, a mode on
-<Routes>, or an interactive child component). Static SSR output has no such marker, so
-InputFile's OnChange can never run. Markers in <head> (for example an interactive
-HeadOutlet) and interactive siblings do not count. This proves an interactive render marker
-only; it does not open a browser or exercise the SignalR circuit.
+Builds the app, runs the built assembly on a free loopback port with a minimal environment,
+and opens <route> in a headless Chromium browser (Chrome, Chromium, or Edge; the browser
+sandbox stays enabled). It selects a small valid PDF that has a random name in every
+<input type="file"> and passes only when that name appears in the visible page text, as the
+stimulus requires ("sees its name and size before upload"). A static SSR page cannot run
+InputFile's OnChange, so the name never appears. The check is independent of the way the
+render mode is declared (page, <Routes>, expression, attribute, or prerender: false) and of
+the page layout. It checks the selection step only; it does not submit the upload.
 
-When the response has no file input but has an interactive component marker in <body> (for
-example `prerender: false`, or a page that shows the input only after first render), the marker
-does not identify its component.
-The grader then passes only when the source proves the route's mode: a literal interactive
-`@rendermode` on the routed page, or a literal interactive `@rendermode` on <Routes> in the
-root component that `MapRazorComponents<T>` maps. Comments are ignored. Any other mode
-expression (a field, a conditional, a custom attribute) can be null or static, so it fails as
-unproven. This conservative rule can fail a valid page that uses such an expression.
+It fails, with a clear reason, when no Chromium browser is available.
 """
 
+import base64
 import json
 import os
-import re
+import secrets
+import shutil
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 import urllib.request
 
 BUILD_TIMEOUT_S = 240
@@ -82,88 +80,206 @@ def stop(proc):
     proc.wait(timeout=30)
 
 
-def source_files(suffix):
-    for root, dirs, files in os.walk("."):
-        dirs[:] = [d for d in dirs if d not in ("bin", "obj", "node_modules") and not d.startswith(".")]
-        for name in files:
-            if name.endswith(suffix):
-                path = os.path.join(root, name)
-                with open(path, encoding="utf-8", errors="replace") as f:
-                    yield path, f.read()
+BROWSER_NAMES = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
+                 "microsoft-edge", "msedge", "chrome")
+WINDOWS_BROWSERS = (r"Google\Chrome\Application\chrome.exe", r"Microsoft\Edge\Application\msedge.exe")
+BROWSER_START_TIMEOUT_S = 30
+BEHAVIOR_TIMEOUT_S = 45
+# A minimal valid PDF, so that a page that checks the %PDF signature on selection accepts it.
+SAMPLE_PDF = (b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+              b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+              b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\n"
+              b"trailer<</Root 1 0 R>>\n%%EOF\n")
 
 
-def strip_comments(text):
-    return re.sub(r"@\*.*?\*@|<!--.*?-->", "", text, flags=re.S)
+def find_browser():
+    for name in BROWSER_NAMES:
+        path = shutil.which(name)
+        if path:
+            return path
+    if os.name == "nt":
+        for base in filter(None, (os.environ.get("PROGRAMFILES"), os.environ.get("PROGRAMFILES(X86)"),
+                                  os.environ.get("LOCALAPPDATA"))):
+            for rel in WINDOWS_BROWSERS:
+                path = os.path.join(base, rel)
+                if os.path.isfile(path):
+                    return path
+    return None
 
 
-# Only a literal interactive mode is accepted. Any other expression (a field, a conditional,
-# a custom attribute) can be null or static for this route, so it counts as unproven.
-LITERAL_MODE = (r"(?:[\w.]*\.)?Interactive(?:Server|WebAssembly|Auto)"
-                r"|new\s+(?:[\w.]*\.)?Interactive(?:Server|WebAssembly|Auto)RenderMode\s*\([^()]*\)")
-
-
-def route_has_source_render_mode(route):
-    """Return (ok, reason). ok only when source proves a literal interactive mode for the route:
-    on the routed page, or on <Routes> in the root component that MapRazorComponents<T> maps."""
-    quoted = re.escape(route.rstrip("/") or "/")
-    page_re = re.compile(r'^\s*@page\s+"' + quoted + r'/?"', re.I | re.M)
-    page_mode_re = re.compile(r"^\s*@rendermode\s+(?:@\(\s*)?(?:" + LITERAL_MODE + r")\s*\)?\s*$", re.M)
-    routes_re = re.compile(r'<Routes\b[^>]*?@rendermode\s*=\s*"\s*(?:@\(\s*)?(?:' + LITERAL_MODE
-                           + r')\s*\)?\s*"', re.S)
-    razor = {p: strip_comments(t) for p, t in source_files(".razor")}
-    pages = [p for p, text in razor.items() if page_re.search(text)]
-    if len(pages) != 1:
-        return False, f"expected one .razor page with @page \"{route}\", found {len(pages)}"
-    if page_mode_re.search(razor[pages[0]]):
-        return True, "the routed page declares a literal interactive render mode"
-    roots = set()
-    for _, text in source_files(".cs"):
-        roots.update(re.findall(r"MapRazorComponents\s*<\s*(?:[\w.]*\.)?(\w+)\s*>", text))
-    root_files = [t for p, t in razor.items() if os.path.basename(p)[:-6] in roots]
-    if len(root_files) != 1:
-        return False, "could not identify one root component from MapRazorComponents<T>; mode unproven"
-    if routes_re.search(root_files[0]):
-        return True, "<Routes> in the root component declares a literal interactive render mode"
-    return False, "no literal interactive render mode on the routed page or on <Routes>; mode unproven"
-
-
-def file_input_is_interactive(html, route):
-    """Return (ok, reason); ok only when every file input is inside an interactive component."""
-    markers = []
-    for m in re.finditer(r"<!--Blazor:(.*?)-->", html, re.S):
+def stop_tree(proc):
+    if proc.poll() is not None:
+        return
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+    else:
         try:
-            data = json.loads(m.group(1))
-        except ValueError:
-            continue
-        if isinstance(data, dict):
-            markers.append((m.start(), m.end(), data))
-    body = html.lower().find("<body")
-    spans = []
-    for i, (_, end, data) in enumerate(markers):
-        if data.get("type") not in ("server", "webassembly", "auto"):
-            continue
-        prerender_id = data.get("prerenderId")
-        if prerender_id is None:
-            # Not prerendered: content appears only after interactivity starts. Count it only in
-            # <body>, so an interactive HeadOutlet cannot stand in for the page.
-            if 0 <= body < end:
-                spans.append((end, end, False))
-            continue
-        close = next((s for s, _, d in markers[i + 1:]
-                      if d.get("prerenderId") == prerender_id and "type" not in d), None)
-        if close is not None:
-            spans.append((end, close, True))
-    if not spans:
-        return False, "no interactive Blazor component marker in the page body"
-    inputs = [m.start() for m in re.finditer(r"<input\b[^>]*\btype=[\"']?file\b", html, re.I)]
-    if not inputs:
-        if any(0 <= body <= s for s, _, _ in spans):
-            ok, reason = route_has_source_render_mode(route)
-            return ok, "no prerendered file input; an interactive component is in the body; " + reason
-        return False, "no file input in the rendered page"
-    if any(not any(s <= i < e for s, e, _ in spans) for i in inputs):
-        return False, "file input renders outside every interactive component"
-    return True, "file input renders inside an interactive component"
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    try:
+        proc.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        pass
+
+
+class DevTools:
+    """A minimal Chrome DevTools Protocol client over a stdlib WebSocket (no packages)."""
+
+    def __init__(self, ws_url, timeout):
+        url = urllib.parse.urlparse(ws_url)
+        if url.hostname not in ("127.0.0.1", "localhost"):
+            raise RuntimeError(f"refusing a non-loopback DevTools endpoint: {ws_url}")
+        self.sock = socket.create_connection((url.hostname, url.port), timeout=timeout)
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.sock.sendall((f"GET {url.path} HTTP/1.1\r\nHost: {url.hostname}:{url.port}\r\n"
+                           "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+                           f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+        self.buf = b""
+        while b"\r\n\r\n" not in self.buf:
+            chunk = self.sock.recv(4096)
+            if not chunk:
+                raise ConnectionError("DevTools closed the handshake")
+            self.buf += chunk
+        head, self.buf = self.buf.split(b"\r\n\r\n", 1)
+        if b" 101 " not in head.split(b"\r\n", 1)[0]:
+            raise ConnectionError("DevTools refused the WebSocket upgrade")
+        self.next_id = 0
+
+    def close(self):
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+    def _read(self, n):
+        while len(self.buf) < n:
+            chunk = self.sock.recv(65536)
+            if not chunk:
+                raise ConnectionError("DevTools connection closed")
+            self.buf += chunk
+        out, self.buf = self.buf[:n], self.buf[n:]
+        return out
+
+    def _send(self, text):
+        data = text.encode()
+        mask = os.urandom(4)
+        header = bytearray([0x81])
+        if len(data) < 126:
+            header.append(0x80 | len(data))
+        elif len(data) < 65536:
+            header.append(0x80 | 126)
+            header += struct.pack(">H", len(data))
+        else:
+            header.append(0x80 | 127)
+            header += struct.pack(">Q", len(data))
+        self.sock.sendall(bytes(header) + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
+
+    def _message(self):
+        parts = []
+        while True:
+            b0, b1 = self._read(2)
+            size = b1 & 0x7F
+            if size == 126:
+                size = struct.unpack(">H", self._read(2))[0]
+            elif size == 127:
+                size = struct.unpack(">Q", self._read(8))[0]
+            mask = self._read(4) if b1 & 0x80 else None
+            payload = self._read(size)
+            if mask:
+                payload = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+            opcode = b0 & 0x0F
+            if opcode == 8:
+                raise ConnectionError("DevTools closed the connection")
+            if opcode in (0, 1, 2):
+                parts.append(payload)
+                if b0 & 0x80:
+                    return b"".join(parts).decode("utf-8", "replace")
+
+    def call(self, method, **params):
+        self.next_id += 1
+        self._send(json.dumps({"id": self.next_id, "method": method, "params": params}))
+        while True:
+            msg = json.loads(self._message())
+            if msg.get("id") == self.next_id:
+                if "error" in msg:
+                    raise RuntimeError(f"{method}: {msg['error']}")
+                return msg.get("result", {})
+
+    def value(self, expression):
+        result = self.call("Runtime.evaluate", expression=expression, returnByValue=True)
+        return result.get("result", {}).get("value")
+
+
+def browser_env(home):
+    env = {k: os.environ[k] for k in ("PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR",
+                                      "LOCALAPPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)")
+           if k in os.environ}
+    env["HOME"] = home
+    return env
+
+
+def open_devtools(browser, workdir):
+    profile = os.path.join(workdir, "profile")
+    popen_args = {"start_new_session": True} if os.name == "posix" else {}
+    proc = subprocess.Popen([browser, "--headless=new", "--remote-debugging-port=0",
+                             "--remote-debugging-address=127.0.0.1", f"--user-data-dir={profile}",
+                             "--no-first-run", "--no-default-browser-check", "--disable-extensions",
+                             "--disable-gpu", "--disable-dev-shm-usage", "about:blank"],
+                            env=browser_env(workdir), stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL, **popen_args)
+    active = os.path.join(profile, "DevToolsActivePort")
+    deadline = time.monotonic() + BROWSER_START_TIMEOUT_S
+    while time.monotonic() < deadline and proc.poll() is None:
+        try:
+            with open(active, encoding="utf-8") as f:
+                port = int(f.readline().strip())
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=5) as resp:
+                targets = json.load(resp)
+            page = next(t for t in targets if t.get("type") == "page")
+            return proc, DevTools(page["webSocketDebuggerUrl"], REQUEST_TIMEOUT_S)
+        except Exception:
+            time.sleep(0.5)
+    stop_tree(proc)
+    raise RuntimeError(f"the browser did not expose DevTools within {BROWSER_START_TIMEOUT_S}s "
+                       f"(exit code {proc.poll()})")
+
+
+def selection_is_shown(url, workdir):
+    """Return (ok, reason): select a PDF in each file input and wait for its name to be shown."""
+    browser = find_browser()
+    if browser is None:
+        return False, "no Chromium browser (Chrome, Chromium, or Edge) found; behavior not checked"
+    name = f"grader-{secrets.token_hex(4)}.pdf"
+    sample = os.path.join(workdir, name)
+    with open(sample, "wb") as f:
+        f.write(SAMPLE_PDF)
+    proc, tools = open_devtools(browser, workdir)
+    try:
+        tools.call("Page.navigate", url=url)
+        inputs = 0
+        deadline = time.monotonic() + BEHAVIOR_TIMEOUT_S
+        while time.monotonic() < deadline:
+            inputs = tools.value("document.querySelectorAll('input[type=file]').length") or 0
+            for i in range(inputs):
+                found = tools.call("Runtime.evaluate",
+                                   expression=f"document.querySelectorAll('input[type=file]')[{i}]")
+                object_id = found.get("result", {}).get("objectId")
+                if object_id:
+                    try:
+                        tools.call("DOM.setFileInputFiles", files=[sample], objectId=object_id)
+                    except RuntimeError:
+                        pass
+            time.sleep(1.5)
+            if tools.value(f"!!document.body && document.body.innerText.includes({json.dumps(name)})"):
+                return True, "the page shows the selected file name, so the file input is interactive"
+        if not inputs:
+            return False, f"no file input appeared within {BEHAVIOR_TIMEOUT_S}s"
+        return False, (f"the selected file name did not appear within {BEHAVIOR_TIMEOUT_S}s; "
+                       "the file input does not react (for example, the page renders as static SSR)")
+    finally:
+        tools.close()
+        stop_tree(proc)
 
 
 def main():
@@ -183,7 +299,9 @@ def main():
         sys.exit(f"FAIL: could not resolve the built assembly: {target_path!r}")
 
     html = None
-    with tempfile.TemporaryFile(mode="w+") as log:
+    result = None
+    with tempfile.TemporaryFile(mode="w+") as log, \
+            tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as workdir:
         popen_args = {"start_new_session": True} if os.name == "posix" else {}
         proc = subprocess.Popen(["dotnet", target_path, "--urls", env["ASPNETCORE_URLS"]],
                                 env=env, stdout=log, stderr=subprocess.STDOUT, **popen_args)
@@ -197,13 +315,18 @@ def main():
                     break
                 except Exception:
                     time.sleep(1)
+            if html is not None:
+                try:
+                    result = selection_is_shown(url, workdir)
+                except Exception as e:
+                    result = (False, f"browser check error: {e}")
         finally:
             stop(proc)
         if html is None:
             log.seek(0)
             sys.exit(f"FAIL: {route} did not respond within {STARTUP_TIMEOUT_S}s\n" + log.read()[-4000:])
 
-    ok, reason = file_input_is_interactive(html, route)
+    ok, reason = result
     print(("PASS: " if ok else "FAIL: ") + f"{route}: {reason}")
     sys.exit(0 if ok else 1)
 
