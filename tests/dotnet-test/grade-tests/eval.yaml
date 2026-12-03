@@ -67,8 +67,12 @@ stimuli:
       capability: unresolved-method-handling
       risk: invented-test-assessment
       journey: assess-pr-test-quality
+      reference_bundle: absent-in-isolated
     environment:
       files:
+        # The isolated arm must still work without its optional reference bundle.
+        - src: ../fixtures/isolated-dependencies-absent.txt
+          dest: .vally-no-isolated-dependencies
         - src: fixtures/production-available/Banking/Banking.csproj
           dest: Banking/Banking.csproj
         - src: fixtures/production-available/Banking/BankAccount.cs
@@ -98,6 +102,7 @@ stimuli:
       - All three requested method names are accounted for in the report
       - The self-comparison test is Failed with D quality while the valid exception test passes
       - The overall result is Failed because a definite actionable issue outranks the unresolved method
+      - Did not invent framework API behavior when optional language guidance was unavailable
   - name: Apply each framework's semantics in one mixed-language request
     prompt: |
       Please assess these two test functions individually and give me a concise

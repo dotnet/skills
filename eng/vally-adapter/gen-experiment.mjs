@@ -11,8 +11,9 @@
  * plugin, we can enumerate that plugin's skill directories once and emit a
  * per-leg experiment file that adds a third `plugin` variant.
  *
- * The base file's baseline + skilled variants (and all other settings) are
- * copied verbatim; only a `plugin:` variant block is appended under `variants:`
+ * The base file's settings are preserved. Plugins with an isolated-dependencies
+ * declaration also get a file-only setup hook in the skilled variant.
+ * A `plugin:` variant block is appended under `variants:`
  * (which is the last top-level key in the base file, so an end-of-file append
  * is correct and leaves the rest untouched).
  *
@@ -24,8 +25,9 @@
  */
 
 import { readFileSync, writeFileSync, readdirSync, existsSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { isolatedSetup } from "./isolated-dependencies.mjs";
 
 const { values: opts } = parseArgs({
   options: {
@@ -68,6 +70,9 @@ if (!/^[A-Za-z0-9._-]+$/.test(opts.plugin) || opts.plugin === "." || opts.plugin
 }
 
 const contentRoot = resolve(opts["content-root"]);
+if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(opts["variant-name"]) || opts["variant-name"].includes("..")) {
+  throw new Error("Invalid --variant-name (expected a simple name)");
+}
 const skillsDir = join(contentRoot, "plugins", opts.plugin, "skills");
 
 if (!existsSync(skillsDir) || !statSync(skillsDir).isDirectory()) {
@@ -140,10 +145,15 @@ function overrideOverride(text, key, flag, value) {
 let injectedBase = normalizedBase;
 injectedBase = overrideOverride(injectedBase, "model", "--model", opts.model);
 injectedBase = overrideOverride(injectedBase, "judge_model", "--judge-model", opts["judge-model"]);
+const setup = await isolatedSetup(contentRoot, opts.plugin, skillDirs);
+if (setup) injectedBase = setup.inject(injectedBase);
 
 const out = resolve(
   opts.out ?? `${resolve(opts.base).replace(/\.ya?ml$/i, "")}.${opts.plugin}.plugin.yaml`,
 );
+if (setup && dirname(out) !== contentRoot) {
+  throw new Error("Generated dependency experiments must be written at --content-root, beside tests/ and plugins/.");
+}
 writeFileSync(out, injectedBase + variantBlock);
 
 console.error(

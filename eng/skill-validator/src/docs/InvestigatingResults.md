@@ -29,6 +29,13 @@
 > retry/adaptation, and exact result accounting. It preserves partial artifacts
 > but returns failure for invalid measurement or any nonzero harness exit; it
 > does not provision CI's token pool, SDK/feed image, or overfitting judge.
+> Vally skill experiments can also stage declared sibling reference bundles as
+> plain files in isolated trials, without registering extra skills or exposing
+> those bundles to the baseline. This does not change this native runner's
+> dependency behavior or result schema. Check the generated skill experiment
+> when diagnosing missing reference files; the static experiment does not
+> stage bundles. A `.vally-no-isolated-dependencies` fixture deliberately
+> retains isolated absent-helper coverage.
 
 Executor sessions append the exact scenario workspace to the system context.
 Do not resolve fixture paths against a staged skill's base directory or the
