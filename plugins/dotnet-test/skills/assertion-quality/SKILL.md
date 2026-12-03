@@ -43,10 +43,12 @@ Analyze whether assertions reject wrong observable outcomes, not merely whether 
 
 ### Step 1: Detect language and load extension
 
-Identify the language and test framework. Read the corresponding
-`../test-analysis-extensions/extensions/<language>.md` file, relative to the
-directory that contains this SKILL.md (not the workspace or this skill's own
-directory). Use that `extensions/` directory for other language filenames. Check only that known
+Identify the language and test framework. Read the matching caller-provided
+language file; otherwise read
+`../test-analysis-extensions/extensions/<language>.md`, relative to the
+directory that contains this SKILL.md. That path points into the sibling
+`test-analysis-extensions` skill directory, not the workspace or an
+`extensions/` directory inside this skill. Use that `extensions/` directory for other language filenames. Check only that known
 directory when necessary; an unavailable reference changes the evidence limit,
 not the workspace root or the requested review.
 

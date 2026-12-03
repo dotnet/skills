@@ -75,8 +75,10 @@ file that a permitted reader can access; never ask the user to paste it. If
 every permitted reader fails, report the exact blocker without bypassing
 security boundaries.
 
-Identify the language and framework. Read the matching bundled reference when
-needed, resolving its filename relative to the supplied catalog.
+Identify the language and framework. When needed, read the matching
+caller-provided language file, or
+`../test-analysis-extensions/extensions/<language>.md` relative to the
+directory that contains this SKILL.md.
 Check only that known reference directory, never installation directories.
 If unavailable, use the catalog below and report the reference limitation.
 

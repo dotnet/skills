@@ -109,8 +109,9 @@ Identify the target codebase's language and test framework from the file
 extensions and the test method markers in the provided list. Read the matching
 caller-provided extension file directly; otherwise read
 `../test-analysis-extensions/extensions/<language>.md` relative to the
-directory that contains this SKILL.md, not the workspace or this skill's own
-directory (`dotnet.md`, `python.md`, `typescript.md`, `go.md`, etc.).
+directory that contains this SKILL.md (`dotnet.md`, `python.md`, `typescript.md`, `go.md`, etc.).
+That path points into the sibling `test-analysis-extensions` skill directory,
+not the workspace or an `extensions/` directory inside this skill.
 Use that `extensions/` directory for other languages, not a skill invocation.
 If the input contains tests from
 multiple languages, load each relevant extension and grade each test using
