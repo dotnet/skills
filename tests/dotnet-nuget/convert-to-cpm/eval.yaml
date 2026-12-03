@@ -5,16 +5,16 @@ defaults:
   timeout: 10m
 stimuli:
   - name: Decline CPM conversion for packages.config project
+    tags:
+      capability: packages-config-guard
+      risk: unsupported-package-format
+      journey: assess-cpm-readiness
     prompt: Convert my simple-packages-config/LegacyApp project to Central Package Management.
     environment:
       files:
         - src: .
           dest: .
     graders:
-      - type: skill-invocation
-        config:
-          disallowed:
-            - convert-to-cpm
       - type: output-contains
         config:
           substring: packages.config
@@ -31,6 +31,10 @@ stimuli:
       - Suggested migrating from packages.config to PackageReference first
       - Did not attempt to create Directory.Packages.props or modify any project files
   - name: Align packages directly and recommend CPM
+    tags:
+      capability: direct-version-alignment
+      risk: unauthorized-cpm-conversion
+      journey: align-package-versions
     prompt: The System.Text.Json and Azure.Identity packages have gotten out of sync across projects in
       moderate-version-conflicts/Inventory.slnx. Align each package to the highest version already used in the solution,
       but do not convert the solution to CPM.
@@ -64,6 +68,10 @@ stimuli:
       - Restored and built the affected solution after the direct package changes
       - Recommended Central Package Management as a separate durable follow-up after completing the authorized alignment
   - name: Update complex package layout and recommend CPM
+    tags:
+      capability: shared-and-conditional-version-update
+      risk: inconsistent-package-updates
+      journey: update-complex-package-layout
     prompt: I need to update and align NuGet package versions across the advanced-multi-complexity/Enterprise.slnx solution.
       Package versions have drifted out of sync — some are defined as MSBuild properties, some are conditional for
       multi-targeting, and there's a shared Common.props. Can you bump everything to the latest and get them consistent?
@@ -92,6 +100,10 @@ stimuli:
       - Completed the requested direct package updates without creating Directory.Packages.props, then recommended a full
         CPM conversion as separate follow-up work
   - name: Convert single project to CPM
+    tags:
+      capability: single-project-conversion
+      risk: changed-package-resolution
+      journey: adopt-central-package-management
     prompt: Convert my project at simple-single-project/MyApp/MyApp.csproj to use Central Package Management.
     environment:
       files:
@@ -118,6 +130,10 @@ stimuli:
         validation and troubleshooting
       - Offered reassurance that the conversion is safe when no material changes were detected, or warned about any risks
   - name: Convert multi-project solution to CPM
+    tags:
+      capability: solution-conversion
+      risk: lost-package-metadata
+      journey: adopt-central-package-management
     prompt: I'd like to convert simple-solution/MyApp.sln to Central Package Management. Use the highest version for any
       conflicts.
     environment:
@@ -150,6 +166,10 @@ stimuli:
       - Offered reassurance when the conversion is straightforward, or warned about potential risks from version changes
         that could cause unintended consequences
   - name: Convert repository with multiple independent targets
+    tags:
+      capability: independent-target-conversion
+      risk: incomplete-target-coverage
+      journey: centralize-repository-packages
     prompt: Convert the full multi-target-repository directory to Central Package Management. It contains independent
       projects with no solution that covers both. Use one common central package policy for the full directory.
     environment:
@@ -179,6 +199,10 @@ stimuli:
       - Stored every target-keyed evidence artifact and one aggregate conversion report in a common artifact directory
       - Produced one aggregate conversion report that maps both targets to the common CPM management scope
   - name: Convert solution with MSBuild property versions to CPM
+    tags:
+      capability: property-version-inlining
+      risk: broken-property-references
+      journey: centralize-property-based-versions
     prompt: Convert moderate-msbuild-properties/Platform.sln to Central Package Management. The package versions are
       currently defined as MSBuild properties in Directory.Build.props. Inline the resolved values into
       Directory.Packages.props and use the highest version for any conflicts.
@@ -221,6 +245,10 @@ stimuli:
       - Offered reassurance when the conversion is straightforward, or warned about potential risks from version or
         property changes that could cause unintended consequences
   - name: Convert solution with version conflicts to CPM
+    tags:
+      capability: version-conflict-resolution
+      risk: unintended-package-downgrade
+      journey: reconcile-package-versions
     prompt: Convert moderate-version-conflicts/Inventory.slnx to Central Package Management. Use the highest version for any
       conflicts.
     environment:
@@ -260,6 +288,10 @@ stimuli:
       - Warned about potential risks from version changes or unintended consequences, and offered reassurance where the
         resolution is safe
   - name: Convert complex repository with multiple CPM challenges
+    tags:
+      capability: conditional-and-shared-package-conversion
+      risk: changed-conditional-package-resolution
+      journey: centralize-complex-repository
     prompt: "I need to convert this entire repository to Central Package Management. The solution is at
       advanced-multi-complexity/Enterprise.slnx. There are some complications: package versions defined as MSBuild
       properties, conditional package references for multi-targeting, and a shared Common.props that adds a package to

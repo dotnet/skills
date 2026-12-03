@@ -16,6 +16,8 @@ import {
   findRetryGroups,
   isRetryableExecutorFailure,
   mergeRetryRecords,
+  retryBudgetDecision,
+  selectRetryGroups,
 } from "./retry-executor-timeouts.mjs";
 
 const evalFile = "tests/dotnet-diag/android-tombstone-symbolication/eval.yaml";
@@ -716,6 +718,173 @@ test("CLI never reuses stale retry output when the current invocation produces n
     assert.equal(summary.unresolvedSlotCount, 1);
     assert.deepEqual(summary.attempts[0].recoveredSlots, []);
     assert.deepEqual(summary.attempts[0].unresolvedSlots, ["timeout"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("selects whole evals by failed slots within the group budget", () => {
+  const group = (variant, evalFile, pendingSlotCount, trialSlotCount) => ({
+    variant,
+    evalFile,
+    pendingSlotCount,
+    trialSlotCount,
+  });
+  const groups = [
+    group("baseline", "a.yaml", 1, 10),
+    group("skilled", "a.yaml", 1, 10),
+    group("baseline", "b.yaml", 4, 20),
+    group("skilled", "c.yaml", 2, 30),
+    group("skilled", "d.yaml", 2, 5),
+  ];
+
+  const { selected, deferred } = selectRetryGroups(groups, 3);
+
+  assert.deepEqual(
+    selected.map((item) => `${item.variant}/${item.evalFile}`),
+    ["baseline/b.yaml", "skilled/d.yaml", "skilled/c.yaml"],
+  );
+  assert.deepEqual(
+    deferred.map((item) => `${item.variant}/${item.evalFile}`),
+    ["baseline/a.yaml", "skilled/a.yaml"],
+  );
+});
+
+function writeSucceedingFakeVally(path, logPath) {
+  writeFileSync(
+    path,
+    `import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+const args = process.argv.slice(2);
+const value = (name) => args[args.indexOf(name) + 1];
+const variant = value("--variant");
+const evalFile = value("--eval-filter");
+appendFileSync(${JSON.stringify(logPath)}, variant + "/" + evalFile + "\\n");
+const runDir = join(value("--output-dir"), "retry-run", variant);
+mkdirSync(runDir, { recursive: true });
+const original = readFileSync(join(process.env.TEST_RUN_DIR, variant, "results.jsonl"), "utf8")
+  .trim().split("\\n").map(JSON.parse)
+  .filter((record) => record.experiment.evalFile === evalFile)
+  .map((record) => ({ ...record, status: "success", error: undefined,
+    experiment: { evalFile, runId: "retry-run" } }));
+writeFileSync(join(runDir, "results.jsonl"), original.map(JSON.stringify).join("\\n") + "\\n");
+`,
+  );
+}
+
+function writeMultiEvalRun(runDir, failedEvalCount, healthySlotsPerEval) {
+  const records = [];
+  for (let evalIndex = 0; evalIndex < 4; evalIndex++) {
+    const evalPath = `tests/plugin/eval-${evalIndex}/eval.yaml`;
+    const failed = evalIndex < failedEvalCount;
+    for (let slot = 0; slot < healthySlotsPerEval + 1; slot++) {
+      records.push({
+        ...record({
+          status: failed && slot === 0 ? "error" : "success",
+          error: failed && slot === 0
+            ? "Session disconnected while waiting for a response"
+            : undefined,
+          shardKey: `eval-${evalIndex}-slot-${slot}`,
+        }),
+        experiment: { evalFile: evalPath, runId: "original-run" },
+      });
+    }
+  }
+  writeJsonl(join(runDir, "skilled", "results.jsonl"), records);
+}
+
+function runRetryCli(root, runDir, extraArgs) {
+  return spawnSync(
+    process.execPath,
+    [
+      retryScript,
+      "--experiment-file",
+      join(root, "experiment.yaml"),
+      "--experiment-dir",
+      runDir,
+      "--retry-output-dir",
+      join(root, "retry"),
+      "--summary",
+      join(root, "summary.json"),
+      "--vally",
+      `"${process.execPath}" "${join(root, "fake-vally.mjs")}"`,
+      ...extraArgs,
+    ],
+    { encoding: "utf8", env: { ...process.env, TEST_RUN_DIR: runDir } },
+  );
+}
+
+test("CLI recovers groups within the budget instead of skipping all of them", () => {
+  const root = mkdtempSync(join(tmpdir(), "vally-retry-budget-"));
+  try {
+    const runDir = join(root, "run");
+    const logPath = join(root, "calls.log");
+    writeMultiEvalRun(runDir, 4, 4);
+    writeSucceedingFakeVally(join(root, "fake-vally.mjs"), logPath);
+
+    const result = runRetryCli(root, runDir, ["--max-groups", "2"]);
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(readFileSync(logPath, "utf8").trim().split("\n").length, 2);
+    const summary = JSON.parse(readFileSync(join(root, "summary.json"), "utf8"));
+    assert.equal(summary.skippedReason, null);
+    assert.equal(summary.plannedGroupCount, 4);
+    assert.equal(summary.selectedGroupCount, 2);
+    assert.equal(summary.deferredGroups.length, 2);
+    assert.equal(summary.recoveredSlotCount, 2);
+    assert.equal(summary.unresolvedSlotCount, 2);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("CLI skips recovery as systemic only above the group budget and failed share", () => {
+  const root = mkdtempSync(join(tmpdir(), "vally-retry-systemic-"));
+  try {
+    const runDir = join(root, "run");
+    const logPath = join(root, "calls.log");
+    writeMultiEvalRun(runDir, 4, 0);
+    writeSucceedingFakeVally(join(root, "fake-vally.mjs"), logPath);
+
+    const result = runRetryCli(root, runDir, ["--max-groups", "2"]);
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.throws(() => readFileSync(logPath, "utf8"));
+    const summary = JSON.parse(readFileSync(join(root, "summary.json"), "utf8"));
+    assert.match(summary.skippedReason, /systemic/);
+    assert.equal(summary.attemptedRetryCount, 0);
+    assert.equal(summary.unresolvedSlotCount, 4);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a group that does not fit the budget is skipped, not a stop for all groups", () => {
+  const minute = 60_000;
+  // A took 25 minutes on its first pass; at minute 26 its second pass does not fit.
+  assert.equal(retryBudgetDecision(26 * minute, 25 * minute, 40 * minute), "skip");
+  // B took 1 minute and still fits in the remaining 14 minutes.
+  assert.equal(retryBudgetDecision(26 * minute, 1 * minute, 40 * minute), "run");
+  assert.equal(retryBudgetDecision(40 * minute, 0, 40 * minute), "stop");
+  assert.equal(retryBudgetDecision(90 * minute, 90 * minute, 0), "run");
+});
+
+test("CLI starts no retry pass after the time budget is spent", () => {
+  const root = mkdtempSync(join(tmpdir(), "vally-retry-time-budget-"));
+  try {
+    const runDir = join(root, "run");
+    const logPath = join(root, "calls.log");
+    writeMultiEvalRun(runDir, 1, 4);
+    writeSucceedingFakeVally(join(root, "fake-vally.mjs"), logPath);
+
+    const result = runRetryCli(root, runDir, ["--time-budget-minutes", "0.000001"]);
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.throws(() => readFileSync(logPath, "utf8"));
+    const summary = JSON.parse(readFileSync(join(root, "summary.json"), "utf8"));
+    assert.equal(summary.timeBudgetExhausted, true);
+    assert.equal(summary.attemptedRetryCount, 0);
+    assert.equal(summary.unresolvedSlotCount, 1);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
