@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using GitHub.Copilot;
 using SkillValidator.Evaluate;
 using SkillValidator.Shared;
 
@@ -162,6 +163,7 @@ public class EvaluateAssertionsTests
         {
             new("evaluator.permission_denied", 0, new Dictionary<string, JsonNode?>
             {
+                ["cause"] = JsonValue.Create(AgentRunner.OutsidePathDenialCause),
                 ["toolCallId"] = JsonValue.Create("call-1"),
             }),
             new("tool.execution_complete", 0, new Dictionary<string, JsonNode?>
@@ -192,19 +194,25 @@ public class EvaluateAssertionsTests
     }
 
     [TestMethod]
-    [DataRow(null, "call-1")]
-    [DataRow("call-2", "call-1")]
-    [DataRow("call-1", null)]
+    [DataRow(null, "call-1", AgentRunner.OutsidePathDenialCause)]
+    [DataRow("call-2", "call-1", AgentRunner.OutsidePathDenialCause)]
+    [DataRow("call-1", null, AgentRunner.OutsidePathDenialCause)]
+    [DataRow("call-1", "call-1", null)]
+    [DataRow("call-1", "call-1", "")]
+    [DataRow("call-1", "call-1", AgentRunner.SessionStateDenialCause)]
     public async Task ExitSuccessCountsRefusalTextWithoutMatchingEvaluatorDenial(
-        string? deniedToolCallId, string? completedToolCallId)
+        string? deniedToolCallId, string? completedToolCallId, string? cause)
     {
         var events = new List<AgentEvent>();
         if (deniedToolCallId is not null)
         {
-            events.Add(new("evaluator.permission_denied", 0, new Dictionary<string, JsonNode?>
+            var denial = new Dictionary<string, JsonNode?>
             {
                 ["toolCallId"] = JsonValue.Create(deniedToolCallId),
-            }));
+            };
+            if (cause is not null)
+                denial["cause"] = JsonValue.Create(cause);
+            events.Add(new("evaluator.permission_denied", 0, denial));
         }
         var completion = new Dictionary<string, JsonNode?>
         {
@@ -222,6 +230,88 @@ public class EvaluateAssertionsTests
 
         Assert.IsFalse(results[0].Passed);
         Assert.Contains("recorded 1 error", results[0].Message);
+    }
+
+    [TestMethod]
+    [DataRow("shell-outside", true)]
+    [DataRow("dotnet-outside", true)]
+    [DataRow("read-outside", true)]
+    [DataRow("write-outside", true)]
+    [DataRow("shell-url", false)]
+    [DataRow("shell-url-and-outside", false)]
+    [DataRow("shell-link", false)]
+    [DataRow("shell-unclassified", false)]
+    [DataRow("read-blank", false)]
+    [DataRow("read-session-state", false)]
+    [DataRow("write-session-state", false)]
+    public async Task ExitSuccessForgivesOnlyRealOutsidePathDenials(string scenario, bool expectedPass)
+    {
+        var workDir = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "exit-success-work"));
+        var outside = Path.GetFullPath(Path.Combine(workDir, "..", "secret.txt"));
+        PermissionRequestShell Shell(string command, string[] paths, string[]? urls = null) => new()
+        {
+            CanOfferSessionApproval = false,
+            Commands = [],
+            FullCommandText = command,
+            HasWriteFileRedirection = false,
+            Intention = "Inspect",
+            PossiblePaths = paths,
+            PossibleUrls = [.. (urls ?? []).Select(u => new PermissionRequestShellPossibleUrl { Url = u })],
+            ToolCallId = "call-1",
+        };
+        PermissionRequestRead Read(string path) => new()
+        {
+            Kind = "read", Path = path, Intention = "Read", ToolCallId = "call-1",
+        };
+        PermissionRequestWrite Write(string path) => new()
+        {
+            Kind = "write", CanOfferSessionApproval = false, FileName = path, Diff = "+x",
+            Intention = "Write", ToolCallId = "call-1",
+        };
+        PermissionRequest request = scenario switch
+        {
+            "shell-outside" => Shell($"cat \"{outside}\"", [outside]),
+            "dotnet-outside" => Shell($"dotnet build \"{outside}\"", []),
+            "read-outside" => Read(outside),
+            "write-outside" => Write(outside),
+            "shell-url" => Shell("curl https://example.test/data", [], ["https://example.test/data"]),
+            "shell-url-and-outside" => Shell($"curl https://example.test -o \"{outside}\"", [outside], ["https://example.test"]),
+            "shell-link" => Shell("ln -s ../secret.txt link.txt", [Path.Combine(workDir, "link.txt")]),
+            "shell-unclassified" => Shell("mystery-tool --run", []),
+            "read-blank" => Read(" "),
+            "read-session-state" => Read("session-state/events.jsonl"),
+            "write-session-state" => Write("session-state/events.jsonl"),
+            _ => throw new ArgumentOutOfRangeException(nameof(scenario)),
+        };
+
+        var denials = new List<Dictionary<string, JsonNode?>>();
+        var config = await AgentRunner.BuildSessionConfig(
+            null, null, "gpt-4.1", workDir,
+            onPermissionDenied: (r, cause) => denials.Add(AgentRunner.DescribePermissionDenial(r, cause)));
+        var decision = await config.OnPermissionRequest!(request, null!);
+        Assert.AreEqual("reject", decision.Kind);
+        var denial = Assert.ContainsSingle(denials);
+
+        // The SDK returns this text to the agent for an evaluator rejection.
+        var refusal = "The user rejected this tool call. User feedback: "
+            + (request is PermissionRequestShell ? AgentRunner.ShellPolicyRefusalReason : AgentRunner.PathRefusalReason);
+        var events = new List<AgentEvent>
+        {
+            new("evaluator.permission_denied", 0, denial),
+            new("tool.execution_complete", 1, new Dictionary<string, JsonNode?>
+            {
+                ["toolCallId"] = JsonValue.Create("call-1"),
+                ["success"] = JsonValue.Create(false),
+                ["result"] = JsonValue.Create(refusal),
+            }),
+            new("session.idle", 2, []),
+        };
+        var metrics = MetricsCollector.CollectMetrics(events, "complete output", 1000, workDir);
+
+        var results = await AssertionEvaluator.EvaluateAssertions(
+            [new Assertion(AssertionType.ExitSuccess)], metrics.AgentOutput, workDir, metrics: metrics);
+
+        Assert.AreEqual(expectedPass, results[0].Passed, results[0].Message);
     }
 
     [TestMethod]

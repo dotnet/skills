@@ -780,7 +780,7 @@ public class BuildSessionConfigTests
         var workDir = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "work"));
         var deniedRequests = new List<PermissionRequest>();
         var config = await AgentRunner.BuildSessionConfig(
-            null, null, "gpt-4.1", workDir, onPermissionDenied: deniedRequests.Add);
+            null, null, "gpt-4.1", workDir, onPermissionDenied: (r, _) => deniedRequests.Add(r));
         var path = Path.Combine(workDir, "RecordTests.cs");
         var view = new PreToolUseHookInput
         {
@@ -833,9 +833,10 @@ public class BuildSessionConfigTests
         var data = new JsonObject(Assert.ContainsSingle(denials));
         Assert.AreEqual(AgentRunner.HookPathDenialRequestType, (string?)data["requestType"]);
         Assert.AreEqual("call-hook", (string?)data["toolCallId"]);
+        Assert.AreEqual(AgentRunner.OutsidePathDenialCause, (string?)data["cause"]);
         Assert.AreEqual(outside, (string?)data["paths"]![0]);
         CollectionAssert.AreEquivalent(
-            new[] { "requestType", "toolCallId", "paths" },
+            new[] { "requestType", "cause", "toolCallId", "paths" },
             data.Select(p => p.Key).ToArray());
     }
 
@@ -886,20 +887,21 @@ public class BuildSessionConfigTests
             ToolCallId = "call-2",
         };
 
-        var shellData = new JsonObject(AgentRunner.DescribePermissionDenial(shell));
-        var writeData = new JsonObject(AgentRunner.DescribePermissionDenial(write));
+        var shellData = new JsonObject(AgentRunner.DescribePermissionDenial(shell, AgentRunner.NetworkDenialCause));
+        var writeData = new JsonObject(AgentRunner.DescribePermissionDenial(write, AgentRunner.OutsidePathDenialCause));
 
         Assert.DoesNotContain(secret, shellData.ToJsonString());
         Assert.DoesNotContain(secret, writeData.ToJsonString());
         Assert.AreEqual("call-1", (string?)shellData["toolCallId"]);
+        Assert.AreEqual(AgentRunner.NetworkDenialCause, (string?)shellData["cause"]);
         Assert.AreEqual("/tmp/out", (string?)shellData["paths"]![0]);
         Assert.AreEqual(1, (int)shellData["urlCount"]!);
         Assert.AreEqual("/tmp/out.txt", (string?)writeData["paths"]![0]);
         CollectionAssert.AreEquivalent(
-            new[] { "requestType", "toolCallId", "paths", "urlCount" },
+            new[] { "requestType", "cause", "toolCallId", "paths", "urlCount" },
             shellData.Select(p => p.Key).ToArray());
         CollectionAssert.AreEquivalent(
-            new[] { "requestType", "toolCallId", "paths" },
+            new[] { "requestType", "cause", "toolCallId", "paths" },
             writeData.Select(p => p.Key).ToArray());
 
         var url = new PermissionRequestUrl
@@ -909,11 +911,11 @@ public class BuildSessionConfigTests
             Intention = $"Fetch {secret}",
             ToolCallId = "call-3",
         };
-        var urlData = new JsonObject(AgentRunner.DescribePermissionDenial(url));
+        var urlData = new JsonObject(AgentRunner.DescribePermissionDenial(url, AgentRunner.NetworkDenialCause));
         Assert.DoesNotContain(secret, urlData.ToJsonString());
         Assert.AreEqual("call-3", (string?)urlData["toolCallId"]);
         CollectionAssert.AreEquivalent(
-            new[] { "requestType", "toolCallId" },
+            new[] { "requestType", "cause", "toolCallId" },
             urlData.Select(p => p.Key).ToArray());
     }
 

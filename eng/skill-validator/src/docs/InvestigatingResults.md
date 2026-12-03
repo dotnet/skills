@@ -21,17 +21,21 @@
 
 `exit-success` requires nonempty output, `session.idle`, no timeout, and no
 terminal errors. A failed tool call does not by itself fail this assertion when
-the session completes and its result is exactly one of these evaluator path or
-shell-policy refusals:
+the session completes, its result is exactly one of these evaluator refusal texts:
 `The user rejected this tool call. User feedback: Path outside allowed directories, network access requested, or command not allowlisted`,
 `The user rejected this tool call. User feedback: Path outside allowed directories`,
 or `Denied by preToolUse hook: Path outside allowed directories`, and an
-`evaluator.permission_denied` event has the same `toolCallId`. A matching
-result text without a matching denial event (for example, a tool that returns
-the same text, or an artifact without `toolCallId`) still fails it.
-All other refusals (network, MCP, `deny_shell`, offline read-only, session-state,
-self-delegation, unsupported requests) and other failed tool calls, such as a
-missing path or invalid tool input, still fail it. Nonzero shell exits are reported as successful tool
+`evaluator.permission_denied` event has the same `toolCallId` and
+`cause: "outside-path"`. These refusal texts are shared with other causes, so the
+recorded cause decides. A matching result text without a matching outside-path
+denial event (for example, a tool that returns the same text, an artifact without
+`toolCallId` or `cause`, or a denial with another cause) still fails it.
+All other refusals (shell network URLs, filesystem-link creation, unclassified
+pathless shell commands, blank or session-state file paths, URL requests, MCP,
+`deny_shell`, offline read-only, self-delegation, unsupported requests) and other
+failed tool calls, such as a missing path or invalid tool input, still fail it.
+A shell command that has both a URL and an outside path is recorded as `network`.
+Nonzero shell exits are reported as successful tool
 calls, so they do not fail it. `RunMetrics.errorCount` retains
 all failures for diagnosis; this exception does not change content assertions.
 
@@ -39,12 +43,16 @@ Shell path checks allow only the exact null-device name (`/dev/null` on Unix,
 case-insensitive `NUL` on Windows) outside the normal directory checks. This
 exception does not apply to file tools, other device paths, network requests,
 link creation, or explicit shell-denial policies. Each typed permission denial
-is saved as `evaluator.permission_denied` with only the request type, `toolCallId`,
+is saved as `evaluator.permission_denied` with only the request type, the denial
+`cause`, `toolCallId`,
 the checked paths (shell `possiblePaths`, read `path`, or write `fileName`; at most
 20; shell paths can be empty when the SDK supplies none), and for shell requests a
-`urlCount`. URL and MCP denials record only the request type and `toolCallId`.
+`urlCount`. URL and MCP denials record only the request type, `cause`, and `toolCallId`.
+`cause` is one of `outside-path`, `network`, `filesystem-link`,
+`unclassified-command`, `blank-path`, `session-state`, `deny-shell`,
+`offline-read-only`, `mcp-not-allowed`, or `unsupported-request`.
 preToolUse hook path denials are saved with request type `PreToolUsePathDenial`,
-`toolCallId`, and the checked tool-argument paths (at most 20). Command text, intention, URL values, and
+`cause: "outside-path"`, `toolCallId`, and the checked tool-argument paths (at most 20). Command text, intention, URL values, and
 file contents/diffs are never recorded because these artifacts are published and
 those fields can contain credentials. The work directory is in `metrics.workDir`.
 Denied paths are written to the console log only in verbose runs.

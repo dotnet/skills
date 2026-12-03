@@ -279,10 +279,10 @@ public static class AssertionEvaluator
         }
     }
 
-    // Exact tool results the SDK produces when the evaluator refuses a call for its
-    // shell policy or a path outside the work area; the agent sees the refusal and
-    // can recover. Other refusals (network, MCP, deny-all-shell, read-only workflow
-    // inputs, session state, self-delegation) still count as errors.
+    // Exact tool results the SDK produces when the evaluator refuses a call for a path
+    // outside the work area; the agent sees the refusal and can recover. These texts are
+    // shared with other causes, so the matching denial event must also record the
+    // outside-path cause. Other refusals still count as errors.
     private static readonly HashSet<string> RecoverablePermissionRefusals = new(StringComparer.Ordinal)
     {
         "The user rejected this tool call. User feedback: " + AgentRunner.ShellPolicyRefusalReason,
@@ -297,10 +297,16 @@ public static class AssertionEvaluator
     {
         var hasOutput = agentOutput.Length > 0;
         var idleIndex = metrics?.Events?.FindLastIndex(evt => evt.Type == "session.idle") ?? -1;
-        // A refusal text counts only when the evaluator itself recorded a denial for the
-        // same tool call, so a tool that returns the same text is not exempted.
+        // A refusal text counts only when the evaluator itself recorded an outside-path
+        // denial for the same tool call. A tool that returns the same text, or a denial for
+        // another cause (network, filesystem link, unclassified command, blank path, session
+        // state) that shares the refusal text, is not exempted.
         var deniedToolCallIds = metrics?.Events?
-            .Where(evt => evt.Type == "evaluator.permission_denied")
+            .Where(evt => evt.Type == "evaluator.permission_denied"
+                && evt.Data.TryGetValue("cause", out var cause)
+                && cause is System.Text.Json.Nodes.JsonValue causeValue
+                && causeValue.TryGetValue<string>(out var causeText)
+                && causeText == AgentRunner.OutsidePathDenialCause)
             .Select(evt => ToolCallIdOf(evt))
             .Where(id => id is not null)
             .ToHashSet(StringComparer.Ordinal) ?? [];
