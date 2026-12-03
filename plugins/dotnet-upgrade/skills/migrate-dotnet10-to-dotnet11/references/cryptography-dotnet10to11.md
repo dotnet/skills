@@ -40,7 +40,7 @@ This change only affects macOS. DSA continues to work on Windows and Linux (thou
 
 **Fix:** If using mTLS where client certificates rely on AIA URLs for intermediate CAs, either:
 - Have clients send the full chain including intermediates
-- Supply the missing intermediates on the server, through `X509ChainPolicy.ExtraStore` in the server's chain policy or the machine's intermediate certificate store. For a private root, use `TrustMode = X509ChainTrustMode.CustomRootTrust` with `CustomTrustStore`.
+- Supply the missing intermediates on the server, through the machine's intermediate certificate store or `ExtraStore` on a custom `X509ChainPolicy`. When you supply a custom policy, set `DisableCertificateDownloads = true` to keep the .NET 11 default; a new `X509ChainPolicy` has downloads enabled. For a private root, use `TrustMode = X509ChainTrustMode.CustomRootTrust` with `CustomTrustStore`.
 - Only as a last resort (not recommended, because it is a performance and security risk): set `SslServerAuthenticationOptions.CertificateChainPolicy` to a custom `X509ChainPolicy` with `DisableCertificateDownloads = false`
 
 Source: https://github.com/dotnet/runtime/pull/125049

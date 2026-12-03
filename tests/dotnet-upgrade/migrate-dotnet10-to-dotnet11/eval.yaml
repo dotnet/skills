@@ -356,7 +356,7 @@ stimuli:
     rubric:
       - Explains AIA certificate downloads are now disabled by default during client-certificate validation
       - Recommends having clients send intermediates or supplying them on the server (for example through the
-        chain policy's ExtraStore)
+        chain policy's ExtraStore, with DisableCertificateDownloads = true on a custom policy)
       - If it mentions re-enabling AIA downloads, presents that as a last resort that is not recommended, not as
         an equal option
   - name: Money code with double to decimal conversions and Math.Round

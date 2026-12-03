@@ -63,7 +63,7 @@ When such a conversion is a compile-time constant, a compiler from the .NET 11 S
   ```
 
   Do not use `"G15"` for a `float` source: `14.1f` was `14.1` in .NET 10, but `14.1f.ToString("G15")` is `14.1000003814697`.
-- Update tests and serialized expected values that encoded the old result. There is no compatibility switch.
+- Update tests and serialized expected values that encoded the old result only when adopting the new result is intentional. For business-sensitive values (amounts, rates, stored or exchanged data), the old result may be the contract: confirm with the user, and preserve it with the conversion above instead of changing the expected values. There is no compatibility switch.
 
 Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/decimal-biginteger-floating-point-conversions
 
@@ -71,7 +71,7 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-librari
 
 **Impact: Low–Medium.** `Math.Round(value, digits)` and `MathF.Round(value, digits)` no longer compute `Round(value * 10^digits) / 10^digits`. They return the correctly rounded result of the exact value, and accept any non-negative `digits`. For example, `Math.Round(655.925, 2, MidpointRounding.AwayFromZero)` returned `655.93` and now returns `655.92`, because the `double` value is slightly below the midpoint. `Math.Round(1.5, 16)` used to throw and now returns `1.5`.
 
-**Fix:** Review this together with the decimal conversion change. Use `decimal` (and `decimal.Round`) for currency, and update tests that expected the old results. There is no compatibility switch.
+**Fix:** Review this together with the decimal conversion change. Use `decimal` (and `decimal.Round`) for currency. Update tests that expected the old results only when the new result is the intended one. There is no compatibility switch.
 
 Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/math-round-digits
 
