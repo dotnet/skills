@@ -160,8 +160,13 @@ public class EvaluateAssertionsTests
     {
         var events = new List<AgentEvent>
         {
+            new("evaluator.permission_denied", 0, new Dictionary<string, JsonNode?>
+            {
+                ["toolCallId"] = JsonValue.Create("call-1"),
+            }),
             new("tool.execution_complete", 0, new Dictionary<string, JsonNode?>
             {
+                ["toolCallId"] = JsonValue.Create("call-1"),
                 ["success"] = JsonValue.Create(false),
                 ["result"] = JsonValue.Create(refusal),
             }),
@@ -184,6 +189,39 @@ public class EvaluateAssertionsTests
 
         Assert.AreEqual(expectedPass, results[0].Passed);
         Assert.AreEqual(1 + (commandFailed ? 1 : 0) + (fatalError ? 1 : 0), metrics.ErrorCount);
+    }
+
+    [TestMethod]
+    [DataRow(null, "call-1")]
+    [DataRow("call-2", "call-1")]
+    [DataRow("call-1", null)]
+    public async Task ExitSuccessCountsRefusalTextWithoutMatchingEvaluatorDenial(
+        string? deniedToolCallId, string? completedToolCallId)
+    {
+        var events = new List<AgentEvent>();
+        if (deniedToolCallId is not null)
+        {
+            events.Add(new("evaluator.permission_denied", 0, new Dictionary<string, JsonNode?>
+            {
+                ["toolCallId"] = JsonValue.Create(deniedToolCallId),
+            }));
+        }
+        var completion = new Dictionary<string, JsonNode?>
+        {
+            ["success"] = JsonValue.Create(false),
+            ["result"] = JsonValue.Create(HookRefusal),
+        };
+        if (completedToolCallId is not null)
+            completion["toolCallId"] = JsonValue.Create(completedToolCallId);
+        events.Add(new("tool.execution_complete", 1, completion));
+        events.Add(new("session.idle", 2, []));
+        var metrics = MetricsCollector.CollectMetrics(events, "complete output", 1000, WorkDir);
+
+        var results = await AssertionEvaluator.EvaluateAssertions(
+            [new Assertion(AssertionType.ExitSuccess)], metrics.AgentOutput, WorkDir, metrics: metrics);
+
+        Assert.IsFalse(results[0].Passed);
+        Assert.Contains("recorded 1 error", results[0].Message);
     }
 
     [TestMethod]

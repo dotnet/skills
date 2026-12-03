@@ -398,12 +398,23 @@ public static class AgentRunner
 
     // Published with evaluation artifacts: keep only path/count metadata. Command text,
     // intention, URLs, and file contents can carry credentials, so they are never recorded.
+    private static JsonArray ToDeniedPathArray(IEnumerable<string?>? paths) =>
+        new((paths ?? []).Where(p => !string.IsNullOrEmpty(p)).Take(20)
+            .Select(p => (JsonNode?)JsonValue.Create(p)).ToArray());
+
+    internal const string HookPathDenialRequestType = "PreToolUsePathDenial";
+
+    internal static Dictionary<string, JsonNode?> DescribeHookPathDenial(string? toolCallId, IEnumerable<string> paths) =>
+        new()
+        {
+            ["requestType"] = JsonValue.Create(HookPathDenialRequestType),
+            ["toolCallId"] = JsonValue.Create(toolCallId),
+            ["paths"] = ToDeniedPathArray(paths),
+        };
+
     internal static Dictionary<string, JsonNode?> DescribePermissionDenial(PermissionRequest request)
     {
-        const int MaxPaths = 20;
-        static JsonArray ToArray(IEnumerable<string?>? paths) =>
-            new((paths ?? []).Where(p => !string.IsNullOrEmpty(p)).Take(MaxPaths)
-                .Select(p => (JsonNode?)JsonValue.Create(p)).ToArray());
+        static JsonArray ToArray(IEnumerable<string?>? paths) => ToDeniedPathArray(paths);
 
         var data = new Dictionary<string, JsonNode?>
         {
@@ -643,7 +654,8 @@ public static class AgentRunner
         Action<string?>? onShellDenied = null,
         bool selectAgentAsPrimary = false,
         bool offlineWorkflow = false,
-        Action<PermissionRequest>? onPermissionDenied = null)
+        Action<PermissionRequest>? onPermissionDenied = null,
+        Action<Dictionary<string, JsonNode?>>? onHookPathDenied = null)
     {
         denyShell |= offlineWorkflow;
         // Runtime guard: Skill and Agent are mutually exclusive targets.
@@ -909,7 +921,7 @@ public static class AgentRunner
                 var decision = DecidePermissionRequest(
                     request,
                     workDir,
-                    log,
+                    verbose ? log : null,
                     runLabel,
                     additionalAllowedDirs,
                     sdkMcp,
@@ -989,6 +1001,8 @@ public static class AgentRunner
                                 "Offline workflow inputs and resources are read-only; only result.json may be written",
                         });
                     }
+                    if (!allowed)
+                        onHookPathDenied?.Invoke(DescribeHookPathDenial(input.ToolCallId, reqPaths));
                     return Task.FromResult<PreToolUseHookOutput?>(new PreToolUseHookOutput
                     {
                         PermissionDecision = allowed ? "allow" : "deny",
@@ -1212,6 +1226,12 @@ public static class AgentRunner
                         eventBuffer.Record("evaluator.permission_denied", (agentEvent, _) =>
                         {
                             foreach (var (key, value) in DescribePermissionDenial(request))
+                                agentEvent.Data[key] = value;
+                        }),
+                    onHookPathDenied: denial =>
+                        eventBuffer.Record("evaluator.permission_denied", (agentEvent, _) =>
+                        {
+                            foreach (var (key, value) in denial)
                                 agentEvent.Data[key] = value;
                         })));
 

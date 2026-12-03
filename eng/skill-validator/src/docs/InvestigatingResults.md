@@ -25,7 +25,10 @@ the session completes and its result is exactly one of these evaluator path or
 shell-policy refusals:
 `The user rejected this tool call. User feedback: Path outside allowed directories, network access requested, or command not allowlisted`,
 `The user rejected this tool call. User feedback: Path outside allowed directories`,
-or `Denied by preToolUse hook: Path outside allowed directories`.
+or `Denied by preToolUse hook: Path outside allowed directories`, and an
+`evaluator.permission_denied` event has the same `toolCallId`. A matching
+result text without a matching denial event (for example, a tool that returns
+the same text, or an artifact without `toolCallId`) still fails it.
 All other refusals (network, MCP, `deny_shell`, offline read-only, session-state,
 self-delegation, unsupported requests) and other failed tool calls, such as a
 missing path or invalid tool input, still fail it. Nonzero shell exits are reported as successful tool
@@ -39,9 +42,12 @@ link creation, or explicit shell-denial policies. Each typed permission denial
 is saved as `evaluator.permission_denied` with only the request type, `toolCallId`,
 the checked paths (shell `possiblePaths`, read `path`, or write `fileName`; at most
 20; shell paths can be empty when the SDK supplies none), and for shell requests a
-`urlCount`. URL and MCP denials record only the request type and `toolCallId`. Command text, intention, URL values, and
+`urlCount`. URL and MCP denials record only the request type and `toolCallId`.
+preToolUse hook path denials are saved with request type `PreToolUsePathDenial`,
+`toolCallId`, and the checked tool-argument paths (at most 20). Command text, intention, URL values, and
 file contents/diffs are never recorded because these artifacts are published and
 those fields can contain credentials. The work directory is in `metrics.workDir`.
+Denied paths are written to the console log only in verbose runs.
 Use these events to distinguish a real
 outside-path request from missing or incorrect SDK shell-path metadata, including
 when the originating tool is `view`. Old artifacts do not contain this metadata;

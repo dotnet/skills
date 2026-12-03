@@ -297,13 +297,22 @@ public static class AssertionEvaluator
     {
         var hasOutput = agentOutput.Length > 0;
         var idleIndex = metrics?.Events?.FindLastIndex(evt => evt.Type == "session.idle") ?? -1;
+        // A refusal text counts only when the evaluator itself recorded a denial for the
+        // same tool call, so a tool that returns the same text is not exempted.
+        var deniedToolCallIds = metrics?.Events?
+            .Where(evt => evt.Type == "evaluator.permission_denied")
+            .Select(evt => ToolCallIdOf(evt))
+            .Where(id => id is not null)
+            .ToHashSet(StringComparer.Ordinal) ?? [];
         var permissionRefusals = metrics?.Events?.Take(idleIndex).Count(evt =>
             evt.Type == "tool.execution_complete"
             && evt.Data.TryGetValue("success", out var successValue)
             && successValue?.ToString() == "false"
             && evt.Data.TryGetValue("result", out var result)
             && result?.ToString() is { } text
-            && RecoverablePermissionRefusals.Contains(text)) ?? 0;
+            && RecoverablePermissionRefusals.Contains(text)
+            && ToolCallIdOf(evt) is { } toolCallId
+            && deniedToolCallIds.Contains(toolCallId)) ?? 0;
         var errors = Math.Max(0, (metrics?.ErrorCount ?? 0) - permissionRefusals);
         var terminalError = metrics?.TerminalErrorCount > 0
             || metrics?.Events?.Any(evt => evt.Type is "session.error" or "runner.error") == true;
@@ -321,6 +330,14 @@ public static class AssertionEvaluator
             : errors > 0 ? $"Agent produced output but recorded {errors} error(s)"
             : "Agent produced output but did not reach session.idle");
     }
+
+    private static string? ToolCallIdOf(AgentEvent evt) =>
+        evt.Data.TryGetValue("toolCallId", out var id)
+        && id is System.Text.Json.Nodes.JsonValue value
+        && value.TryGetValue<string>(out var text)
+        && text.Length > 0
+            ? text
+            : null;
 
     private const int MaxOutputLength = 4096;
 

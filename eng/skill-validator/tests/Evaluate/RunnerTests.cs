@@ -814,6 +814,53 @@ public class BuildSessionConfigTests
     }
 
     [TestMethod]
+    public async Task HookPathDenialRecordsToolCallIdAndPaths()
+    {
+        var workDir = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "work"));
+        var outside = Path.GetFullPath(Path.Combine(workDir, "..", "secret.txt"));
+        var denials = new List<Dictionary<string, JsonNode?>>();
+        var config = await AgentRunner.BuildSessionConfig(
+            null, null, "gpt-4.1", workDir, onHookPathDenied: denials.Add);
+        var view = new PreToolUseHookInput
+        {
+            ToolName = "view",
+            ToolCallId = "call-hook",
+            ToolArgs = JsonDocument.Parse(JsonSerializer.Serialize(new { path = outside })).RootElement,
+        };
+
+        Assert.AreEqual("deny", (await config.Hooks!.OnPreToolUse!(view, null!))!.PermissionDecision);
+
+        var data = new JsonObject(Assert.ContainsSingle(denials));
+        Assert.AreEqual(AgentRunner.HookPathDenialRequestType, (string?)data["requestType"]);
+        Assert.AreEqual("call-hook", (string?)data["toolCallId"]);
+        Assert.AreEqual(outside, (string?)data["paths"]![0]);
+        CollectionAssert.AreEquivalent(
+            new[] { "requestType", "toolCallId", "paths" },
+            data.Select(p => p.Key).ToArray());
+    }
+
+    [TestMethod]
+    [DataRow(false, 0)]
+    [DataRow(true, 1)]
+    public async Task PermissionHandlerLogsDeniedPathsOnlyWhenVerbose(bool verbose, int expectedLogs)
+    {
+        var workDir = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "work"));
+        var logs = new List<string>();
+        var config = await AgentRunner.BuildSessionConfig(
+            null, null, "gpt-4.1", workDir, log: logs.Add, verbose: verbose);
+        var read = new PermissionRequestRead
+        {
+            Kind = "read",
+            Path = Path.GetFullPath(Path.Combine(workDir, "..", "secret.txt")),
+            Intention = "Read",
+            ToolCallId = "call-read",
+        };
+
+        Assert.AreEqual("reject", (await config.OnPermissionRequest!(read, null!)).Kind);
+        Assert.HasCount(expectedLogs, logs.Where(l => l.Contains("secret.txt", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
     public void PermissionDenialRecordOmitsCommandTextUrlsAndContents()
     {
         const string secret = "ghp_SECRETTOKENVALUE1234567890";
