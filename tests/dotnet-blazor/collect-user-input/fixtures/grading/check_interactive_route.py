@@ -10,12 +10,14 @@ InputFile's OnChange can never run. Markers in <head> (for example an interactiv
 HeadOutlet) and interactive siblings do not count. This proves an interactive render marker
 only; it does not open a browser or exercise the SignalR circuit.
 
-When the response has no file input but has a non-prerendered interactive component in
-<body> (for example `prerender: false`), the server marker does not identify its component.
-The grader then also requires a source-level mode for the route: `@rendermode` (or a
-render-mode attribute) on the page that declares it, or a `@rendermode` on <Routes>. This rejects a static page that hides
-InputFile next to an unrelated non-prerendered component, and keeps valid `prerender: false`
-pages. Limit: a <Routes> mode expression that evaluates to null for this route still passes.
+When the response has no file input but has an interactive component marker in <body> (for
+example `prerender: false`, or a page that shows the input only after first render), the marker
+does not identify its component.
+The grader then passes only when the source proves the route's mode: a literal interactive
+`@rendermode` on the routed page, or a literal interactive `@rendermode` on <Routes> in the
+root component that `MapRazorComponents<T>` maps. Comments are ignored. Any other mode
+expression (a field, a conditional, a custom attribute) can be null or static, so it fails as
+unproven. This conservative rule can fail a valid page that uses such an expression.
 """
 
 import json
@@ -90,24 +92,39 @@ def source_files(suffix):
                     yield path, f.read()
 
 
+def strip_comments(text):
+    return re.sub(r"@\*.*?\*@|<!--.*?-->", "", text, flags=re.S)
+
+
+# Only a literal interactive mode is accepted. Any other expression (a field, a conditional,
+# a custom attribute) can be null or static for this route, so it counts as unproven.
+LITERAL_MODE = (r"(?:[\w.]*\.)?Interactive(?:Server|WebAssembly|Auto)"
+                r"|new\s+(?:[\w.]*\.)?Interactive(?:Server|WebAssembly|Auto)RenderMode\s*\([^()]*\)")
+
+
 def route_has_source_render_mode(route):
-    """Return (ok, reason) from source: the routed page or <Routes> declares a render mode."""
+    """Return (ok, reason). ok only when source proves a literal interactive mode for the route:
+    on the routed page, or on <Routes> in the root component that MapRazorComponents<T> maps."""
     quoted = re.escape(route.rstrip("/") or "/")
-    page_re = re.compile(r'^\s*@page\s+"' + quoted + r'/?(?:[{"]|$)', re.I | re.M)
-    attr_re = re.compile(r'\[\s*Route\s*\(\s*"' + quoted + r'/?(?:[{"])', re.I)
-    mode_re = re.compile(r"^\s*@rendermode\s+\S|\[\s*(?:[\w.]+\.)?RenderMode\w+", re.M)
-    routes_re = re.compile(r"<Routes\b[^>]*@rendermode\s*=", re.S)
-    razor = dict(source_files(".razor"))
-    code = dict(source_files(".razor.cs"))
+    page_re = re.compile(r'^\s*@page\s+"' + quoted + r'/?"', re.I | re.M)
+    page_mode_re = re.compile(r"^\s*@rendermode\s+(?:@\(\s*)?(?:" + LITERAL_MODE + r")\s*\)?\s*$", re.M)
+    routes_re = re.compile(r'<Routes\b[^>]*?@rendermode\s*=\s*"\s*(?:@\(\s*)?(?:' + LITERAL_MODE
+                           + r')\s*\)?\s*"', re.S)
+    razor = {p: strip_comments(t) for p, t in source_files(".razor")}
     pages = [p for p, text in razor.items() if page_re.search(text)]
-    pages += [p[:-3] for p, text in code.items() if attr_re.search(text) and p[:-3] in razor]
-    if not pages:
-        return False, f"no .razor page declares route {route}"
-    if any(mode_re.search(razor[p] + code.get(p + ".cs", "")) for p in pages):
-        return True, "the routed page declares a render mode"
-    if any(routes_re.search(text) for text in razor.values()):
-        return True, "<Routes> declares a render mode"
-    return False, "the routed page and <Routes> declare no render mode, so the page is static"
+    if len(pages) != 1:
+        return False, f"expected one .razor page with @page \"{route}\", found {len(pages)}"
+    if page_mode_re.search(razor[pages[0]]):
+        return True, "the routed page declares a literal interactive render mode"
+    roots = set()
+    for _, text in source_files(".cs"):
+        roots.update(re.findall(r"MapRazorComponents\s*<\s*(?:[\w.]*\.)?(\w+)\s*>", text))
+    root_files = [t for p, t in razor.items() if os.path.basename(p)[:-6] in roots]
+    if len(root_files) != 1:
+        return False, "could not identify one root component from MapRazorComponents<T>; mode unproven"
+    if routes_re.search(root_files[0]):
+        return True, "<Routes> in the root component declares a literal interactive render mode"
+    return False, "no literal interactive render mode on the routed page or on <Routes>; mode unproven"
 
 
 def file_input_is_interactive(html, route):
@@ -140,9 +157,9 @@ def file_input_is_interactive(html, route):
         return False, "no interactive Blazor component marker in the page body"
     inputs = [m.start() for m in re.finditer(r"<input\b[^>]*\btype=[\"']?file\b", html, re.I)]
     if not inputs:
-        if any(not prerendered for _, _, prerendered in spans):
+        if any(0 <= body <= s for s, _, _ in spans):
             ok, reason = route_has_source_render_mode(route)
-            return ok, "no prerendered file input; a non-prerendered component is in the body; " + reason
+            return ok, "no prerendered file input; an interactive component is in the body; " + reason
         return False, "no file input in the rendered page"
     if any(not any(s <= i < e for s, e, _ in spans) for i in inputs):
         return False, "file input renders outside every interactive component"
