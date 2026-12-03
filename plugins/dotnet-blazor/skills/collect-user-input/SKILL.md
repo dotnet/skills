@@ -358,7 +358,7 @@ When using raw `<form>` instead of `EditForm` in SSR, add the antiforgery token 
 `InputFile` works in **interactive modes only** — not in Static SSR.
 
 - `OpenReadStream` defaults to a **500 KB** maximum and throws above `maxAllowedSize`. Always pass your real limit.
-- `IBrowserFile.Size`, `Name`, and `ContentType` are client-supplied. Use them for friendly early messages, but rely on `maxAllowedSize` for enforcement and never use `Name` as a storage path.
+- `IBrowserFile.Size`, `Name`, and `ContentType` are client-supplied. Use them for friendly early messages, but rely on `maxAllowedSize` for enforcement and never use `Name` as a storage path. An extension check does not prove the file type: where the type matters, check the file signature (the first bytes, for example `%PDF-`) where the stream is consumed.
 - Stream to the destination (`CopyToAsync` to a `FileStream`, blob client, or service). Don't buffer the whole file in a `MemoryStream` or byte array.
 - Guard the upload handler against re-entry, catch service and stream failures, and keep the selection so the user can retry.
 
@@ -388,7 +388,7 @@ When using raw `<form>` instead of `EditForm` in SSR, add the antiforgery token 
         selectedFile = null;
         if (e.FileCount == 0) return; // selection cleared; e.File throws when no file is supplied
         var file = e.File;
-        if (!file.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+        if (!file.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) // friendly check only; verify the signature where the stream is read
             error = "Select a PDF file.";
         else if (file.Size > MaxFileSize)
             error = "The file must be 5 MB or smaller.";
