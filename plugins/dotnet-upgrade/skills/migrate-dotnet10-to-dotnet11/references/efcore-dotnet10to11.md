@@ -84,8 +84,10 @@ Source: https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-11.0/break
 **Fix:** If the app uses `ActiveDirectoryDefault`, `ActiveDirectoryInteractive`, `ActiveDirectoryManagedIdentity`, or `ActiveDirectoryServicePrincipal`, add:
 
 ```xml
-<PackageReference Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="7.0.0" />
+<PackageReference Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="1.0.0" />
 ```
+
+The extension package is versioned separately from `Microsoft.Data.SqlClient`, and not every SqlClient version has a matching one (there is no 7.0.0). Use a published version that is compatible with the SqlClient version in use; a version that does not exist resolves to a higher one with NU1603.
 
 `SqlAuthenticationMethod.ActiveDirectoryPassword` is obsolete; move to `ActiveDirectoryDefault` or `ActiveDirectoryInteractive`.
 

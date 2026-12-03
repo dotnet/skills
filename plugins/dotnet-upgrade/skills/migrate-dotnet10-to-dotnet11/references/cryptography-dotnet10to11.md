@@ -16,33 +16,32 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/cryptography
 
 ### DSA removed from macOS
 
-**Impact: Medium (macOS only).** DSA (Digital Signature Algorithm) has been removed from macOS. Code that uses DSA for signing or verification will throw on macOS.
+**Impact: Medium (macOS only).** DSA (Digital Signature Algorithm) has been removed from macOS. Code that uses DSA for signing or verification throws `PlatformNotSupportedException` on macOS.
 
 ```csharp
 // BREAKS on macOS in .NET 11
 using var dsa = DSA.Create();
 var signature = dsa.SignData(data, HashAlgorithmName.SHA256);
 
-// FIX: Use a different algorithm
+// FIX for new signatures: use a different algorithm
 using var ecdsa = ECDsa.Create();
 var signature = ecdsa.SignData(data, HashAlgorithmName.SHA256);
 ```
 
-**Fix:** Migrate from DSA to a more modern algorithm:
-- **ECDSA** — recommended replacement for digital signatures
-- **RSA** — alternative if ECDSA is not suitable
-- **Ed25519** — if available in your scenario
+**Fix:** It depends on what the code does with DSA:
+- **Signing new data:** use ECDSA, or RSA if ECDSA is not suitable. Re-sign stored data where you can.
+- **Verifying existing DSA signatures:** ECDSA and RSA cannot verify a DSA signature. Keep that verification on Windows or Linux, or in a service that runs on those platforms.
 
 This change only affects macOS. DSA continues to work on Windows and Linux (though it is generally considered a legacy algorithm).
 
 ### AIA certificate downloads disabled by default during client-certificate validation
 
-**Impact: Medium.** AIA (Authority Information Access) certificate downloads are now disabled by default when performing server-side client-certificate chain validation. Previously the runtime would attempt to fetch intermediate CA certificates online.
+**Impact: Medium.** AIA (Authority Information Access) certificate downloads are now disabled by default when performing server-side client-certificate chain validation. Previously the runtime would attempt to fetch intermediate CA certificates online. The new default applies only when no custom `CertificateChainPolicy` is set.
 
 **Fix:** If using mTLS where client certificates rely on AIA URLs for intermediate CAs, either:
-- Pre-install the full certificate chain on the server
 - Have clients send the full chain including intermediates
-- Re-enable AIA downloads via `X509ChainPolicy.DisableCertificateDownloads = false`
+- Supply the missing intermediates on the server, through `X509ChainPolicy.ExtraStore` in the server's chain policy or the machine's intermediate certificate store. For a private root, use `TrustMode = X509ChainTrustMode.CustomRootTrust` with `CustomTrustStore`.
+- Only as a last resort (not recommended, because it is a performance and security risk): set `SslServerAuthenticationOptions.CertificateChainPolicy` to a custom `X509ChainPolicy` with `DisableCertificateDownloads = false`
 
 Source: https://github.com/dotnet/runtime/pull/125049
 

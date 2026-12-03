@@ -28,7 +28,7 @@ Upgrading a `net10.0` project to `net11.0`, or fixing the build errors, new warn
 
 ## When Not to Use
 
-- The project already targets `net11.0` and builds cleanly: the migration is done
+- The project already targets `net11.0` and builds cleanly: skip retargeting and compilation fixes, but still review the applicable behavioral changes and run the tests
 - The project targets .NET 9 or earlier: address the .NET 9→10 breaking changes first
 - .NET Framework migrations and projects that start on .NET 11
 
@@ -45,7 +45,7 @@ Discover the solution or project files, the build and test commands, and the tec
 ### Step 1: Assess the project
 
 1. Identify how the project is built and tested. Look for build scripts, `.sln`/`.slnx` files, or individual `.csproj` files.
-2. Run `dotnet --version` to confirm the .NET 11 SDK is installed. If it is not, stop and inform the user.
+2. Run `dotnet --list-sdks` to confirm that an 11.0 SDK is installed. If none is installed, stop and inform the user. Do not rely on `dotnet --version` here: it reports the SDK that `global.json` selects, which is still 10.0 before the upgrade.
 3. Determine which references to load, using the table in Step 3. Check the SDK attribute (`Microsoft.NET.Sdk.Web`), `PackageReference` items (`Microsoft.EntityFrameworkCore.*` and its Cosmos, SQL Server, and SQLite providers), target frameworks (Android, iOS, tvOS, Mac Catalyst), Dockerfiles, NativeAOT, and the hardware the app is deployed to.
 4. Search the code for the usages behind the run-time changes in Step 4, which no build warning reveals: `double`/`float` to `decimal` conversions and `Math.Round(value, digits)`, Blazor forms and third-party Blazor component libraries, form POST endpoints, EF Core against existing Cosmos or SQL Server data, compression, ZIP, and TAR APIs, `BackgroundService`, and client-certificate validation.
 5. Do a **clean build** (`dotnet build --no-incremental` or delete `bin`/`obj`) on the current `net10.0` target to establish a clean baseline. Record any pre-existing warnings.
@@ -54,11 +54,13 @@ Discover the solution or project files, the build and test commands, and the tec
 
 1. In each `.csproj` (or `Directory.Build.props` if centralized), change `<TargetFramework>net10.0</TargetFramework>` to `<TargetFramework>net11.0</TargetFramework>`. For multi-targeted projects, replace each `net10.0` entry in `<TargetFrameworks>` with its .NET 11 counterpart, or add the counterpart next to it to keep building for .NET 10. Keep any platform suffix: `net10.0-android;net10.0-ios` becomes `net11.0-android;net11.0-ios`, and the same applies to `-tvos`, `-maccatalyst`, and `-windows...`. Add bare `net11.0` only when the project intentionally targets the base framework.
 
-2. Update all `Microsoft.Extensions.*`, `Microsoft.AspNetCore.*`, `Microsoft.EntityFrameworkCore.*`, and other Microsoft package references to their 11.0.x versions. If using Central Package Management (`Directory.Packages.props`), update versions there.
+2. If the repository has a `global.json`, change `sdk.version` to an installed 11.0 SDK version (a full version such as `11.0.100`) and preserve the other keys (such as `rollForward` and test configuration). Then run `dotnet --version` from the build directory to confirm that the 11.0 SDK is selected.
 
-3. Run `dotnet restore`. Fix any restore errors before continuing.
+3. Update .NET-aligned package references (`Microsoft.AspNetCore.*`, `Microsoft.EntityFrameworkCore.*`, `Microsoft.Extensions.*`) to published 11.0.x versions. Remove references that are now in the shared framework (NU1510), replace removed packages (such as `Microsoft.AspNetCore.ConcurrencyLimiter`), and check independently versioned packages (for example `Microsoft.Data.SqlClient` and `Microsoft.OpenApi`) for the version that supports .NET 11. If using Central Package Management (`Directory.Packages.props`), update versions there.
 
-4. Run `dotnet build`. Capture all errors and warnings — these will be addressed in Step 3.
+4. Run `dotnet restore`. Fix any restore errors before continuing.
+
+5. Run `dotnet build`. Capture all errors and warnings — these will be addressed in Step 3.
 
 ### Step 3: Fix source-breaking and compilation changes
 
@@ -123,7 +125,7 @@ These changes compile successfully but alter runtime behavior. Review each one a
 
 3. **ZipArchive.CreateAsync eager loading:** `ZipArchive.CreateAsync` eagerly loads entries. May affect memory usage for large archives.
 
-4. **DSA removed from macOS:** DSA cryptographic operations throw on macOS. Use a different algorithm (RSA, ECDSA).
+4. **DSA removed from macOS:** DSA cryptographic operations throw on macOS. Use ECDSA or RSA for new signatures. They cannot verify existing DSA signatures, so keep that verification on Windows or Linux.
 
 5. **Minimum hardware requirements:** the x86/x64 baseline moved to `x86-64-v2`, and older CPUs fail at startup. The Arm64 minimum is unchanged. Verify x86/x64 deployment targets.
 
@@ -133,11 +135,11 @@ These changes compile successfully but alter runtime behavior. Review each one a
 
 8. **TarWriter emits HardLink entries:** Hard-linked files are written as `HardLink` entries instead of duplicated data; consumers must handle them.
 
-9. **AIA certificate downloads disabled:** Server-side client-certificate validation no longer downloads intermediate CAs via AIA by default. Pre-install the full chain or have clients send intermediates.
+9. **AIA certificate downloads disabled:** Server-side client-certificate validation no longer downloads intermediate CAs via AIA by default. Have clients send intermediates or supply them in the server's chain policy; re-enabling downloads is not recommended.
 
 10. **Blazor Virtualize OverscanCount default changed:** Default `OverscanCount` changed from 3 to 15. Set explicitly if performance-sensitive. `QuickGrid` now keeps paging and sorting in the URL; several grids on one page need distinct `QueryParameterNameOptions`.
 
-11. **EF Core provider packages:** Entra ID auth needs `Microsoft.Data.SqlClient.Extensions.Azure`, `SqlVector<T>` is no longer loaded by default, and SQLitePCLRaw bundles such as `bundle_e_sqlcipher` are unmaintained.
+11. **EF Core provider packages:** Entra ID auth needs `Microsoft.Data.SqlClient.Extensions.Azure` (versioned separately from SqlClient), `SqlVector<T>` is no longer loaded by default, and SQLitePCLRaw bundles such as `bundle_e_sqlcipher` are unmaintained.
 
 12. **NativeAOT Unix native library `lib` prefix:** Output filenames now include `lib` prefix on Linux/macOS (e.g., `libMyLib.so`).
 
@@ -153,7 +155,7 @@ These changes compile successfully but alter runtime behavior. Review each one a
    FROM mcr.microsoft.com/dotnet/aspnet:11.0
    ```
 
-2. **CI/CD pipelines**: Update SDK version references. If using `global.json`, change `sdk.version` to `11.0.100` and preserve the other keys (such as `rollForward` and test configuration).
+2. **CI/CD pipelines**: Update SDK version references, such as the SDK a setup step installs, to match the `global.json` updated in Step 2.
 
 3. **Shared libraries also used by .NET Framework apps**: When multi-targeted libraries move their `Microsoft.Extensions.*` or `System.*` package references to 11.0.x, .NET Framework apps that maintain `bindingRedirect` entries by hand must redirect to the new assembly versions. Prefer automatic binding redirects; a build with no MSB3276 or MSB3277 warnings is a useful check. See https://learn.microsoft.com/en-us/dotnet/framework/configure-apps/redirect-assembly-versions
 
