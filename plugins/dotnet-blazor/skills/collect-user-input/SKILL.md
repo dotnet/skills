@@ -234,10 +234,11 @@ Usage in a form:
 
     private async Task HandleSubmit()
     {
+        var validator = customValidator!; // capture before await; @ref can point to a new instance afterward
         var errors = await RegistrationService.ValidateAsync(Model!);
         if (errors.Count > 0)
         {
-            customValidator!.DisplayErrors(errors);
+            validator.DisplayErrors(errors);
             return;
         }
         // proceed
@@ -436,8 +437,15 @@ For multiple files:
         if (e.FileCount > MaxFiles) return; // show "Select up to 10 files." — GetMultipleFiles throws above the limit
         foreach (var file in e.GetMultipleFiles(maximumFileCount: MaxFiles))
         {
-            await using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
-            // Process each file
+            try
+            {
+                await using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+                // Process each file
+            }
+            catch (IOException)
+            {
+                // Too large or unreadable: report this file; an unhandled exception ends a Server circuit
+            }
         }
     }
 }
