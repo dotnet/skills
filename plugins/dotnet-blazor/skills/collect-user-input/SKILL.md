@@ -159,7 +159,7 @@ Display errors with:
 
 For server-round-trip validation (uniqueness checks, business rules):
 
-Every path that changes the message store must call `NotifyValidationStateChanged()`, or `ValidationMessage`/`ValidationSummary` can keep showing a stale server error after the user edits the field. Do not rely on another validator to refresh the display for you. Unsubscribe in `Dispose`.
+Every path that changes the message store must call `NotifyValidationStateChanged()`, or `ValidationMessage`/`ValidationSummary` can keep showing a stale server error after the user edits the field. Do not rely on another validator to refresh the display for you. In `Dispose`, unsubscribe and clear your messages so they cannot block a form that outlives the validator.
 
 ```csharp
 public class CustomValidator : ComponentBase, IDisposable
@@ -211,6 +211,8 @@ public class CustomValidator : ComponentBase, IDisposable
         if (EditContext is null) return;
         EditContext.OnValidationRequested -= OnValidationRequested;
         EditContext.OnFieldChanged -= OnFieldChanged;
+        messageStore?.Clear();
+        EditContext.NotifyValidationStateChanged();
     }
 }
 ```
@@ -346,7 +348,7 @@ When using raw `<form>` instead of `EditForm` in SSR, add the antiforgery token 
 | `net8.0`–`net10.0` | `app.UseAntiforgery()` is present | Keep it. It is required for SSR form posts. If it is missing, add it after `UseRouting`/`UseAuthentication`/`UseAuthorization` and before endpoint mapping. |
 | `net11.0`+ | `app.UseAntiforgery()` is **not** in the template | SSR posts are protected by automatic header-based CSRF middleware. Add `UseAntiforgery()` only when you need token-based validation; never set `DisableCsrfProtection` without another defense. |
 
-`<AntiforgeryToken />` and `[RequireAntiforgeryToken]` matter only when the app calls `UseAntiforgery()`. In your final summary, state which CSRF protection the form relies on.
+`<AntiforgeryToken />` matters only when the app calls `UseAntiforgery()`. Antiforgery endpoint metadata applies to both protections: on `net11.0`+, `[RequireAntiforgeryToken(required: false)]` also opts the page out of the automatic CSRF check, so never use it on cookie-authenticated pages. In your final summary, state which CSRF protection the form relies on.
 
 ## File Upload
 
@@ -381,6 +383,7 @@ When using raw `<form>` instead of `EditForm` in SSR, add the antiforgery token 
     {
         error = null;
         selectedFile = null;
+        if (e.FileCount == 0) return; // selection cleared; e.File throws when no file is supplied
         var file = e.File;
         if (!file.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
             error = "Select a PDF file.";
@@ -416,7 +419,7 @@ When using raw `<form>` instead of `EditForm` in SSR, add the antiforgery token 
 }
 ```
 
-On Blazor Server, the file streams over the circuit; on WebAssembly, the browser reads it in memory-constrained chunks. Both obey `maxAllowedSize`.
+On Blazor Server, file bytes stream over the circuit in messages within the SignalR limit, but the first message lists all selected files and can exceed that limit when many files are selected. On WebAssembly, unless request streaming is available (Chromium, HTTP/2, HTTPS), the browser reads the whole file into one JavaScript buffer, so very large files can fail. Both obey `maxAllowedSize`.
 
 For multiple files:
 
@@ -437,7 +440,7 @@ For multiple files:
 
 ## Prevent Double Submission
 
-A disabled button alone is not enough: a second click can be dispatched before the re-render that disables it. Guard the handler, report failures, and keep the model so the user can retry:
+In interactive render modes, a disabled button alone is not enough: a second click can be dispatched before the re-render that disables it. Guard the handler, report failures, and keep the model so the user can retry. In static SSR, each POST creates a new component instance, so this flag cannot stop a repeat post; deduplicate on the server (for example, with an idempotency key).
 
 ```razor
 @if (submitError is not null)
@@ -477,21 +480,21 @@ For operations that must not run twice (orders, payments), also send an idempote
 
 ## Edit a Copy of a Parameter (Inline Editing)
 
-Never bind inputs to a `[Parameter]` object owned by the parent. Copy it into a private working model on Edit, validate the copy, and raise an `EventCallback` with the copy on Save. Use `OnParametersSet` to drop a stale draft when the parent supplies a different item during editing:
+Never bind inputs to a `[Parameter]` object owned by the parent. Copy it into a private working model on Edit, validate the copy, and raise an `EventCallback` with the copy on Save. Use `OnParametersSet` to drop a stale draft when the parent supplies a different record during editing. Compare a stable key, not the object reference, so a parent re-render or reload of the same record keeps the user's edits:
 
 ```csharp
 private InventoryItem? working;        // null = read-only mode
-private InventoryItem? editingSource;
+private int? editingId;               // use the item's key type
 
 protected override void OnParametersSet()
 {
-    if (working is not null && !ReferenceEquals(editingSource, Item))
-        (working, editingSource) = (null, null); // parent replaced the item; discard the stale draft
+    if (working is not null && Item.Id != editingId)
+        (working, editingId) = (null, null); // parent switched to another record; discard the stale draft
 }
 
 private void BeginEdit()
 {
-    editingSource = Item;
+    editingId = Item.Id;
     working = new InventoryItem { Id = Item.Id, Name = Item.Name, Quantity = Item.Quantity };
 }
 ```
