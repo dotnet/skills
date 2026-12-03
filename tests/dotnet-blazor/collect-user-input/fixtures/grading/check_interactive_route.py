@@ -4,14 +4,18 @@ Usage: python3 check_interactive_route.py <route>
 
 Builds the app, runs the built assembly on a free loopback port with a minimal environment,
 and opens <route> in a headless Chromium browser (Chrome, Chromium, or Edge; the browser
-sandbox stays enabled). It selects a small valid PDF that has a random name in every
-<input type="file"> and passes only when that name appears in the visible page text, as the
-stimulus requires ("sees its name and size before upload"). A static SSR page cannot run
+sandbox stays enabled). It selects a small valid PDF in every <input type="file"> and passes
+only when the selected file name appears in the visible page text, as the stimulus requires
+("sees its name and size before upload"). Each attempt uses a new random file name, so the
+browser raises a new change event even when the handler attaches late (for example, after
+prerendering). A static SSR page cannot run
 InputFile's OnChange, so the name never appears. The check is independent of the way the
 render mode is declared (page, <Routes>, expression, attribute, or prerender: false) and of
 the page layout. It checks the selection step only; it does not submit the upload.
 
-It fails, with a clear reason, when no Chromium browser is available.
+It fails, with a clear reason, when no Chromium browser is available or the DevTools
+Protocol rejects the selection. One overall deadline bounds every step and keeps time for
+process cleanup, so the check ends before the outer grader timeout.
 """
 
 import base64
@@ -29,9 +33,20 @@ import time
 import urllib.parse
 import urllib.request
 
+# The eval gives this grader 6 minutes. Stop all work earlier and keep time for cleanup.
+TOTAL_BUDGET_S = 330
+CLEANUP_RESERVE_S = 20
 BUILD_TIMEOUT_S = 240
+TARGET_TIMEOUT_S = 60
 STARTUP_TIMEOUT_S = 90
 REQUEST_TIMEOUT_S = 10
+START = time.monotonic()
+
+
+def remaining(limit):
+    """Seconds for the next step: at most limit, and never past the overall deadline."""
+    left = START + TOTAL_BUDGET_S - CLEANUP_RESERVE_S - time.monotonic()
+    return max(0.0, min(limit, left))
 
 # The generated app is untrusted: pass only what the .NET host needs, never tokens.
 ENV_ALLOWLIST = ("PATH", "HOME", "TMPDIR", "TEMP", "TMP", "DOTNET_ROOT", "NUGET_PACKAGES",
@@ -63,8 +78,13 @@ def find_project():
     return projects[0]
 
 
-def run(cmd, env, timeout):
-    return subprocess.run(cmd, env=env, timeout=timeout, capture_output=True, text=True)
+def run(cmd, env, timeout, step):
+    if timeout <= 0:
+        sys.exit(f"FAIL: no time left in the grader budget before {step}")
+    try:
+        return subprocess.run(cmd, env=env, timeout=timeout, capture_output=True, text=True)
+    except subprocess.TimeoutExpired:
+        sys.exit(f"FAIL: {step} did not finish within {timeout:.0f}s")
 
 
 def stop(proc):
@@ -77,7 +97,10 @@ def stop(proc):
             proc.kill()
     except ProcessLookupError:
         pass
-    proc.wait(timeout=30)
+    try:
+        proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        pass
 
 
 BROWSER_NAMES = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
@@ -85,11 +108,26 @@ BROWSER_NAMES = ("google-chrome", "google-chrome-stable", "chromium", "chromium-
 WINDOWS_BROWSERS = (r"Google\Chrome\Application\chrome.exe", r"Microsoft\Edge\Application\msedge.exe")
 BROWSER_START_TIMEOUT_S = 30
 BEHAVIOR_TIMEOUT_S = 45
-# A minimal valid PDF, so that a page that checks the %PDF signature on selection accepts it.
-SAMPLE_PDF = (b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
-              b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
-              b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\n"
-              b"trailer<</Root 1 0 R>>\n%%EOF\n")
+
+
+def sample_pdf():
+    """A small, structurally valid one-page PDF with a correct xref table and startxref."""
+    objects = [b"<< /Type /Catalog /Pages 2 0 R >>",
+               b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+               b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>"]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % number + body + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, xref)
+    return bytes(out)
+
+
+SAMPLE_PDF = sample_pdf()
 
 
 def find_browser():
@@ -118,7 +156,7 @@ def stop_tree(proc):
         except ProcessLookupError:
             pass
     try:
-        proc.wait(timeout=30)
+        proc.wait(timeout=10)
     except subprocess.TimeoutExpired:
         pass
 
@@ -229,7 +267,7 @@ def open_devtools(browser, workdir):
                             env=browser_env(workdir), stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL, **popen_args)
     active = os.path.join(profile, "DevToolsActivePort")
-    deadline = time.monotonic() + BROWSER_START_TIMEOUT_S
+    deadline = time.monotonic() + remaining(BROWSER_START_TIMEOUT_S)
     while time.monotonic() < deadline and proc.poll() is None:
         try:
             with open(active, encoding="utf-8") as f:
@@ -241,8 +279,7 @@ def open_devtools(browser, workdir):
         except Exception:
             time.sleep(0.5)
     stop_tree(proc)
-    raise RuntimeError(f"the browser did not expose DevTools within {BROWSER_START_TIMEOUT_S}s "
-                       f"(exit code {proc.poll()})")
+    raise RuntimeError(f"the browser did not expose DevTools in time (exit code {proc.poll()})")
 
 
 def selection_is_shown(url, workdir):
@@ -250,16 +287,21 @@ def selection_is_shown(url, workdir):
     browser = find_browser()
     if browser is None:
         return False, "no Chromium browser (Chrome, Chromium, or Edge) found; behavior not checked"
-    name = f"grader-{secrets.token_hex(4)}.pdf"
-    sample = os.path.join(workdir, name)
-    with open(sample, "wb") as f:
-        f.write(SAMPLE_PDF)
     proc, tools = open_devtools(browser, workdir)
     try:
         tools.call("Page.navigate", url=url)
-        inputs = 0
-        deadline = time.monotonic() + BEHAVIOR_TIMEOUT_S
+        names = []
+        inputs = selected = 0
+        last_error = None
+        budget = remaining(BEHAVIOR_TIMEOUT_S)
+        deadline = time.monotonic() + budget
         while time.monotonic() < deadline:
+            # A new name each attempt makes the browser raise a new change event, so a
+            # handler that attaches after the first selection still sees one.
+            name = f"grader-{secrets.token_hex(4)}.pdf"
+            with open(os.path.join(workdir, name), "wb") as f:
+                f.write(SAMPLE_PDF)
+            names.append(name)
             inputs = tools.value("document.querySelectorAll('input[type=file]').length") or 0
             for i in range(inputs):
                 found = tools.call("Runtime.evaluate",
@@ -267,15 +309,20 @@ def selection_is_shown(url, workdir):
                 object_id = found.get("result", {}).get("objectId")
                 if object_id:
                     try:
-                        tools.call("DOM.setFileInputFiles", files=[sample], objectId=object_id)
-                    except RuntimeError:
-                        pass
+                        tools.call("DOM.setFileInputFiles", files=[os.path.join(workdir, name)],
+                                   objectId=object_id)
+                        selected += 1
+                    except RuntimeError as e:
+                        last_error = e
             time.sleep(1.5)
-            if tools.value(f"!!document.body && document.body.innerText.includes({json.dumps(name)})"):
+            if tools.value(f"!!document.body && {json.dumps(names)}"
+                           ".some(n => document.body.innerText.includes(n))"):
                 return True, "the page shows the selected file name, so the file input is interactive"
         if not inputs:
-            return False, f"no file input appeared within {BEHAVIOR_TIMEOUT_S}s"
-        return False, (f"the selected file name did not appear within {BEHAVIOR_TIMEOUT_S}s; "
+            return False, f"no file input appeared within {budget:.0f}s"
+        if not selected:
+            return False, f"the browser could not select a file in the file input: {last_error}"
+        return False, (f"the selected file name did not appear within {budget:.0f}s; "
                        "the file input does not react (for example, the page renders as static SSR)")
     finally:
         tools.close()
@@ -290,10 +337,12 @@ def main():
     port = free_port()
     env = child_env(port)
 
-    build = run(["dotnet", "build", project, "--no-restore", "-nologo", "-v:q"], env, BUILD_TIMEOUT_S)
+    build = run(["dotnet", "build", project, "--no-restore", "-nologo", "-v:q", "-nodeReuse:false"],
+                env, remaining(BUILD_TIMEOUT_S), "the build")
     if build.returncode != 0:
         sys.exit("FAIL: build failed\n" + build.stdout[-4000:])
-    target = run(["dotnet", "msbuild", project, "-getProperty:TargetPath", "-nologo"], env, 120)
+    target = run(["dotnet", "msbuild", project, "-getProperty:TargetPath", "-nologo", "-nodeReuse:false"],
+                 env, remaining(TARGET_TIMEOUT_S), "the target path lookup")
     target_path = target.stdout.strip()
     if target.returncode != 0 or not os.path.isfile(target_path):
         sys.exit(f"FAIL: could not resolve the built assembly: {target_path!r}")
@@ -306,11 +355,11 @@ def main():
         proc = subprocess.Popen(["dotnet", target_path, "--urls", env["ASPNETCORE_URLS"]],
                                 env=env, stdout=log, stderr=subprocess.STDOUT, **popen_args)
         try:
-            deadline = time.monotonic() + STARTUP_TIMEOUT_S
+            deadline = time.monotonic() + remaining(STARTUP_TIMEOUT_S)
             url = f"http://127.0.0.1:{port}{route}"
             while time.monotonic() < deadline and proc.poll() is None:
                 try:
-                    with urllib.request.urlopen(url, timeout=REQUEST_TIMEOUT_S) as resp:
+                    with urllib.request.urlopen(url, timeout=max(1, remaining(REQUEST_TIMEOUT_S))) as resp:
                         html = resp.read().decode("utf-8", "replace")
                     break
                 except Exception:
@@ -324,7 +373,7 @@ def main():
             stop(proc)
         if html is None:
             log.seek(0)
-            sys.exit(f"FAIL: {route} did not respond within {STARTUP_TIMEOUT_S}s\n" + log.read()[-4000:])
+            sys.exit(f"FAIL: {route} did not respond in time\n" + log.read()[-4000:])
 
     ok, reason = result
     print(("PASS: " if ok else "FAIL: ") + f"{route}: {reason}")
