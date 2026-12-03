@@ -279,13 +279,16 @@ public static class AssertionEvaluator
         }
     }
 
-    // Tool results the SDK produces when the evaluator's permission handler or
-    // preToolUse hook refuses a call; the agent sees the refusal and can recover.
-    private static readonly string[] PermissionRefusalPrefixes =
-    [
-        "The user rejected this tool call. User feedback: ",
-        "Denied by preToolUse hook: ",
-    ];
+    // Exact tool results the SDK produces when the evaluator refuses a call for its
+    // shell policy or a path outside the work area; the agent sees the refusal and
+    // can recover. Other refusals (network, MCP, deny-all-shell, read-only workflow
+    // inputs, session state, self-delegation) still count as errors.
+    private static readonly HashSet<string> RecoverablePermissionRefusals = new(StringComparer.Ordinal)
+    {
+        "The user rejected this tool call. User feedback: " + AgentRunner.ShellPolicyRefusalReason,
+        "The user rejected this tool call. User feedback: " + AgentRunner.PathRefusalReason,
+        "Denied by preToolUse hook: " + AgentRunner.PathRefusalReason,
+    };
 
     private static AssertionResult EvalExitSuccess(
         Assertion a,
@@ -300,7 +303,7 @@ public static class AssertionEvaluator
             && successValue?.ToString() == "false"
             && evt.Data.TryGetValue("result", out var result)
             && result?.ToString() is { } text
-            && PermissionRefusalPrefixes.Any(prefix => text.StartsWith(prefix, StringComparison.Ordinal))) ?? 0;
+            && RecoverablePermissionRefusals.Contains(text)) ?? 0;
         var errors = Math.Max(0, (metrics?.ErrorCount ?? 0) - permissionRefusals);
         var terminalError = metrics?.TerminalErrorCount > 0
             || metrics?.Events?.Any(evt => evt.Type is "session.error" or "runner.error") == true;

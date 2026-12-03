@@ -70,6 +70,11 @@ internal sealed class RunEventBuffer
 public static class AgentRunner
 {
     internal const string ExecutionContractVersion = "workspace-and-typed-shell-permissions-v4";
+
+    // exit-success forgives recovered refusals only when the tool result carries one of these reasons.
+    internal const string ShellPolicyRefusalReason =
+        "Path outside allowed directories, network access requested, or command not allowlisted";
+    internal const string PathRefusalReason = "Path outside allowed directories";
     private static readonly HashSet<string> EvaluatorOnlySetupEntries =
         new(StringComparer.OrdinalIgnoreCase)
         {
@@ -418,6 +423,12 @@ public static class AgentRunner
             case PermissionRequestWrite write:
                 data["toolCallId"] = JsonValue.Create(write.ToolCallId);
                 data["paths"] = ToArray([write.FileName]);
+                break;
+            case PermissionRequestUrl url:
+                data["toolCallId"] = JsonValue.Create(url.ToolCallId);
+                break;
+            case PermissionRequestMcp mcp:
+                data["toolCallId"] = JsonValue.Create(mcp.ToolCallId);
                 break;
         }
         return data;
@@ -981,7 +992,7 @@ public static class AgentRunner
                     return Task.FromResult<PreToolUseHookOutput?>(new PreToolUseHookOutput
                     {
                         PermissionDecision = allowed ? "allow" : "deny",
-                        PermissionDecisionReason = allowed ? null : "Path outside allowed directories",
+                        PermissionDecisionReason = allowed ? null : PathRefusalReason,
                     });
                 },
             },
@@ -1012,7 +1023,7 @@ public static class AgentRunner
                     additionalAllowedDirs))
             {
                 return GitHub.Copilot.Rpc.PermissionDecision.Reject(
-                    "Path outside allowed directories");
+                    PathRefusalReason);
             }
 
             return GitHub.Copilot.Rpc.PermissionDecision.ApproveOnce();
@@ -1032,7 +1043,7 @@ public static class AgentRunner
                 additionalAllowedDirs)
                     ? GitHub.Copilot.Rpc.PermissionDecision.ApproveOnce()
                     : GitHub.Copilot.Rpc.PermissionDecision.Reject(
-                        "Path outside allowed directories, network access requested, or command not allowlisted"),
+                        ShellPolicyRefusalReason),
             PermissionRequestRead readRequest => CheckPath(readRequest.Path),
             PermissionRequestWrite writeRequest when offlineWorkflow
                 && !LocalSessionFsHandler.IsWorkflowProposalPath(writeRequest.FileName, workDir) =>

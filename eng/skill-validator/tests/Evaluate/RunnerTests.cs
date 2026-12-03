@@ -848,6 +848,26 @@ public class BuildSessionConfigTests
         Assert.AreEqual("/tmp/out", (string?)shellData["paths"]![0]);
         Assert.AreEqual(1, (int)shellData["urlCount"]!);
         Assert.AreEqual("/tmp/out.txt", (string?)writeData["paths"]![0]);
+        CollectionAssert.AreEquivalent(
+            new[] { "requestType", "toolCallId", "paths", "urlCount" },
+            shellData.Select(p => p.Key).ToArray());
+        CollectionAssert.AreEquivalent(
+            new[] { "requestType", "toolCallId", "paths" },
+            writeData.Select(p => p.Key).ToArray());
+
+        var url = new PermissionRequestUrl
+        {
+            Kind = "url",
+            Url = $"https://x.test/?t={secret}",
+            Intention = $"Fetch {secret}",
+            ToolCallId = "call-3",
+        };
+        var urlData = new JsonObject(AgentRunner.DescribePermissionDenial(url));
+        Assert.DoesNotContain(secret, urlData.ToJsonString());
+        Assert.AreEqual("call-3", (string?)urlData["toolCallId"]);
+        CollectionAssert.AreEquivalent(
+            new[] { "requestType", "toolCallId" },
+            urlData.Select(p => p.Key).ToArray());
     }
 
     [TestMethod]

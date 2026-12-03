@@ -136,6 +136,8 @@ public class EvaluateAssertionsTests
     private const string ShellRefusal =
         "The user rejected this tool call. User feedback: Path outside allowed directories, network access requested, or command not allowlisted";
     private const string HookRefusal = "Denied by preToolUse hook: Path outside allowed directories";
+    private const string FileToolRefusal =
+        "The user rejected this tool call. User feedback: Path outside allowed directories";
 
     [TestMethod]
     [DataRow(false, false, true, true, ShellRefusal)]
@@ -144,7 +146,15 @@ public class EvaluateAssertionsTests
     [DataRow(false, false, false, false, ShellRefusal)]
     [DataRow(false, false, true, true, HookRefusal)]
     [DataRow(true, false, true, false, HookRefusal)]
+    [DataRow(false, false, true, true, FileToolRefusal)]
     [DataRow(false, false, true, false, "Denied by a different source: Path outside allowed directories")]
+    [DataRow(false, false, true, false, "The user rejected this tool call. User feedback: Network access is not allowed during evaluation")]
+    [DataRow(false, false, true, false, "The user rejected this tool call. User feedback: MCP server or tool is not allowed")]
+    [DataRow(false, false, true, false, "The user rejected this tool call. User feedback: Unsupported permission request during evaluation")]
+    [DataRow(false, false, true, false, "The user rejected this tool call. User feedback: All shell execution is denied by evaluation policy; file tools retain their existing permissions")]
+    [DataRow(false, false, true, false, "Denied by preToolUse hook: Session state is reserved for the evaluator")]
+    [DataRow(false, false, true, false, "Denied by preToolUse hook: Offline workflow inputs and resources are read-only; only result.json may be written")]
+    [DataRow(false, false, true, false, HookRefusal + " (spoofed suffix)")]
     public async Task ExitSuccessIgnoresOnlyRecoveredPermissionRefusals(
         bool commandFailed, bool fatalError, bool idleAfterRefusal, bool expectedPass, string refusal)
     {

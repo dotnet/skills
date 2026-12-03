@@ -20,12 +20,15 @@
 > failed run, or a missing pairwise result.
 
 `exit-success` requires nonempty output, `session.idle`, no timeout, and no
-terminal errors. A failed tool call whose result starts with an evaluator
-permission-refusal prefix does not by itself fail this assertion when the
-session completes. The prefixes are `The user rejected this tool call. User feedback:`
-(permission handler) and `Denied by preToolUse hook:` (preToolUse hook), each
-followed by a space. Other failed tool calls, such as a missing path or invalid
-tool input, still fail it. Nonzero shell exits are reported as successful tool
+terminal errors. A failed tool call does not by itself fail this assertion when
+the session completes and its result is exactly one of these evaluator path or
+shell-policy refusals:
+`The user rejected this tool call. User feedback: Path outside allowed directories, network access requested, or command not allowlisted`,
+`The user rejected this tool call. User feedback: Path outside allowed directories`,
+or `Denied by preToolUse hook: Path outside allowed directories`.
+All other refusals (network, MCP, `deny_shell`, offline read-only, session-state,
+self-delegation, unsupported requests) and other failed tool calls, such as a
+missing path or invalid tool input, still fail it. Nonzero shell exits are reported as successful tool
 calls, so they do not fail it. `RunMetrics.errorCount` retains
 all failures for diagnosis; this exception does not change content assertions.
 
@@ -35,7 +38,8 @@ exception does not apply to file tools, other device paths, network requests,
 link creation, or explicit shell-denial policies. Each typed permission denial
 is saved as `evaluator.permission_denied` with only the request type, `toolCallId`,
 the checked paths (shell `possiblePaths`, read `path`, or write `fileName`; at most
-20), and for shell requests a `urlCount`. Command text, intention, URL values, and
+20; shell paths can be empty when the SDK supplies none), and for shell requests a
+`urlCount`. URL and MCP denials record only the request type and `toolCallId`. Command text, intention, URL values, and
 file contents/diffs are never recorded because these artifacts are published and
 those fields can contain credentials. The work directory is in `metrics.workDir`.
 Use these events to distinguish a real
