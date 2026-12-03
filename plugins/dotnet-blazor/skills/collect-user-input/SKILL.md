@@ -22,6 +22,8 @@ Check `AGENTS.md` for **Interactivity Mode** and **Interactivity Scope**. This d
 | Global | All forms are interactive. `FormName` only needed when explicitly opting a page to static SSR. |
 | Per-page | Forms in static pages use `FormName` + `[SupplyParameterFromForm]`. Forms in `@rendermode` pages use `@bind-Value`. |
 
+If `AGENTS.md` is missing or silent, infer both from the project. `AddInteractive*Components()` and `AddInteractive*RenderMode()` in `Program.cs` only **enable** modes; they apply none. Pages use the render mode of the component that hosts the `Router`. The scope is Global when that component gets a mode — usually `<Routes @rendermode="InteractiveServer" />` in `App.razor`, sometimes through a render-mode variable. If no mode reaches the routed page (for example, a bare `<Routes />` and no `@rendermode` on the page), the page renders as static SSR. A page that needs interactivity (`@bind`, event handlers, `InputFile`) then needs its own `@rendermode`, with a mode that `Program.cs` enables. `InteractiveWebAssembly` and `InteractiveAuto` pages belong in the `.Client` project.
+
 ## EditForm Setup
 
 `EditForm` requires **either** `Model` or `EditContext` — never both.
@@ -355,7 +357,7 @@ When using raw `<form>` instead of `EditForm` in SSR, add the antiforgery token 
 
 ## File Upload
 
-`InputFile` works in **interactive modes only** — not in Static SSR.
+`InputFile` works in **interactive modes only** — not in Static SSR. If no mode reaches the upload page from the router host, the page needs its own `@rendermode`; without one the page renders static and `OnChange` never runs.
 
 - `OpenReadStream` defaults to a **500 KB** maximum and throws above `maxAllowedSize`. Always pass your real limit.
 - `IBrowserFile.Size`, `Name`, and `ContentType` are client-supplied. Use them for friendly early messages, but rely on `maxAllowedSize` for enforcement and never use `Name` as a storage path. An extension check does not prove the file type: where the type matters, check the file signature (the first bytes, for example `%PDF-`) where the stream is consumed.
@@ -363,6 +365,9 @@ When using raw `<form>` instead of `EditForm` in SSR, add the antiforgery token 
 - Guard the upload handler against re-entry, catch service and stream failures, and keep the selection so the user can retry.
 
 ```razor
+@* Per-page scope: use a mode the project enables. *@
+@rendermode InteractiveServer
+
 <InputFile OnChange="OnFileSelected" accept=".pdf" disabled="@isUploading" />
 @if (selectedFile is not null)
 {
