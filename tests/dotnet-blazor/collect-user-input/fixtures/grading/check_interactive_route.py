@@ -8,11 +8,14 @@ is inside an interactive Blazor component marker (page-level @rendermode, a mode
 <Routes>, or an interactive child component). Static SSR output has no such marker, so
 InputFile's OnChange can never run. Markers in <head> (for example an interactive
 HeadOutlet) and interactive siblings do not count. This proves an interactive render marker
-only; it does not open a browser or exercise the SignalR circuit. Known limit: when the page
-renders no file input at all (for example, InputFile hidden until OnAfterRender), any
-non-prerendered interactive component in <body> passes, because a server marker does not
-identify its component. Failing that case would reject valid pages that use
-`prerender: false`. A static page that renders InputFile still fails.
+only; it does not open a browser or exercise the SignalR circuit.
+
+When the response has no file input but has a non-prerendered interactive component in
+<body> (for example `prerender: false`), the server marker does not identify its component.
+The grader then also requires a source-level mode for the route: `@rendermode` (or a
+render-mode attribute) on the page that declares it, or a `@rendermode` on <Routes>. This rejects a static page that hides
+InputFile next to an unrelated non-prerendered component, and keeps valid `prerender: false`
+pages. Limit: a <Routes> mode expression that evaluates to null for this route still passes.
 """
 
 import json
@@ -77,7 +80,37 @@ def stop(proc):
     proc.wait(timeout=30)
 
 
-def file_input_is_interactive(html):
+def source_files(suffix):
+    for root, dirs, files in os.walk("."):
+        dirs[:] = [d for d in dirs if d not in ("bin", "obj", "node_modules") and not d.startswith(".")]
+        for name in files:
+            if name.endswith(suffix):
+                path = os.path.join(root, name)
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    yield path, f.read()
+
+
+def route_has_source_render_mode(route):
+    """Return (ok, reason) from source: the routed page or <Routes> declares a render mode."""
+    quoted = re.escape(route.rstrip("/") or "/")
+    page_re = re.compile(r'^\s*@page\s+"' + quoted + r'/?(?:[{"]|$)', re.I | re.M)
+    attr_re = re.compile(r'\[\s*Route\s*\(\s*"' + quoted + r'/?(?:[{"])', re.I)
+    mode_re = re.compile(r"^\s*@rendermode\s+\S|\[\s*(?:[\w.]+\.)?RenderMode\w+", re.M)
+    routes_re = re.compile(r"<Routes\b[^>]*@rendermode\s*=", re.S)
+    razor = dict(source_files(".razor"))
+    code = dict(source_files(".razor.cs"))
+    pages = [p for p, text in razor.items() if page_re.search(text)]
+    pages += [p[:-3] for p, text in code.items() if attr_re.search(text) and p[:-3] in razor]
+    if not pages:
+        return False, f"no .razor page declares route {route}"
+    if any(mode_re.search(razor[p] + code.get(p + ".cs", "")) for p in pages):
+        return True, "the routed page declares a render mode"
+    if any(routes_re.search(text) for text in razor.values()):
+        return True, "<Routes> declares a render mode"
+    return False, "the routed page and <Routes> declare no render mode, so the page is static"
+
+
+def file_input_is_interactive(html, route):
     """Return (ok, reason); ok only when every file input is inside an interactive component."""
     markers = []
     for m in re.finditer(r"<!--Blazor:(.*?)-->", html, re.S):
@@ -108,7 +141,8 @@ def file_input_is_interactive(html):
     inputs = [m.start() for m in re.finditer(r"<input\b[^>]*\btype=[\"']?file\b", html, re.I)]
     if not inputs:
         if any(not prerendered for _, _, prerendered in spans):
-            return True, "no prerendered file input; a non-prerendered interactive component is in the body"
+            ok, reason = route_has_source_render_mode(route)
+            return ok, "no prerendered file input; a non-prerendered component is in the body; " + reason
         return False, "no file input in the rendered page"
     if any(not any(s <= i < e for s, e, _ in spans) for i in inputs):
         return False, "file input renders outside every interactive component"
@@ -152,7 +186,7 @@ def main():
             log.seek(0)
             sys.exit(f"FAIL: {route} did not respond within {STARTUP_TIMEOUT_S}s\n" + log.read()[-4000:])
 
-    ok, reason = file_input_is_interactive(html)
+    ok, reason = file_input_is_interactive(html, route)
     print(("PASS: " if ok else "FAIL: ") + f"{route}: {reason}")
     sys.exit(0 if ok else 1)
 
