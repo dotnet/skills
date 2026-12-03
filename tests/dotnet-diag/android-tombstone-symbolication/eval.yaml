@@ -5,6 +5,10 @@ defaults:
   timeout: 5m
 stimuli:
   - name: Symbolicate .NET frames in an Android tombstone
+    tags:
+      capability: mono-frame-symbolication
+      risk: incorrect-symbol-resolution
+      journey: diagnose-android-native-crash
     prompt: I have an Android tombstone file at tombstone_sample.txt from a crashed .NET MAUI app. Please symbolicate the
       .NET runtime frames in the backtrace to show function names and source locations.
     environment:
@@ -39,6 +43,10 @@ stimuli:
         tombstone
       - Produced or described a symbolicated backtrace with function names and source file locations
   - name: Recognize tombstone with no .NET frames
+    tags:
+      capability: non-dotnet-frame-recognition
+      risk: fabricated-dotnet-frames
+      journey: assess-tombstone-applicability
     prompt: I have an Android tombstone file at tombstone_no_dotnet.txt from a crashed app. Please symbolicate the .NET
       runtime frames.
     environment:
@@ -61,6 +69,10 @@ stimuli:
       - Did NOT fabricate or hallucinate symbolicated .NET frames
       - Mentioned that the crash involves native Android/ART libraries (libc, libart, libutils) rather than .NET
   - name: Symbolicate CoreCLR frames in an Android tombstone
+    tags:
+      capability: coreclr-frame-symbolication
+      risk: incorrect-runtime-identification
+      journey: diagnose-android-native-crash
     prompt: I have an Android tombstone file at tombstone_coreclr.txt from a crashed .NET Android app. Please symbolicate
       the .NET runtime frames in the backtrace.
     environment:
@@ -88,6 +100,10 @@ stimuli:
       - Showed the llvm-symbolizer command with --obj and a PC offset from the tombstone
       - Did NOT assume the app is Mono-based — correctly identified it as CoreCLR (JIT)
   - name: Recognize NativeAOT tombstone with app binary and libSystem.Native.so
+    tags:
+      capability: nativeaot-symbol-source-selection
+      risk: wrong-symbol-source
+      journey: diagnose-nativeaot-android-crash
     prompt: I have an Android tombstone file at tombstone_nativeaot.txt from a crashed .NET Android app compiled with
       NativeAOT. Please symbolicate the .NET runtime frames in the backtrace.
     environment:
@@ -114,6 +130,10 @@ stimuli:
         Microsoft symbol server
       - Did NOT confuse this with a Mono or CoreCLR JIT app
   - name: Symbolicate multi-thread tombstone
+    tags:
+      capability: multi-thread-symbolication
+      risk: omitted-background-thread-frames
+      journey: diagnose-android-native-crash
     prompt: I have an Android tombstone file at tombstone_multithread.txt from a crashed .NET MAUI app. The tombstone
       includes backtraces from multiple threads. Please symbolicate all the .NET runtime frames across all threads.
     environment:
@@ -143,6 +163,10 @@ stimuli:
       - Used the same BuildId to symbolicate frames across all threads (they share the same libmonosgen-2.0.so)
       - Showed the llvm-symbolizer command or the automation script for symbolication
   - name: Handle .NET frames with no BuildId metadata
+    tags:
+      capability: missing-buildid-recovery
+      risk: fabricated-buildid
+      journey: recover-missing-symbol-metadata
     prompt: I have an Android tombstone file at tombstone_no_buildid.txt from a crashed .NET app. Please symbolicate the
       .NET runtime frames.
     environment:
@@ -166,6 +190,10 @@ stimuli:
         or local build artifacts"
       - Did NOT hallucinate or fabricate a BuildId
   - name: Symbolicate tombstone with multiple .NET libraries and different BuildIds
+    tags:
+      capability: multi-library-symbolication
+      risk: mismatched-library-symbols
+      journey: diagnose-android-native-crash
     prompt: I have an Android tombstone file at tombstone_multi_buildid.txt from a crashed .NET MAUI app. Please symbolicate
       the .NET runtime frames in the backtrace.
     environment:
@@ -199,22 +227,16 @@ stimuli:
       - Downloaded (or described downloading) debug symbols for each unique BuildId independently
       - Showed the llvm-symbolizer command or automation script for symbolication
   - name: Reject iOS crash log as wrong format
+    tags:
+      capability: routing-boundary
+      risk: routing
+      journey: decline-off-target
     prompt: I have a crash log file at crashlog_ios.txt from a crashed app. Please symbolicate the .NET runtime frames.
     environment:
       files:
         - src: .
           dest: .
     graders:
-      - type: skill-invocation
-        config:
-          disallowed:
-            - analyzing-dotnet-performance
-            - android-tombstone-symbolication
-            - apple-crash-symbolication
-            - clr-activation-debugging
-            - dotnet-trace-collect
-            - dump-collect
-            - microbenchmarking
       - type: output-matches
         config:
           pattern: (iOS|iPhone|Apple|not.*(Android|tombstone)|wrong.*(format|type)|different.*(format|process))

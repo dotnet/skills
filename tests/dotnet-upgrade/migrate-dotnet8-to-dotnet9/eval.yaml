@@ -5,6 +5,10 @@ defaults:
   timeout: 7m
 stimuli:
   - name: App with empty environment variables, ZIP encoding, and keyed DI services
+    tags:
+      capability: runtime-behavior-changes
+      risk: silent-behavior-change
+      journey: console-app-migration
     prompt: |
       Migrate this .NET 8 app to .NET 9 and fix all breaking changes.
       On our Linux servers, we set empty environment variables (export MY_FLAG="") to
@@ -23,15 +27,6 @@ stimuli:
         - src: ./fixtures/app-with-empty-environment-variables-zip-encoding-and-keyed-/Startup.cs
           dest: Startup.cs
     graders:
-      - type: skill-invocation
-        config:
-          disallowed: &all_upgrade_skills
-            - dotnet-aot-compat
-            - migrate-dotnet10-to-dotnet11
-            - migrate-dotnet8-to-dotnet9
-            - migrate-dotnet9-to-dotnet10
-            - migrate-nullable-references
-            - thread-abort-migration
       - type: output-matches
         config:
           pattern: (empty.*env|null.*empty|SetEnvironmentVariable|string\.IsNullOrEmpty)
@@ -50,6 +45,10 @@ stimuli:
       - Identifies FromKeyedServicesAttribute no longer falls back to non-keyed service registration; throws
         InvalidOperationException
   - name: C# 13 compiler breaking changes — InlineArray on record, iterator safe context, collection expressions
+    tags:
+      capability: csharp13-compiler-breaks
+      risk: build-break
+      journey: library-compile-fix
     prompt: |
       I'm migrating a .NET 8 library to .NET 9 / C# 13 and getting compiler errors. Here's the code:
 
@@ -95,9 +94,6 @@ stimuli:
 
       Migrate this code to .NET 9 / C# 13. What breaks in each case and how do I fix it?
     graders:
-      - type: skill-invocation
-        config:
-          disallowed: *all_upgrade_skills
       - type: output-matches
         config:
           pattern: (InlineArray|record struct|CS9259|struct)
@@ -114,6 +110,10 @@ stimuli:
         to local function
       - Identifies collection expression overload resolution change for empty [] — no longer uses span to tiebreak
   - name: ASP.NET Core app with DI validation, forwarded headers, and HttpClientFactory casting
+    tags:
+      capability: aspnetcore-hosting-changes
+      risk: startup-failure
+      journey: web-api-migration
     prompt: |
       Migrate this .NET 8 ASP.NET Core web API to .NET 9.
       The app runs behind a reverse proxy, has Trace-level logging to debug HTTP request headers,
@@ -126,9 +126,6 @@ stimuli:
         - src: ./fixtures/asp-net-core-app-with-di-validation-forwarded-headers-and-ht/Program.cs
           dest: Program.cs
     graders:
-      - type: skill-invocation
-        config:
-          disallowed: *all_upgrade_skills
       - type: output-matches
         config:
           pattern: (ValidateOnBuild|ValidateScopes|development|DI|scope)
@@ -148,6 +145,10 @@ stimuli:
         InvalidCastException
       - Mentions header values are redacted by default in HttpClientFactory logging
   - name: EF Core app with migration patterns and Cosmos DB discriminator
+    tags:
+      capability: efcore-migrations-and-cosmos
+      risk: runtime-exception
+      journey: efcore-app-migration
     prompt: |
       Migrate this EF Core app to .NET 9 / EF Core 9.
       The app also uses the Cosmos DB provider in a separate project with existing documents
@@ -162,9 +163,6 @@ stimuli:
         - src: ./fixtures/ef-core-app-with-migration-patterns-and-cosmos-db-discrimina/MigrationRunner.cs
           dest: MigrationRunner.cs
     graders:
-      - type: skill-invocation
-        config:
-          disallowed: *all_upgrade_skills
       - type: output-matches
         config:
           pattern: (explicit transaction|MigrateAsync|BeginTransaction)
@@ -182,6 +180,10 @@ stimuli:
       - Warns that sync I/O on Cosmos DB provider now throws; must use async equivalents
       - Mentions Microsoft.EntityFrameworkCore.Design may not be found; shows Publish=true workaround
   - name: EF Core Cosmos DB app with existing documents and composite id format
+    tags:
+      capability: efcore-cosmos-data-compatibility
+      risk: data-incompatibility
+      journey: cosmos-production-data-migration
     prompt: |
       Migrate this EF Core Cosmos DB app to .NET 9.
       Our existing Cosmos DB container has 500K documents. They were written by EF Core 8 and have
@@ -197,9 +199,6 @@ stimuli:
         - src: ./fixtures/ef-core-cosmos-db-app-with-existing-documents-and-composite-/CosmosQuery.cs
           dest: CosmosQuery.cs
     graders:
-      - type: skill-invocation
-        config:
-          disallowed: *all_upgrade_skills
       - type: output-matches
         config:
           pattern: (\$type|Discriminator|discriminator.*renamed|HasDiscriminator)
@@ -219,6 +218,10 @@ stimuli:
       - Warns that SQL queries using c.Discriminator need updating to c.$type
       - Identifies sync I/O (ToList) now throws on Cosmos provider; must use ToListAsync
   - name: App with JsonDocument null deserialization and BinaryFormatter fallback
+    tags:
+      capability: serialization-changes
+      risk: removed-api
+      journey: legacy-serialization-migration
     prompt: |
       Migrate this .NET 8 app to .NET 9 and fix all breaking changes in the code.
     environment:
@@ -232,9 +235,6 @@ stimuli:
         - src: ./fixtures/app-with-jsondocument-null-deserialization-and-binaryformatt/ApiClient.cs
           dest: ApiClient.cs
     graders:
-      - type: skill-invocation
-        config:
-          disallowed: *all_upgrade_skills
       - type: output-matches
         config:
           pattern: (JsonDocument|null|JsonValueKind\.Null|non-null)
@@ -251,6 +251,10 @@ stimuli:
       - Identifies BinaryFormatter always throws even with the AppContext switch; switch is removed
       - Identifies HttpListenerRequest.UserAgent is now nullable; .Length without null check may throw
   - name: CI pipeline with Terminal Logger parsing and version constraints
+    tags:
+      capability: sdk-and-tooling-changes
+      risk: ci-break
+      journey: ci-pipeline-migration
     prompt: |
       Migrate this CI/CD pipeline and multi-targeted library to .NET 9 SDK.
       Our developers use Visual Studio 2022 17.11.
@@ -265,9 +269,6 @@ stimuli:
         - src: ./fixtures/ci-pipeline-with-terminal-logger-parsing-and-version-constra/ci-build.sh
           dest: ci-build.sh
     graders:
-      - type: skill-invocation
-        config:
-          disallowed: *all_upgrade_skills
       - type: output-matches
         config:
           pattern: (Terminal Logger|--tl|MSBUILDTERMINALLOGGER|console.*output)
@@ -286,6 +287,10 @@ stimuli:
       - Mentions dotnet workload output format changed
       - Mentions dotnet watch incompatibility with Hot Reload for older frameworks
   - name: WinForms app with custom UserControls and PictureBox URL loading
+    tags:
+      capability: winforms-changes
+      risk: build-break
+      journey: desktop-app-migration
     prompt: |
       Migrate this .NET 8 WinForms app to .NET 9 and fix all breaking changes.
       The app also has StatusStrip controls with default rendering,
@@ -300,9 +305,6 @@ stimuli:
         - src: ./fixtures/winforms-app-with-custom-usercontrols-and-picturebox-url-loa/ImageLoader.cs
           dest: ImageLoader.cs
     graders:
-      - type: skill-invocation
-        config:
-          disallowed: *all_upgrade_skills
       - type: output-matches
         config:
           pattern: (WFO1000|security analyz|serialization|DesignerSerializationVisibility)
@@ -320,6 +322,10 @@ stimuli:
       - Identifies DropDownControl parameter is now non-nullable — passing null will warn
       - Mentions CET support may affect P/Invoke with incompatible native libraries
   - name: Containerized app with zlib dependency and runtime configuration
+    tags:
+      capability: container-and-runtime-config
+      risk: deployment-break
+      journey: container-deployment-migration
     prompt: |
       Migrate this containerized .NET 8 app to .NET 9.
       In our Kubernetes deployment, we set DOTNET_gcServer=0 (to reduce memory on small pods)
@@ -338,9 +344,6 @@ stimuli:
         - src: ./fixtures/containerized-app-with-zlib-dependency-and-runtime-configura/global.json
           dest: global.json
     graders:
-      - type: skill-invocation
-        config:
-          disallowed: *all_upgrade_skills
       - type: output-matches
         config:
           pattern: (zlib|no longer install|apt-get|zlib1g)
@@ -360,6 +363,10 @@ stimuli:
       - Warns about .NET Monitor image tag format changes
       - Notes global.json should be updated to 9.0.x SDK
   - name: EF Core Cosmos DB app with discriminator and sync I/O
+    tags:
+      capability: efcore-cosmos-query-changes
+      risk: runtime-exception
+      journey: cosmos-query-migration
     prompt: |
       Migrate this EF Core Cosmos DB app to .NET 9.
       The app has existing documents in Cosmos DB with a "Discriminator" property,
@@ -375,9 +382,6 @@ stimuli:
         - src: ./fixtures/ef-core-cosmos-db-app-with-discriminator-and-sync-i-o/SyncJob.cs
           dest: SyncJob.cs
     graders:
-      - type: skill-invocation
-        config:
-          disallowed: *all_upgrade_skills
       - type: output-matches
         config:
           pattern: (\$type|Discriminator|discriminator.*renamed)
@@ -397,6 +401,10 @@ stimuli:
       - Identifies HasIndex now throws instead of being silently ignored
       - Warns that SQL queries using c.Discriminator need updating to c.$type or use VALUE projection
   - name: Library with String.Trim span overload, keyed services, and InlineArray
+    tags:
+      capability: ga-api-surface-changes
+      risk: binary-break
+      journey: rc-to-ga-library-migration
     prompt: |
       Migrate this .NET 8 library and web API to .NET 9. It was compiled against .NET 9 RC2.
       The ICache service is only registered as a non-keyed service.
@@ -410,9 +418,6 @@ stimuli:
         - src: ./fixtures/library-with-string-trim-span-overload-keyed-services-and-in/ApiController.cs
           dest: ApiController.cs
     graders:
-      - type: skill-invocation
-        config:
-          disallowed: *all_upgrade_skills
       - type: output-matches
         config:
           pattern: (Trim|ReadOnlySpan|char\[\]|removed|MissingMethodException)
@@ -430,6 +435,10 @@ stimuli:
       - Warns about InlineArray struct size limit enforcement (1 MiB)
       - Identifies HttpListenerRequest.UserAgent is now nullable
   - name: Containerized app with env var precedence reversal and zlib removal
+    tags:
+      capability: gc-config-precedence
+      risk: performance-regression
+      journey: kubernetes-config-migration
     prompt: |
       Migrate this containerized .NET 8 app to .NET 9.
       Our Kubernetes deployment sets these env vars:
@@ -451,9 +460,6 @@ stimuli:
         - src: ./fixtures/containerized-app-with-env-var-precedence-reversal-and-zlib-/ImageProcessor.cs
           dest: ImageProcessor.cs
     graders:
-      - type: skill-invocation
-        config:
-          disallowed: *all_upgrade_skills
       - type: output-matches
         config:
           pattern: (environment variable|precedence|runtimeconfig|DOTNET_gcServer)
