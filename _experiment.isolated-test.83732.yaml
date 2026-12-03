@@ -1,0 +1,95 @@
+# Skill-vs-baseline experiment for every dotnet skill.
+#
+# Each eval under tests/<plugin>/<skill>/eval.yaml is run twice:
+#   - baseline: no skills loaded (a true skill-free control)
+#   - skilled:  exactly the one skill under test, loaded via environment.skills
+#
+# The skill directory is derived from the eval's path:
+#   tests/<plugin>/<skill>/eval.yaml -> plugins/<plugin>/skills/<skill>
+# i.e. ${eval.grandparent}=<plugin> and ${eval.parent}=<skill>.
+#
+# The `agent.*` evals are excluded from this Vally experiment because Vally
+# 0.14 cannot register custom agents. evaluation-run.yml executes those specs
+# through the native Copilot SDK agent lane and adapts them into the same
+# result/dashboard schema.
+#
+# `overrides:` deliberately does NOT set `runs`. Precedence is
+# "CLI flags > experiment overrides > eval defaults", and the merge is a plain
+# spread (`{ ...eval.defaults, ...experiment.overrides }`), so an `overrides:
+# runs:` here does not set a *default* — it overwrites every eval's own
+# `defaults.runs` and makes per-eval reliability budgets impossible to express.
+# An eval that needs more repeated samples sets its own count:
+#
+#   defaults:
+#     runs: 3
+#
+# Paired runs per eval = stimuli x runs. The gate does not treat those repeats as
+# independent: it collapses each stimulus to one vote. See
+# eng/eval-quality/README.md for the distinct-stimulus floor.
+name: dotnet-skills
+evals:
+  - tests/dotnet-test/assertion-quality/eval.yaml
+  - tests/dotnet-test/code-testing/eval.yaml
+  - tests/dotnet-test/coverage-analysis/eval.yaml
+  - tests/dotnet-test/crap-score/eval.yaml
+  - tests/dotnet-test/detect-static-dependencies/eval.yaml
+  - tests/dotnet-test/find-untested-sources/eval.yaml
+  - tests/dotnet-test/generate-testability-wrappers/eval.yaml
+  - tests/dotnet-test/grade-tests/eval.yaml
+  - tests/dotnet-test/migrate-static-to-wrapper/eval.yaml
+  - tests/dotnet-test/mtp-hot-reload/eval.yaml
+  - tests/dotnet-test/platform-detection/eval.yaml
+  - tests/dotnet-test/run-tests/eval.yaml
+  - tests/dotnet-test/scaffold-dotnet-test-project/eval.yaml
+  - tests/dotnet-test/test-anti-patterns/eval.yaml
+  - tests/dotnet-test/test-gap-analysis/eval.yaml
+  - tests/dotnet-test/test-smell-detection/eval.yaml
+  - tests/dotnet-test/test-tagging/eval.yaml
+  - tests/dotnet-test/test-value-evidence/eval.yaml
+  - tests/dotnet-test/testability-obstacle/eval.yaml
+  - tests/dotnet-test/writing-mstest-tests/eval.yaml
+overrides:
+  model: claude-opus-4.6
+  judge_model: claude-opus-4.6
+vary:
+  - /environment/skills
+  - /environment/commands
+baseline: baseline
+variants:
+  baseline:
+    environment:
+      skills: []
+  skilled:
+    environment:
+      skills:
+        - plugins/${eval.grandparent}/skills/${eval.parent}
+      commands:
+        - "\"C:\\Program Files\\nodejs\\node.exe\" --input-type=module -e \"import('data:text/javascript;base64,CiAgICBjb25zdCB7IHN0YWdlRGVwZW5kZW5jaWVzIH0gPSBhd2FpdCBpbXBvcnQoImZpbGU6Ly8vQzovZ2l0L2NvcGlsb3Qtd29ya3RyZWVzL2RvdG5ldF9za2lsbHMvYWJoaXRlampvaG4tbGl0ZXJhdGUtdHJhaW4vZW5nL3ZhbGx5LWFkYXB0ZXIvaXNvbGF0ZWQtZGVwZW5kZW5jaWVzLm1qcyIpOwogICAgY29uc3QgZGVwZW5kZW5jaWVzID0geyJhc3NlcnRpb24tcXVhbGl0eSI6WyJ0ZXN0LWFuYWx5c2lzLWV4dGVuc2lvbnMiXSwiZ3JhZGUtdGVzdHMiOlsidGVzdC1hbmFseXNpcy1leHRlbnNpb25zIl19OwogICAgY29uc3QgZXZhbHMgPSBbImFzc2VydGlvbi1xdWFsaXR5IiwiY29kZS10ZXN0aW5nIiwiY292ZXJhZ2UtYW5hbHlzaXMiLCJjcmFwLXNjb3JlIiwiZGV0ZWN0LXN0YXRpYy1kZXBlbmRlbmNpZXMiLCJmaW5kLXVudGVzdGVkLXNvdXJjZXMiLCJnZW5lcmF0ZS10ZXN0YWJpbGl0eS13cmFwcGVycyIsImdyYWRlLXRlc3RzIiwibWlncmF0ZS1zdGF0aWMtdG8td3JhcHBlciIsIm10cC1ob3QtcmVsb2FkIiwicGxhdGZvcm0tZGV0ZWN0aW9uIiwicnVuLXRlc3RzIiwic2NhZmZvbGQtZG90bmV0LXRlc3QtcHJvamVjdCIsInRlc3QtYW50aS1wYXR0ZXJucyIsInRlc3QtZ2FwLWFuYWx5c2lzIiwidGVzdC1zbWVsbC1kZXRlY3Rpb24iLCJ0ZXN0LXRhZ2dpbmciLCJ0ZXN0LXZhbHVlLWV2aWRlbmNlIiwidGVzdGFiaWxpdHktb2JzdGFjbGUiLCJ3cml0aW5nLW1zdGVzdC10ZXN0cyJdOwogICAgaWYgKCFldmFscy5pbmNsdWRlcyhwcm9jZXNzLmFyZ3ZbMV0pKSB0aHJvdyBuZXcgRXJyb3IoJ1Vua25vd24gaXNvbGF0ZWQgZXZhbDogJyArIHByb2Nlc3MuYXJndlsxXSk7CiAgICBpZiAoT2JqZWN0Lmhhc093bihkZXBlbmRlbmNpZXMsIHByb2Nlc3MuYXJndlsxXSkpIHsKICAgICAgc3RhZ2VEZXBlbmRlbmNpZXMoIkM6XFxnaXRcXGNvcGlsb3Qtd29ya3RyZWVzXFxkb3RuZXRfc2tpbGxzXFxhYmhpdGVqam9obi1saXRlcmF0ZS10cmFpblxccGx1Z2luc1xcZG90bmV0LXRlc3RcXHNraWxscyIsIGRlcGVuZGVuY2llc1twcm9jZXNzLmFyZ3ZbMV1dKTsKICAgIH0KICA=')\" ${eval.parent}"
+        - "\"C:\\Program Files\\nodejs\\node.exe\" --input-type=module -e \"import('data:text/javascript;base64,CiAgICBpbXBvcnQgeyBzcGF3blN5bmMgfSBmcm9tICdub2RlOmNoaWxkX3Byb2Nlc3MnOwogICAgY29uc3QgY29tbWFuZHMgPSB7ImFzc2VydGlvbi1xdWFsaXR5IjpbIm5vZGUgLWUgXCJjb25zdCBmcz1yZXF1aXJlKCdmcycpO2lmKGZzLmV4aXN0c1N5bmMoJ2Fzc2VydGlvbi1xdWFsaXR5L1NLSUxMLm1kJykmJmZzLmV4aXN0c1N5bmMoJy52YWxseS1uby1pc29sYXRlZC1kZXBlbmRlbmNpZXMnKT09PWZhbHNlJiZmcy5leGlzdHNTeW5jKCd0ZXN0LWFuYWx5c2lzLWV4dGVuc2lvbnMvU0tJTEwubWQnKT09PWZhbHNlKXtjb25zb2xlLmVycm9yKCdhc3NlcnRpb24tcXVhbGl0eSB3YXMgc3RhZ2VkIHdpdGhvdXQgdGVzdC1hbmFseXNpcy1leHRlbnNpb25zOyB0aGUgaXNvbGF0ZWQtZGVwZW5kZW5jeSBleHBlcmltZW50IHdhcyBub3QgdXNlZC4nKTtwcm9jZXNzLmV4aXQoMSl9XCIiXSwiY29kZS10ZXN0aW5nIjpbXSwiY292ZXJhZ2UtYW5hbHlzaXMiOltdLCJjcmFwLXNjb3JlIjpbXSwiZGV0ZWN0LXN0YXRpYy1kZXBlbmRlbmNpZXMiOltdLCJmaW5kLXVudGVzdGVkLXNvdXJjZXMiOltdLCJnZW5lcmF0ZS10ZXN0YWJpbGl0eS13cmFwcGVycyI6W10sImdyYWRlLXRlc3RzIjpbIm5vZGUgLWUgXCJjb25zdCBmcz1yZXF1aXJlKCdmcycpO2lmKGZzLmV4aXN0c1N5bmMoJ2dyYWRlLXRlc3RzL1NLSUxMLm1kJykmJmZzLmV4aXN0c1N5bmMoJy52YWxseS1uby1pc29sYXRlZC1kZXBlbmRlbmNpZXMnKT09PWZhbHNlJiZmcy5leGlzdHNTeW5jKCd0ZXN0LWFuYWx5c2lzLWV4dGVuc2lvbnMvU0tJTEwubWQnKT09PWZhbHNlKXtjb25zb2xlLmVycm9yKCdncmFkZS10ZXN0cyB3YXMgc3RhZ2VkIHdpdGhvdXQgdGVzdC1hbmFseXNpcy1leHRlbnNpb25zOyB0aGUgaXNvbGF0ZWQtZGVwZW5kZW5jeSBleHBlcmltZW50IHdhcyBub3QgdXNlZC4nKTtwcm9jZXNzLmV4aXQoMSl9XCIiXSwibWlncmF0ZS1zdGF0aWMtdG8td3JhcHBlciI6W10sIm10cC1ob3QtcmVsb2FkIjpbXSwicGxhdGZvcm0tZGV0ZWN0aW9uIjpbXSwicnVuLXRlc3RzIjpbXSwic2NhZmZvbGQtZG90bmV0LXRlc3QtcHJvamVjdCI6W10sInRlc3QtYW50aS1wYXR0ZXJucyI6W10sInRlc3QtZ2FwLWFuYWx5c2lzIjpbXSwidGVzdC1zbWVsbC1kZXRlY3Rpb24iOltdLCJ0ZXN0LXRhZ2dpbmciOltdLCJ0ZXN0LXZhbHVlLWV2aWRlbmNlIjpbXSwidGVzdGFiaWxpdHktb2JzdGFjbGUiOltdLCJ3cml0aW5nLW1zdGVzdC10ZXN0cyI6W119OwogICAgY29uc3QgY29tbWFuZCA9IGNvbW1hbmRzW3Byb2Nlc3MuYXJndlsxXV0/LlswXTsKICAgIGlmIChjb21tYW5kICE9PSB1bmRlZmluZWQpIHsKICAgICAgY29uc3QgcmVzdWx0ID0gc3Bhd25TeW5jKGNvbW1hbmQsIHsgc2hlbGw6IHRydWUsIHN0ZGlvOiAnaW5oZXJpdCcsIHdpbmRvd3NIaWRlOiB0cnVlIH0pOwogICAgICBpZiAocmVzdWx0LmVycm9yKSB0aHJvdyByZXN1bHQuZXJyb3I7CiAgICAgIGlmIChyZXN1bHQuc2lnbmFsKSB0aHJvdyBuZXcgRXJyb3IoJ1Jvb3Qgc2V0dXAgY29tbWFuZCB0ZXJtaW5hdGVkIGJ5ICcgKyByZXN1bHQuc2lnbmFsKTsKICAgICAgcHJvY2Vzcy5leGl0Q29kZSA9IHJlc3VsdC5zdGF0dXM7CiAgICB9CiAg')\" ${eval.parent}"
+  plugin:
+    environment:
+      skills:
+        - plugins/dotnet-test/skills/assertion-quality
+        - plugins/dotnet-test/skills/code-testing
+        - plugins/dotnet-test/skills/code-testing-agent
+        - plugins/dotnet-test/skills/code-testing-extensions
+        - plugins/dotnet-test/skills/coverage-analysis
+        - plugins/dotnet-test/skills/crap-score
+        - plugins/dotnet-test/skills/detect-static-dependencies
+        - plugins/dotnet-test/skills/filter-syntax
+        - plugins/dotnet-test/skills/find-untested-sources
+        - plugins/dotnet-test/skills/generate-testability-wrappers
+        - plugins/dotnet-test/skills/grade-tests
+        - plugins/dotnet-test/skills/migrate-static-to-wrapper
+        - plugins/dotnet-test/skills/mtp-hot-reload
+        - plugins/dotnet-test/skills/platform-detection
+        - plugins/dotnet-test/skills/run-tests
+        - plugins/dotnet-test/skills/scaffold-dotnet-test-project
+        - plugins/dotnet-test/skills/test-analysis-extensions
+        - plugins/dotnet-test/skills/test-anti-patterns
+        - plugins/dotnet-test/skills/test-gap-analysis
+        - plugins/dotnet-test/skills/test-smell-detection
+        - plugins/dotnet-test/skills/test-tagging
+        - plugins/dotnet-test/skills/test-value-evidence
+        - plugins/dotnet-test/skills/testability-obstacle
+        - plugins/dotnet-test/skills/writing-mstest-tests

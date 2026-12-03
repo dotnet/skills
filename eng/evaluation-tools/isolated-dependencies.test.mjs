@@ -6,7 +6,7 @@ import {
 } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { parse, stringify } from "yaml";
@@ -18,6 +18,11 @@ import { absentMarker, stageDependencies } from "../vally-adapter/isolated-depen
 
 const repo = fileURLToPath(new URL("../../", import.meta.url));
 const generator = join(repo, "eng", "vally-adapter", "gen-experiment.mjs");
+// Production consumer guards call `node`, as CI's PATH provides. Use a short
+// PATH so a developer PATH beyond cmd.exe's 8191-character limit cannot hide it.
+process.env.PATH = process.platform === "win32"
+  ? [dirname(process.execPath), join(process.env.SystemRoot ?? "C:\\Windows", "System32")].join(delimiter)
+  : `${dirname(process.execPath)}${delimiter}${process.env.PATH}`;
 
 function write(path, content) {
   mkdirSync(dirname(path), { recursive: true });
@@ -334,6 +339,29 @@ test("production consumer specs retain an absent-helper case and stage other cas
       if (plan.variant === "skilled") {
         assert.ok(existsSync(join(workspace, spec.name, "SKILL.md")));
         assert.deepEqual(trajectory.metadata.skillsLoaded, [spec.name]);
+      }
+    }
+  }
+});
+
+test("production consumers fail visibly when CI falls back to the static experiment", async t => {
+  const resolved = await resolveExperiment(join(repo, "dotnet-skills.experiment.yaml"), {
+    evalFilters: ["tests/dotnet-test/grade-tests/eval.yaml", "tests/dotnet-test/assertion-quality/eval.yaml"],
+  });
+  assert.equal(resolved.plans.length, 4);
+  for (const plan of resolved.plans) {
+    const spec = await loadEvalSpec(plan.evalFile);
+    const absent = spec.stimuli.findIndex(stimulus => stimulus.tags?.reference_bundle === "absent-in-isolated");
+    const available = spec.stimuli.findIndex(stimulus =>
+      stimulus.environment?.files?.length && stimulus.tags?.reference_bundle !== "absent-in-isolated");
+    for (const index of [absent, available]) {
+      const work = mkdtempSync(join(tmpdir(), "static fallback "));
+      t.after(() => rmSync(work, { recursive: true, force: true }));
+      const setup = applyEnvironment(effectiveEnvironment(plan, index), work, dirname(plan.evalFile));
+      if (plan.variant === "skilled" && index === available) {
+        await assert.rejects(setup, /staged without test-analysis-extensions/);
+      } else {
+        await setup;
       }
     }
   }

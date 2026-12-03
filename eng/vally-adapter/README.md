@@ -262,11 +262,16 @@ module installation from the evaluated content checkout.
 
 The canonical static experiment stays a runnable baseline+skilled experiment
 for every plugin. Only generation adds the dependency hook. If generation fails,
-CI's existing static fallback warns and runs without bundles, so dependency
-trials then exercise the absent-bundle fallback; check for that warning before
-reading dependency coverage. CI takes the generator and helper from trusted
-`main`, so a pre-merge PR evaluation cannot prove this harness change. No
-workflow edit or paid run is needed for the offline staging checks:
+CI's existing static fallback warns and runs without bundles. Each consumer
+eval has a root setup guard for that case: it fails setup when the consumer
+skill is staged without its bundle and without the opt-out marker. So the
+fallback makes the skilled trials fail visibly instead of silently testing
+the absent-bundle path. Baseline, plugin and generated skilled trials pass the
+guard. CI takes the generator and helper from the checkout at
+`github.workflow_sha`. Ordinary PR evaluations use `main`, so they cannot prove
+this harness change before merge. A same-repository dispatch whose ref contains
+the change can. No workflow edit or paid run is needed for the offline staging
+checks:
 
 ```powershell
 node --test eng/evaluation-tools/isolated-dependencies.test.mjs

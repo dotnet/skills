@@ -6,6 +6,11 @@ type: capability
 defaults:
   timeout: 5m
   runs: 2
+# Fail an isolated trial that stages this skill without its sibling reference
+# bundle (for example, a static-experiment fallback). Absent-helper cases opt out.
+environment:
+  commands:
+    - node -e "const fs=require('fs');if(fs.existsSync('assertion-quality/SKILL.md')&&fs.existsSync('.vally-no-isolated-dependencies')===false&&fs.existsSync('test-analysis-extensions/SKILL.md')===false){console.error('assertion-quality was staged without test-analysis-extensions; the isolated-dependency experiment was not used.');process.exit(1)}"
 stimuli:
   - name: Identify low assertion diversity in equality-dominated test suite
     prompt: |
