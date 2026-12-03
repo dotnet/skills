@@ -32,6 +32,7 @@ import tempfile
 import time
 import urllib.parse
 import urllib.request
+from types import SimpleNamespace
 
 # The eval gives this grader 6 minutes. Stop all work earlier and keep time for cleanup.
 TOTAL_BUDGET_S = 330
@@ -78,29 +79,52 @@ def find_project():
     return projects[0]
 
 
-def run(cmd, env, timeout, step):
-    if timeout <= 0:
-        sys.exit(f"FAIL: no time left in the grader budget before {step}")
-    try:
-        return subprocess.run(cmd, env=env, timeout=timeout, capture_output=True, text=True)
-    except subprocess.TimeoutExpired:
-        sys.exit(f"FAIL: {step} did not finish within {timeout:.0f}s")
+def group_args():
+    """Start a child in its own process group so that stop_tree can kill all its descendants."""
+    if os.name == "posix":
+        return {"start_new_session": True}
+    return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
 
 
-def stop(proc):
-    if proc.poll() is not None:
-        return
-    try:
-        if os.name == "posix":
+def stop_tree(proc):
+    """Kill proc and its descendants, in bounded time. Call it before proc is reaped."""
+    if os.name == "nt":
+        if proc.poll() is None:
+            try:
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+                               capture_output=True, timeout=10)
+            except subprocess.TimeoutExpired:
+                pass
+            if proc.poll() is None:
+                proc.kill()
+    else:
+        try:
             os.killpg(proc.pid, signal.SIGKILL)
-        else:
-            proc.kill()
-    except ProcessLookupError:
-        pass
+        except (ProcessLookupError, PermissionError):
+            pass
     try:
         proc.wait(timeout=10)
     except subprocess.TimeoutExpired:
         pass
+
+
+def run(cmd, env, timeout, step):
+    if timeout <= 0:
+        sys.exit(f"FAIL: no time left in the grader budget before {step}")
+    # Files, not pipes: a descendant that keeps a pipe open cannot block the grader.
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        proc = subprocess.Popen(cmd, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
+                                **group_args())
+        try:
+            proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            stop_tree(proc)
+            sys.exit(f"FAIL: {step} did not finish within {timeout:.0f}s")
+        out.seek(0)
+        err.seek(0)
+        return SimpleNamespace(returncode=proc.returncode,
+                               stdout=out.read().decode("utf-8", "replace"),
+                               stderr=err.read().decode("utf-8", "replace"))
 
 
 BROWSER_NAMES = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
@@ -143,22 +167,6 @@ def find_browser():
                 if os.path.isfile(path):
                     return path
     return None
-
-
-def stop_tree(proc):
-    if proc.poll() is not None:
-        return
-    if os.name == "nt":
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
-    else:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-    try:
-        proc.wait(timeout=10)
-    except subprocess.TimeoutExpired:
-        pass
 
 
 class DevTools:
@@ -259,13 +267,12 @@ def browser_env(home):
 
 def open_devtools(browser, workdir):
     profile = os.path.join(workdir, "profile")
-    popen_args = {"start_new_session": True} if os.name == "posix" else {}
     proc = subprocess.Popen([browser, "--headless=new", "--remote-debugging-port=0",
                              "--remote-debugging-address=127.0.0.1", f"--user-data-dir={profile}",
                              "--no-first-run", "--no-default-browser-check", "--disable-extensions",
                              "--disable-gpu", "--disable-dev-shm-usage", "about:blank"],
                             env=browser_env(workdir), stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL, **popen_args)
+                            stderr=subprocess.DEVNULL, **group_args())
     active = os.path.join(profile, "DevToolsActivePort")
     deadline = time.monotonic() + remaining(BROWSER_START_TIMEOUT_S)
     while time.monotonic() < deadline and proc.poll() is None:
@@ -351,9 +358,9 @@ def main():
     result = None
     with tempfile.TemporaryFile(mode="w+") as log, \
             tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as workdir:
-        popen_args = {"start_new_session": True} if os.name == "posix" else {}
         proc = subprocess.Popen(["dotnet", target_path, "--urls", env["ASPNETCORE_URLS"]],
-                                env=env, stdout=log, stderr=subprocess.STDOUT, **popen_args)
+                                env=env, stdin=subprocess.DEVNULL, stdout=log,
+                                stderr=subprocess.STDOUT, **group_args())
         try:
             deadline = time.monotonic() + remaining(STARTUP_TIMEOUT_S)
             url = f"http://127.0.0.1:{port}{route}"
@@ -370,7 +377,7 @@ def main():
                 except Exception as e:
                     result = (False, f"browser check error: {e}")
         finally:
-            stop(proc)
+            stop_tree(proc)
         if html is None:
             log.seek(0)
             sys.exit(f"FAIL: {route} did not respond in time\n" + log.read()[-4000:])
