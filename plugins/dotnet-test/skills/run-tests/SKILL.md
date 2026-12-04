@@ -1,15 +1,14 @@
 ---
 name: run-tests
 description: >-
-  Chooses .NET test commands for classic net4x/packages.config, VSTest, bridged
-  MTP, and SDK 10+ native MTP. For routine testing during coding, run the
-  intended tests with the repo command or `dotnet test`; skip this skill
-  unless a trigger below applies. Build errors and failing assertions alone
-  are not triggers. Use for classic projects, exact command requests, runner
-  selection to run tests, filter syntax (including xUnit/TUnit),
-  TRX/coverage/diagnostics/dumps, repo overlays, runner/option errors, or
-  unexplained zero-test runs. Not for detection alone, writing tests, coverage
-  analysis, migration, or hot-reload.
+  Chooses .NET test commands when running tests is the task. For routine
+  reproduction and verification during application fixes, use the usual repo
+  command or `dotnet test`; choosing your own filter does not by itself warrant
+  loading this skill. Use when asked for exact commands, subsets or flags
+  (TFM, traits, TRX, coverage, diagnostics, dumps), or when execution needs
+  runner-specific help: classic net4x/packages.config, VSTest vs. bridged or
+  native MTP, repo overlays, rejected options or unexplained zero tests.
+  Not for detection alone, writing tests, coverage analysis, migration, or hot-reload.
 license: MIT
 metadata:
   portability: portable
