@@ -1,14 +1,12 @@
 name: PR checklist
 
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize, edited, ready_for_review, converted_to_draft, review_requested, review_request_removed]
   issue_comment:
     types: [created]
   # Bot-generated statuses do not trigger more workflows. Reconcile checks and
   # reviews periodically as well, including fork PRs and resolved conversations.
   schedule:
-    - cron: '17,47 * * * *'
+    - cron: '23,53 * * * *'
 
 permissions:
   contents: read
@@ -16,10 +14,17 @@ permissions:
 
 jobs:
   resolve:
+    name: PR checklist / resolve
     if: >-
       (github.event_name != 'schedule' || github.repository == 'dotnet/skills') &&
       (github.event_name != 'issue_comment' ||
-      (github.event.issue.pull_request && startsWith(github.event.comment.body, '/checklist')))
+      (github.event.issue.pull_request && startsWith(github.event.comment.body, '/checklist') &&
+      github.event.comment.user.type != 'Bot' &&
+      (github.event.comment.user.login == github.event.issue.user.login ||
+      contains(fromJSON('["OWNER", "COLLABORATOR"]'), github.event.comment.author_association))))
+    concurrency:
+      group: pr-checklist-resolve-${{ github.event.pull_request.number || github.event.issue.number || github.run_id }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     outputs:
       prs: ${{ steps.resolve.outputs.result }}
@@ -39,20 +44,24 @@ jobs:
             return await resolvePullRequests({ github, context });
 
   update:
+    name: PR checklist / update
     needs: resolve
     if: needs.resolve.outputs.prs != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        number: ${{ fromJSON(needs.resolve.outputs.prs) }}
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
       checks: read
       statuses: read
       pull-requests: write
       issues: write
-    strategy:
-      matrix:
-        pr: ${{ fromJSON(needs.resolve.outputs.prs) }}
     concurrency:
-      group: pr-checklist-${{ matrix.pr }}
+      # Serialize each PR independently so one PR cannot replace another's pending update.
+      group: pr-checklist-updates-${{ matrix.number }}
       cancel-in-progress: false
     steps:
       # Never check out or execute PR code in this privileged workflow.
@@ -65,8 +74,8 @@ jobs:
       - name: Update checklist comment
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          PR_NUMBER: ${{ matrix.pr }}
+          PR_NUMBER: ${{ matrix.number }}
         with:
           script: |
-            const { updateChecklist } = require('./.github/scripts/pr-checklist.cjs');
-            await updateChecklist({ github, context, core, number: Number(process.env.PR_NUMBER) });
+            const { updateChecklists } = require('./.github/scripts/pr-checklist.cjs');
+            await updateChecklists({ github, context, core, numbers: [Number(process.env.PR_NUMBER)] });

@@ -1,23 +1,59 @@
 const MARKER = '<!-- pr-action-checklist -->';
 const BOT = 'github-actions[bot]';
+const CHECKLIST_JOB_PREFIX = 'PR checklist / ';
+
+function inScope(files) {
+  return files.some(file => [file.filename, file.previous_filename].some(path =>
+    /^(?:plugins\/[^/]+\/skills|tests\/[^/]+\/[^/]+)\//.test(path ?? '')));
+}
+
+function pullRequestArgs(repo, number) {
+  return { ...repo, pull_number: number, headers: { accept: 'application/vnd.github.full+json' } };
+}
 
 async function resolvePullRequests({ github, context }) {
   const { payload, eventName, repo } = context;
   if (eventName === 'issue_comment') {
     if (!payload.issue.pull_request || payload.comment.body.trim() !== '/checklist' ||
         payload.comment.user.type === 'Bot') return [];
-    const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: payload.issue.number });
+    const { data: pr } = await github.rest.pulls.get(pullRequestArgs(repo, payload.issue.number));
     const author = payload.comment.user.login === pr.user.login;
-    const collaborator = ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(payload.comment.author_association);
+    const collaborator = ['OWNER', 'COLLABORATOR'].includes(payload.comment.author_association);
     return pr.state === 'open' && (author || collaborator) ? [pr.number] : [];
   }
-  if (payload.pull_request) return payload.pull_request.state === 'open' ? [payload.pull_request.number] : [];
   if (eventName !== 'schedule') return [];
   const prs = await github.paginate(github.rest.pulls.list, { ...repo, state: 'open', per_page: 100 });
   return prs.map(pr => pr.number);
 }
 
-function renderChecklist({ pr, checks, statuses, review, unresolved }) {
+function actionsRunId(url) {
+  return url?.match(/^https:\/\/github\.com\/[^/]+\/[^/]+\/actions\/runs\/(\d+)(?:\/|$)/)?.[1];
+}
+
+function taskItems(bodyHtml) {
+  if (typeof bodyHtml !== 'string') throw new Error('GitHub did not return the rendered PR description (body_html).');
+  const decode = text => text.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, entity => {
+    const value = entity.slice(1, -1);
+    if (value[0] === '#') {
+      const codePoint = value[1]?.toLowerCase() === 'x'
+        ? Number.parseInt(value.slice(2), 16) : Number.parseInt(value.slice(1), 10);
+      return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff
+        ? String.fromCodePoint(codePoint) : entity;
+    }
+    return ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' })[value.toLowerCase()] ?? entity;
+  });
+  const tasks = [];
+  const pattern = /<li\b[^>]*class="[^"]*\btask-list-item\b[^"]*"[^>]*>([\s\S]*?)(?=<(?:ul|ol)\b|<\/li>)/gi;
+  for (const match of bodyHtml.matchAll(pattern)) {
+    const checkbox = match[1].match(/<input\b(?=[^>]*\btype="checkbox")[^>]*>/i)?.[0];
+    if (!checkbox) continue;
+    const text = decode(match[1].replace(/<input\b[^>]*>/i, '').replace(/<[^>]*>/g, '')).trim();
+    tasks.push({ checked: /\bchecked(?:\s|=|\/|>)/i.test(checkbox), text });
+  }
+  return tasks;
+}
+
+function renderChecklist({ pr, checks, suites = [], statuses, review, unresolved, runWorkflows = new Map(), runStartedAt = new Map() }) {
   const escape = value => String(value).replace(/[\r\n]/g, ' ').replace(/&/g, '&amp;')
     .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\\/g, '&#92;')
     .replace(/\[/g, '&#91;').replace(/\]/g, '&#93;').replace(/\*/g, '&#42;')
@@ -30,42 +66,80 @@ function renderChecklist({ pr, checks, statuses, review, unresolved }) {
     ? 'Author: resolve merge conflicts.'
     : pr.mergeable === null ? 'Mergeability is still being computed; refresh this checklist.'
       : 'No merge conflicts reported.');
-  const tasks = [...(pr.body ?? '').replace(/<!--[^]*?-->|```[^]*?```|~~~[^]*?~~~/g, '')
-    .matchAll(/^\s*[-*] \[([ xX])\] (.*)$/gm)];
-  const pending = tasks.filter(task => task[1] === ' ').length;
+  const tasks = taskItems(pr.body_html ?? (pr.body ? undefined : ''));
+  const pending = tasks.filter(task => !task.checked).length;
   if (tasks.length) {
     lines.push('', '### PR description checklist', '',
       `${pending} unchecked of ${tasks.length}; update applicable items in the [PR description](${pr.html_url}) and mark inapplicable items there.`, '');
-    for (const task of tasks) item(task[1] !== ' ', escape(task[2]));
+    let remaining = 16000;
+    let omitted = 0;
+    for (const task of tasks) {
+      const line = `- [${task.checked ? 'x' : ' '}] ${escape(task.text)}`;
+      if (line.length + 1 > remaining) { omitted++; continue; }
+      lines.push(line);
+      remaining -= line.length + 1;
+    }
+    if (omitted) lines.push(`${omitted} task(s) omitted; see the [PR description](${pr.html_url}).`);
   }
 
   lines.push('', '### Validation (current commit)', '');
-  const latest = new Map();
-  for (const check of checks) {
-    const key = `${check.app?.id}:${check.name}`;
-    if (!latest.has(key) || latest.get(key).id < check.id) latest.set(key, check);
-  }
-  for (const check of [...latest.values()].sort((a, b) => a.name.localeCompare(b.name))) {
-    const passed = check.status === 'completed' && ['success', 'neutral', 'skipped'].includes(check.conclusion);
-    const state = check.status === 'completed' ? check.conclusion : check.status;
-    item(passed, `${escape(check.name)}: ${escape(state)}. See the [Checks tab](${pr.html_url}/checks).`);
-  }
   const latestStatuses = new Map();
   for (const status of statuses) {
     if (!latestStatuses.has(status.context) || latestStatuses.get(status.context).id < status.id) {
       latestStatuses.set(status.context, status);
     }
   }
-  for (const status of [...latestStatuses.values()].sort((a, b) => a.context.localeCompare(b.context))) {
-    item(status.state === 'success', `${escape(status.context)}: ${escape(status.state)}. See the [Checks tab](${pr.html_url}/checks).`);
-  }
-  if (!latest.size && !latestStatuses.size) item(false, 'Wait for validation checks to report on this commit.');
-  if (!latestStatuses.has('evaluation-status')) item(false, 'Wait for evaluation-status to report whether skill evaluation is required.');
   const evaluation = latestStatuses.get('evaluation-status');
-  if (evaluation && evaluation.state !== 'success') {
-    lines.push('', pr.head.repo?.full_name !== pr.base?.repo?.full_name
-      ? 'Skill evaluation: a maintainer must review and promote this fork change to a trusted repository branch before running `/evaluate`. Secret-backed evaluation is disabled for fork PRs.'
-      : `Skill evaluation: a maintainer can submit a review containing \`/evaluate\`, or comment \`/evaluate ${pr.head.sha}\`. If evaluation is already running, wait for its result.`);
+  const evaluationRun = actionsRunId(evaluation?.target_url);
+  const evaluationWorkflow = evaluationRun && runWorkflows.get(evaluationRun);
+  const evaluationStartedAt = evaluationRun && runStartedAt.get(evaluationRun);
+  const latest = new Map();
+  for (const check of checks) {
+    if (check.app?.slug === 'github-actions' && check.name.startsWith(CHECKLIST_JOB_PREFIX)) continue;
+    const checkRun = actionsRunId(check.details_url);
+    // Only hide failures from an older run of the same workflow that posted evaluation-status.
+    if (check.app?.slug === 'github-actions' && check.name.startsWith('evaluate / ') &&
+        evaluationWorkflow && checkRun && checkRun !== evaluationRun &&
+        runWorkflows.get(checkRun) === evaluationWorkflow &&
+        evaluationStartedAt && runStartedAt.get(checkRun) &&
+        Date.parse(runStartedAt.get(checkRun)) < Date.parse(evaluationStartedAt) &&
+        check.status === 'completed' && check.completed_at && evaluation.created_at &&
+        Date.parse(check.completed_at) <= Date.parse(evaluation.created_at)) continue;
+    // Collapse only reruns of the same suite, run, and workflow; without any identity, keep every check visible.
+    const identity = [check.check_suite?.id, checkRun, checkRun && runWorkflows.get(checkRun)];
+    const key = identity.some(part => part != null)
+      ? JSON.stringify([check.app?.id, ...identity, check.name])
+      : `check:${check.id}`;
+    if (!latest.has(key) || latest.get(key).id < check.id) latest.set(key, check);
+  }
+  const validation = [];
+  for (const status of [...latestStatuses.values()].sort((a, b) => a.context.localeCompare(b.context))) {
+    validation.push(`- [${status.state === 'success' ? 'x' : ' '}] ${escape(status.context)}: ${escape(status.state)}. See the [Checks tab](${pr.html_url}/checks).`);
+  }
+  for (const check of [...latest.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+    const passed = check.status === 'completed' && ['success', 'neutral', 'skipped'].includes(check.conclusion);
+    const state = check.status === 'completed' ? check.conclusion : check.status;
+    validation.push(`- [${passed ? 'x' : ' '}] ${escape(check.name)}: ${escape(state)}. See the [Checks tab](${pr.html_url}/checks).`);
+  }
+  for (const suite of suites.filter(item => item.status === 'completed' && item.conclusion &&
+    !['success', 'neutral', 'skipped'].includes(item.conclusion) && item.latest_check_runs_count === 0)) {
+    validation.push(`- [ ] ${escape(suite.app?.name ?? 'Unknown')} check suite ${suite.id}: ${escape(suite.conclusion)}. See the [Checks tab](${pr.html_url}/checks).`);
+  }
+  let remaining = 32000;
+  let omitted = 0;
+  for (const line of validation) {
+    if (line.length + 1 > remaining) { omitted++; continue; }
+    lines.push(line);
+    remaining -= line.length + 1;
+  }
+  if (omitted) item(false, `${omitted} validation result(s) omitted; inspect the [Checks tab](${pr.html_url}/checks).`);
+  if (!latest.size && !latestStatuses.size) item(false, 'Wait for validation checks to report on this commit.');
+  const isFork = Boolean(pr.head.repo && pr.base.repo && pr.head.repo.full_name !== pr.base.repo.full_name);
+  if (!latestStatuses.has('evaluation-status') && !isFork) item(false, 'Wait for evaluation-status to report whether skill evaluation is required.');
+  if (isFork && evaluation?.state !== 'success') {
+    lines.push('', 'Skill evaluation: a maintainer must review and promote this fork change to a trusted repository branch before running `/evaluate`. Secret-backed evaluation is disabled for fork PRs.');
+  } else if (!isFork && evaluation && evaluation.state !== 'success') {
+    lines.push('', `Skill evaluation: a maintainer can submit a review containing \`/evaluate\`, or comment \`/evaluate ${pr.head.sha}\`. If evaluation is already running, wait for its result.`);
   }
   lines.push('', '### Review', '');
   item(review === 'APPROVED', review === 'CHANGES_REQUESTED'
@@ -73,22 +147,34 @@ function renderChecklist({ pr, checks, statuses, review, unresolved }) {
     : review === 'APPROVED' ? 'Required review approval recorded.' : 'Maintainer: review and approve the PR where required.');
   item(unresolved === 0, `Address and resolve review conversations (${unresolved} unresolved).`);
   lines.push('', 'The PR author or a repository collaborator can comment `/checklist` to refresh this comment.',
-    'It also refreshes on PR updates and on a scheduled reconciliation every 30 minutes.',
+    'All open skill PRs are also included in a scheduled reconciliation that starts every 30 minutes.',
+    'GitHub can replace a pending refresh when a newer run starts.',
     'Only checks reported by GitHub are listed; skipped/neutral checks are marked complete, not passed. Branch protection remains authoritative.');
   return lines.join('\n');
 }
 
 async function updateChecklist({ github, context, core, number }) {
   const repo = context.repo;
-  const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
+  const { data: pr } = await github.rest.pulls.get(pullRequestArgs(repo, number));
   if (pr.state !== 'open') return;
   const files = await github.paginate(github.rest.pulls.listFiles, { ...repo, pull_number: number, per_page: 100 });
-  if (!files.some(file => /^plugins\/[^/]+\/skills\//.test(file.filename) ||
-      /^plugins\/[^/]+\/skills\//.test(file.previous_filename ?? '') ||
-      /^tests\/[^/]+\/[^/]+\//.test(file.filename))) return;
+  if (!inScope(files)) {
+    const comments = await github.paginate(github.rest.issues.listComments, { ...repo, issue_number: number, per_page: 100 });
+    const existing = comments.find(comment => comment.user.login === BOT && comment.body?.startsWith(MARKER));
+    if (!existing) return;
+    const { data: current } = await github.rest.pulls.get({ ...repo, pull_number: number });
+    if (current.state !== 'open' || current.head.sha !== pr.head.sha || current.base.sha !== pr.base.sha) {
+      core.info('PR changed while collecting checklist data; leaving the next event to refresh it.');
+      return;
+    }
+    const body = `${MARKER}\n## PR action checklist\n\nThis PR no longer changes skill or skill-test files; the checklist is out of scope.`;
+    if (existing.body !== body) await github.rest.issues.updateComment({ ...repo, comment_id: existing.id, body });
+    return;
+  }
 
-  const [checks, statuses, comments] = await Promise.all([
+  const [checks, suites, statuses, comments] = await Promise.all([
     github.paginate(github.rest.checks.listForRef, { ...repo, ref: pr.head.sha, per_page: 100 }),
+    github.paginate(github.rest.checks.listSuitesForRef, { ...repo, ref: pr.head.sha, per_page: 100 }),
     github.paginate(github.rest.repos.listCommitStatusesForRef, { ...repo, ref: pr.head.sha, per_page: 100 }),
     github.paginate(github.rest.issues.listComments, { ...repo, issue_number: number, per_page: 100 }),
   ]);
@@ -113,12 +199,28 @@ async function updateChecklist({ github, context, core, number }) {
     cursor = result.reviewThreads.pageInfo.hasNextPage ? result.reviewThreads.pageInfo.endCursor : null;
   } while (cursor);
 
-  const body = renderChecklist({ pr, checks, statuses, review, unresolved });
-  const { data: current } = await github.rest.pulls.get({ ...repo, pull_number: number });
-  if (current.state !== 'open' || current.head.sha !== pr.head.sha) {
+  const evaluation = statuses.filter(status => status.context === 'evaluation-status').sort((a, b) => b.id - a.id)[0];
+  const runIds = new Set([actionsRunId(evaluation?.target_url), ...checks
+    .filter(check => check.app?.slug === 'github-actions' && check.name.startsWith('evaluate / '))
+    .map(check => actionsRunId(check.details_url))].filter(Boolean));
+  const runWorkflows = new Map();
+  const runStartedAt = new Map();
+  for (const runId of runIds) {
+    try {
+      const { data: run } = await github.rest.actions.getWorkflowRun({ ...repo, run_id: Number(runId) });
+      runWorkflows.set(runId, run.workflow_id);
+      if (run.created_at) runStartedAt.set(runId, run.created_at);
+    } catch (error) {
+      core.warning(`Could not identify workflow run ${runId}; keeping its checks visible: ${error.message}`);
+    }
+  }
+
+  const { data: current } = await github.rest.pulls.get(pullRequestArgs(repo, number));
+  if (current.state !== 'open' || current.head.sha !== pr.head.sha || current.base.sha !== pr.base.sha) {
     core.info('PR changed while collecting checklist data; leaving the next event to refresh it.');
     return;
   }
+  const body = renderChecklist({ pr: current, checks, suites, statuses, review, unresolved, runWorkflows, runStartedAt });
   const existing = comments.find(comment => comment.user.login === BOT && comment.body?.startsWith(MARKER));
   if (existing) {
     if (existing.body !== body) await github.rest.issues.updateComment({ ...repo, comment_id: existing.id, body });
@@ -127,4 +229,17 @@ async function updateChecklist({ github, context, core, number }) {
   }
 }
 
-module.exports = { MARKER, resolvePullRequests, renderChecklist, updateChecklist };
+async function updateChecklists({ github, context, core, numbers }) {
+  const failed = [];
+  for (const number of numbers) {
+    try {
+      await updateChecklist({ github, context, core, number });
+    } catch (error) {
+      core.error(`PR #${number}: ${error.stack || error.message}`);
+      failed.push(number);
+    }
+  }
+  if (failed.length) core.setFailed(`Checklist updates failed for PRs: ${failed.join(', ')}`);
+}
+
+module.exports = { MARKER, resolvePullRequests, renderChecklist, updateChecklist, updateChecklists };
