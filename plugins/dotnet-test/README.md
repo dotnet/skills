@@ -156,7 +156,10 @@ Three reference skills (`code-testing-extensions`, `test-analysis-extensions`,
 and `filter-syntax`) set `disable-model-invocation: true`, so the CLI keeps them
 out of model invocation. Consumers read their bundled files directly from
 supplied/runtime-listed catalog paths, resolving language files relative to
-that catalog rather than the project workspace. They
+that catalog rather than the project workspace. The `test-analysis-extensions`
+consumers name the exact sibling path
+`../test-analysis-extensions/extensions/<language>.md`, relative to the
+directory that contains the consumer's SKILL.md. They
 deliberately have no direct `tests/dotnet-test/<skill>/eval.yaml`: the
 experiment's skilled arm loads a single skill, which the model could never
 invoke here, so such an eval would compare two identical arms and score judge
@@ -165,6 +168,15 @@ skills and `grade-tests` for `test-analysis-extensions`, `code-testing`
 for `code-testing-extensions`, and `run-tests` and `mtp-hot-reload` for
 `filter-syntax`. The `run-tests` eval covers VSTest expressions, MTP argument
 passing, xUnit v3 native filters, and TUnit tree-node filters.
+
+The isolated (`skilled`) arm stages only the skill under test, so standalone
+consumer evals such as `grade-tests` and `assertion-quality` run without the
+sibling `test-analysis-extensions` folder and exercise the consumer's
+absent-helper fallback. Helper-backed behavior is measured by the `plugin` arm
+and by `agent.test-quality-auditor`, which stages the helper explicitly. Do not
+add the helper to a standalone eval's stimulus `environment.skills`: stimulus
+skills are also staged in the baseline arm, and the `plugin` arm would then fail
+with a duplicate skill directory name.
 
 `platform-detection` is model-invocable because identifying a project's runner
 is also a direct user task; `run-tests` and migration skills still load it as

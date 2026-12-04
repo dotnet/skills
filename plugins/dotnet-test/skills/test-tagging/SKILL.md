@@ -16,8 +16,9 @@ license: MIT
 
 Analyze an existing test suite in any supported language and apply a standardized set of trait tags to each test method, giving teams visibility into their test distribution (positive vs. negative, critical-path coverage, smoke tests, etc.).
 
-> **Language-specific guidance**: Read the caller-provided or runtime-listed
-> `test-analysis-extensions` catalog and its matching language file.
+> **Language-specific guidance**: Read the caller-provided language file, or
+> `../test-analysis-extensions/extensions/<language>.md` relative to the
+> directory that contains this SKILL.md.
 > The helper is reference-only, not an invocable skill. If absent,
 > continue with the built-in framework table below and report the limitation.
 
@@ -100,8 +101,10 @@ match count are unchanged. Then re-open the complete file, inspect the diff,
 and run Step 6 validation. Do not report proposed attributes as completion when
 the user asked to apply them.
 
-Identify the language and framework. Read the matching bundled reference when
-needed; use the supplied catalog for the filename,
+Identify the language and framework. When needed, read the matching
+caller-provided language file, or
+`../test-analysis-extensions/extensions/<language>.md` relative to the
+directory that contains this SKILL.md,
 checking only that known directory. If absent, classify capability
 from the built-in rules below:
 

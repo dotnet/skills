@@ -8,8 +8,9 @@ license: MIT
 
 Analyze whether assertions reject wrong observable outcomes, not merely whether they use varied APIs. Prioritize incomplete checks of predictable output, then assertion-free and vacuous tests. A single exact comparison can fully protect a contract; many fragment checks can leave most of it unprotected. Report diversity metrics only when they help explain a behavioral gap or the caller requests them.
 
-> **Language-specific guidance**: Read the caller-provided or runtime-listed
-> `test-analysis-extensions` catalog, then its matching language file
+> **Language-specific guidance**: Read the caller-provided language file, or
+> `../test-analysis-extensions/extensions/<language>.md` relative to the
+> directory that contains this SKILL.md
 > (`dotnet.md`, `python.md`, `typescript.md`, `go.md`, etc.).
 > `test-analysis-extensions` is reference-only; do not invoke it as a skill.
 > If the bundle is absent, use the pinned framework and this skill's rules,
@@ -42,9 +43,12 @@ Analyze whether assertions reject wrong observable outcomes, not merely whether 
 
 ### Step 1: Detect language and load extension
 
-Identify the language and test framework. Read the corresponding file in
-`extensions/` relative to the supplied `test-analysis-extensions` catalog.
-Use that catalog for other language filenames. Check only that known
+Identify the language and test framework. Read the matching caller-provided
+language file; otherwise read
+`../test-analysis-extensions/extensions/<language>.md`, relative to the
+directory that contains this SKILL.md. That path points into the sibling
+`test-analysis-extensions` skill directory, not the workspace or an
+`extensions/` directory inside this skill. Use that `extensions/` directory for other language filenames. Check only that known
 directory when necessary; an unavailable reference changes the evidence limit,
 not the workspace root or the requested review.
 
