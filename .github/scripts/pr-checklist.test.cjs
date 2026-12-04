@@ -3,10 +3,13 @@ const assert = require('node:assert/strict');
 const { MARKER, resolvePullRequests, renderChecklist, updateChecklist, updateChecklists } = require('./pr-checklist.cjs');
 
 const repo = { owner: 'dotnet', repo: 'skills' };
+const taskHtml = (text, checked = false) =>
+  `<li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox"${checked ? ' checked=""' : ''}> ${text}</li>`;
 const pr = {
   number: 562, state: 'open', user: { login: 'author' }, draft: false, mergeable: true,
   head: { sha: 'a'.repeat(40) }, base: { sha: 'b'.repeat(40) }, html_url: 'https://github.com/dotnet/skills/pull/562',
   body: '- [x] Tested\n- [ ] Documented',
+  body_html: `<ul>${taskHtml('Tested', true)}${taskHtml('Documented')}</ul>`,
 };
 const success = { id: 2, context: 'evaluation-status', state: 'success' };
 const render = overrides => renderChecklist({ pr, checks: [], statuses: [success], review: 'APPROVED', unresolved: 0, ...overrides });
@@ -53,8 +56,9 @@ test('preserves same-named checks from different suites and excludes checklist j
 test('supersedes only older evaluation jobs from another run of the same workflow', () => {
   const run = id => `https://github.com/dotnet/skills/actions/runs/${id}`;
   const body = render({ runWorkflows: new Map([['1', 100], ['2', 100], ['3', 100], ['6', 200]]),
+    runStartedAt: new Map([['1', '2026-01-01T00:00:00Z'], ['2', '2026-01-01T01:00:00Z'], ['3', '2026-01-03T00:00:00Z']]),
     statuses: [{ ...success, created_at: '2026-01-02T00:00:00Z', target_url: run(2) }], checks: [
-    { id: 1, name: 'evaluate / vally (old)', app: { slug: 'github-actions' }, started_at: '2026-01-01T00:00:00Z', details_url: `${run(1)}/job/1`, status: 'completed', conclusion: 'failure' },
+    { id: 1, name: 'evaluate / vally (old)', app: { slug: 'github-actions' }, started_at: '2026-01-01T00:00:00Z', completed_at: '2026-01-01T00:30:00Z', details_url: `${run(1)}/job/1`, status: 'completed', conclusion: 'failure' },
     { id: 2, name: 'evaluate / vally (current)', app: { slug: 'github-actions' }, started_at: '2026-01-01T00:00:00Z', details_url: `${run(2)}/job/2`, status: 'completed', conclusion: 'failure' },
     { id: 3, name: 'evaluate / vally (newer)', app: { slug: 'github-actions' }, started_at: '2026-01-03T00:00:00Z', details_url: `${run(3)}/job/3`, status: 'completed', conclusion: 'failure' },
     { id: 4, name: 'evaluate / vally (unknown)', app: { slug: 'github-actions' }, status: 'completed', conclusion: 'failure' },
@@ -64,6 +68,37 @@ test('supersedes only older evaluation jobs from another run of the same workflo
   ] });
   assert.doesNotMatch(body, /vally \(old\)/);
   for (const name of ['current', 'newer', 'unknown', 'unrelated', 'other workflow', 'unidentified workflow']) assert.ok(body.includes(name), name);
+});
+
+test('keeps overlapping, unfinished, and later-completing evaluation jobs visible', () => {
+  const run = id => `https://github.com/dotnet/skills/actions/runs/${id}`;
+  const statusTime = '2026-01-02T10:20:00Z';
+  const body = render({
+    runWorkflows: new Map([['1', 100], ['2', 100], ['3', 100], ['4', 100]]),
+    runStartedAt: new Map([['1', '2026-01-02T10:00:00Z'], ['2', '2026-01-02T10:10:00Z'], ['3', '2026-01-02T10:15:00Z']]),
+    statuses: [{ ...success, created_at: statusTime, target_url: run(2) }],
+    checks: [
+      { id: 1, name: 'evaluate / vally (old)', app: { slug: 'github-actions' }, started_at: '2026-01-02T10:01:00Z', completed_at: '2026-01-02T10:05:00Z', details_url: `${run(1)}/job/1`, status: 'completed', conclusion: 'failure' },
+      { id: 2, name: 'evaluate / vally (running)', app: { slug: 'github-actions' }, started_at: '2026-01-02T10:02:00Z', details_url: `${run(1)}/job/2`, status: 'in_progress' },
+      { id: 3, name: 'evaluate / vally (late)', app: { slug: 'github-actions' }, started_at: '2026-01-02T10:03:00Z', completed_at: '2026-01-02T10:25:00Z', details_url: `${run(1)}/job/3`, status: 'completed', conclusion: 'failure' },
+      { id: 4, name: 'evaluate / vally (newer)', app: { slug: 'github-actions' }, started_at: '2026-01-02T10:16:00Z', completed_at: '2026-01-02T10:18:00Z', details_url: `${run(3)}/job/4`, status: 'completed', conclusion: 'failure' },
+      { id: 5, name: 'evaluate / vally (unknown start)', app: { slug: 'github-actions' }, started_at: '2026-01-02T10:01:00Z', completed_at: '2026-01-02T10:05:00Z', details_url: `${run(4)}/job/5`, status: 'completed', conclusion: 'failure' },
+    ],
+  });
+  assert.doesNotMatch(body, /vally \(old\)/);
+  for (const name of ['running', 'late', 'newer', 'unknown start']) assert.ok(body.includes(name), name);
+});
+
+test('shows failed suites without jobs but ignores indefinitely queued empty suites', () => {
+  const body = render({ suites: [
+    { id: 1, app: { name: 'GitHub Actions' }, status: 'completed', conclusion: 'action_required', latest_check_runs_count: 0 },
+    { id: 2, app: { name: 'GitHub Actions' }, status: 'completed', conclusion: 'startup_failure', latest_check_runs_count: 0 },
+    { id: 3, app: { name: 'Codecov' }, status: 'queued', conclusion: null, latest_check_runs_count: 0 },
+    { id: 4, app: { name: 'Covered' }, status: 'completed', conclusion: 'failure', latest_check_runs_count: 1 },
+  ] });
+  assert.match(body, /\[ \] GitHub Actions check suite 1: action&#95;required/);
+  assert.match(body, /\[ \] GitHub Actions check suite 2: startup&#95;failure/);
+  assert.doesNotMatch(body, /Codecov|Covered/);
 });
 
 test('keeps same-named checks from different workflows visible without suite identity', () => {
@@ -96,7 +131,8 @@ test('keeps same-named checks from different workflows visible even when they sh
 });
 
 test('bounds escaped tasks and validation while retaining review and links', () => {
-  const body = render({ pr: { ...pr, body: `- [ ] ${'_'.repeat(20000)}\n- [x] Short` },
+  const body = render({ pr: { ...pr, body: `- [ ] ${'_'.repeat(20000)}\n- [x] Short`,
+    body_html: `<ul>${taskHtml('_'.repeat(20000))}${taskHtml('Short', true)}</ul>` },
     checks: Array.from({ length: 1000 }, (_, id) => ({ id, name: `check-${id}-${'_'.repeat(100)}`, status: 'queued' })) });
   assert.ok(body.length < 65536);
   assert.match(body, /1 unchecked of 2/);
@@ -107,6 +143,30 @@ test('bounds escaped tasks and validation while retaining review and links', () 
   assert.match(body, /### Review/);
 });
 
+test('marks omitted validation results as requiring attention', () => {
+  const checks = Array.from({ length: 400 }, (_, id) => ({
+    id, name: `a-${String(id).padStart(3, '0')}-${'n'.repeat(80)}`, status: 'completed', conclusion: 'success',
+  }));
+  checks.push({ id: 401, name: 'z-hidden-failure', status: 'completed', conclusion: 'failure' });
+  const body = render({ checks });
+  assert.doesNotMatch(body, /z-hidden-failure/);
+  assert.match(body, /- \[ \] \d+ validation result\(s\) omitted/);
+});
+
+test('uses GitHub-rendered task lists instead of code examples', () => {
+  const body = render({ pr: { ...pr,
+    body: 'Example:\n\n    - [ ] Not a task\n\n1. [ ] Ordered\n+ [ ] Plus\n- [ ] Parent\n  - [x] Child',
+    body_html: `<pre><code>- [ ] Not a task</code></pre><ol>${taskHtml('Ordered')}</ol><ul>${taskHtml('Plus')}<li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox"> Parent<ul>${taskHtml('Child', true)}</ul></li></ul>`,
+  } });
+  assert.match(body, /3 unchecked of 4/);
+  for (const text of ['[ ] Ordered', '[ ] Plus', '[ ] Parent', '[x] Child']) assert.ok(body.includes(text), text);
+  assert.doesNotMatch(body, /Not a task/);
+});
+
+test('fails visibly when rendered task-list data is unavailable', () => {
+  assert.throws(() => render({ pr: { ...pr, body_html: undefined } }), /rendered PR description \(body_html\)/);
+});
+
 test('missing checks, unknown mergeability, and missing reviews remain unchecked', () => {
   const body = render({ pr: { ...pr, mergeable: null }, statuses: [], review: null });
   assert.match(body, /\[ \] Wait for validation/);
@@ -115,79 +175,15 @@ test('missing checks, unknown mergeability, and missing reviews remain unchecked
   assert.match(body, /\[ \] Maintainer: review/);
 });
 
+test('shows fork promotion guidance when the evaluation status is missing', () => {
+  const body = render({ pr: { ...pr, head: { ...pr.head, repo: { full_name: 'author/skills' } },
+    base: { ...pr.base, repo: { full_name: 'dotnet/skills' } } }, statuses: [] });
+  assert.match(body, /maintainer must review and promote this fork change/);
+  assert.doesNotMatch(body, /Wait for evaluation-status/);
+});
+
 test('does not count fenced sample checklists or reproduce untrusted author text', () => {
-  const body = render({ pr: { ...pr, body: '```md\n- [ ] example\n```\n- [X] Done\n- [ ] @someone <script>bad</script>' },
-    checks: [{ id: 1, name: 'bad\n- [x] @someone <script>`', status: 'queued' }] });
-  assert.match(body, /1 unchecked of 2/);
-  assert.doesNotMatch(body, /@someone|<script>|bad<\/script>/);
-  assert.match(body, /&#64;someone &lt;script&gt;&#96;/);
-});
-
-function client(overrides = {}) {
-  const writes = [];
-  const reads = [];
-  const rest = {
-    pulls: { get: async () => ({ data: pr }), listFiles: 'files', list: 'prs' },
-    checks: { listForRef: 'checks' },
-    actions: { getWorkflowRun: async ({ run_id }) => {
-      reads.push({ method: 'getWorkflowRun', run_id });
-      if (!(run_id in (overrides.workflows ?? {}))) throw new Error('not found');
-      return { data: { workflow_id: overrides.workflows[run_id] } };
-    } },
-    repos: { listCommitStatusesForRef: 'statuses' },
-    issues: {
-      listComments: 'comments',
-      createComment: async args => writes.push({ kind: 'create', ...args }),
-      updateComment: async args => writes.push({ kind: 'update', ...args }),
-    },
-  };
-  const github = {
-    rest,
-    paginate: async (method, args) => {
-      reads.push({ method, args });
-      return ({ files: [{ filename: 'plugins/dotnet/skills/example/SKILL.md' }],
-        checks: [], statuses: [success], comments: [], prs: [pr], ...overrides })[method];
-    },
-    graphql: async (_query, args) => {
-      reads.push({ method: 'graphql', args });
-      return { repository: { pullRequest: { reviewDecision: 'APPROVED', reviewThreads: {
-        nodes: [{ isResolved: true }], pageInfo: { hasNextPage: false, endCursor: null },
-      } } } };
-    },
-  };
-  return { github, writes, reads, context: { repo }, core: { info: () => {}, warning: () => {} }, number: pr.number };
-}
-
-test('looks up workflow identity before superseding evaluation jobs', async () => {
-  const run = id => `https://github.com/dotnet/skills/actions/runs/${id}`;
-  const statuses = [{ ...success, created_at: '2026-01-02T00:00:00Z', target_url: run(2) }];
-  const checks = [
-    { id: 1, name: 'evaluate / vally (same)', app: { slug: 'github-actions' }, started_at: '2026-01-01T00:00:00Z', details_url: `${run(1)}/job/1`, status: 'completed', conclusion: 'failure' },
-    { id: 3, name: 'evaluate / vally (other)', app: { slug: 'github-actions' }, started_at: '2026-01-01T00:00:00Z', details_url: `${run(3)}/job/3`, status: 'completed', conclusion: 'failure' },
-    { id: 4, name: 'evaluate / vally (lookup failed)', app: { slug: 'github-actions' }, started_at: '2026-01-01T00:00:00Z', details_url: `${run(4)}/job/4`, status: 'completed', conclusion: 'failure' },
-  ];
-  const run1 = client({ checks, statuses, workflows: { 1: 100, 2: 100, 3: 200 } });
-  await updateChecklist(run1);
-  const body = run1.writes[0].body;
-  assert.doesNotMatch(body, /vally \(same\)/);
-  assert.match(body, /\[ \] evaluate \/ vally \(other\): failure/);
-  assert.match(body, /\[ \] evaluate \/ vally \(lookup failed\): failure/);
-  assert.deepEqual(run1.reads.filter(read => read.method === 'getWorkflowRun').map(read => read.run_id).sort(), [1, 2, 3, 4]);
-});
-
-test('creates a single checklist, updates only the bot-owned comment, and skips unchanged content', async () => {
-  const first = client();
-  await updateChecklist(first);
-  assert.equal(first.writes.length, 1);
-  assert.equal(first.writes[0].kind, 'create');
-  const body = first.writes[0].body;
-  const comments = [
-    { id: 1, user: { login: 'author' }, body: MARKER },
-    { id: 2, user: { login: 'github-actions[bot]' }, body: `${MARKER}\nold` },
-  ];
-  const second = client({ comments });
-  await updateChecklist(second);
-  assert.equal(second.writes.length, 1);
+  const body = render({ pr: { ...pr, body: '
   assert.equal(second.writes[0].kind, 'update');
   assert.equal(second.writes[0].comment_id, 2);
   assert.equal(second.writes[0].body, body);
@@ -204,7 +200,7 @@ test('only skill or skill-test changes are in scope, including renamed files', a
   const unrelated = client({ files: [{ filename: 'README.md' }] });
   await updateChecklist(unrelated);
   assert.deepEqual(unrelated.writes, []);
-  assert.deepEqual(unrelated.reads.map(read => read.method), ['files', 'comments']);
+  assert.deepEqual(unrelated.reads.map(read => read.method), ['pulls.get', 'files', 'comments']);
   for (const file of [
     { filename: 'archive/old.md', previous_filename: 'plugins/dotnet/skills/old/SKILL.md' },
     { filename: 'tests/dotnet/example/eval.yaml' },
@@ -262,7 +258,8 @@ test('does not publish stale-head or closed PR results', async () => {
 test('renders current description, draft state, and mergeability after loading checks', async () => {
   const c = client();
   let calls = 0;
-  c.github.rest.pulls.get = async () => ({ data: calls++ === 0 ? pr : { ...pr, draft: true, mergeable: false, body: '- [ ] New task' } });
+  c.github.rest.pulls.get = async () => ({ data: calls++ === 0 ? pr : { ...pr, draft: true, mergeable: false,
+    body: '- [ ] New task', body_html: `<ul>${taskHtml('New task')}</ul>` } });
   await updateChecklist(c);
   assert.match(c.writes[0].body, /\[ \] Author: mark/);
   assert.match(c.writes[0].body, /\[ \] Author: resolve merge conflicts/);
@@ -297,8 +294,8 @@ test('API failures propagate rather than posting a success-shaped summary', asyn
 
 test('refresh command permits a fork author or collaborator but rejects others and bots', async () => {
   for (const [login, type, association, allowed] of [
-    ['author', 'User', 'NONE', true], ['maintainer', 'User', 'MEMBER', true],
-    ['outsider', 'User', 'NONE', false], ['author', 'Bot', 'MEMBER', false],
+    ['author', 'User', 'NONE', true], ['maintainer', 'User', 'COLLABORATOR', true],
+    ['org-member', 'User', 'MEMBER', false], ['outsider', 'User', 'NONE', false], ['author', 'Bot', 'COLLABORATOR', false],
   ]) {
     const c = client();
     c.context.eventName = 'issue_comment';
@@ -308,7 +305,7 @@ test('refresh command permits a fork author or collaborator but rejects others a
   }
 });
 
-test('ignores unrelated commands, issues, and closed PRs; routes PR and scheduled events', async () => {
+test('ignores unrelated commands, issues, and PR events; routes scheduled reconciliation', async () => {
   const c = client();
   c.context.eventName = 'issue_comment';
   c.context.payload = { issue: { number: 562 }, comment: { body: '/checklist' } };
@@ -316,9 +313,9 @@ test('ignores unrelated commands, issues, and closed PRs; routes PR and schedule
   c.context.payload.issue.pull_request = {};
   c.context.payload.comment.body = '/checklist-extra';
   assert.deepEqual(await resolvePullRequests(c), []);
-  c.context.eventName = 'pull_request_target';
+  c.context.eventName = 'pull_request';
   c.context.payload = { pull_request: pr };
-  assert.deepEqual(await resolvePullRequests(c), [562]);
+  assert.deepEqual(await resolvePullRequests(c), []);
   c.context.payload = { pull_request: { ...pr, state: 'closed' } };
   assert.deepEqual(await resolvePullRequests(c), []);
   c.context.eventName = 'schedule';
