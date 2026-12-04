@@ -208,6 +208,94 @@ variant. The plugin variant contributes absolute activation and quality
 telemetry. It can expose routing conflicts and sibling-skill interference, but
 it does not receive a separate sign-test or practical-effect verdict.
 
+#### File-only dependencies in isolated skill trials
+
+Vally 0.21 copies each `environment.skills` directory to the trial workspace
+and registers only those entries. It does not copy sibling reference bundles.
+An eval fixture is not a suitable fix: stimulus files reach the baseline too,
+and stimulus skills also reach the plugin arm, where repeated directory names
+can fail setup.
+
+Declare required sibling bundles in
+`tests/<plugin>/isolated-dependencies.json`, keyed by consumer skill directory:
+
+```json
+{
+  "assertion-quality": ["test-analysis-extensions"],
+  "grade-tests": ["test-analysis-extensions"]
+}
+```
+
+`gen-experiment.mjs` adds a **skilled-only** setup hook. It copies each declared
+bundle as plain files beside the target, including its catalog and language
+files, but does not add it to `environment.skills`. The baseline gets no bundle.
+The plugin variant keeps the original full-plugin skill list and no new hook.
+Declarations are direct, same-plugin directory names, not transitive skill
+activation requests. Missing sources, links/junctions, invalid declarations and
+workspace collisions fail setup rather than substitute incomplete coverage.
+
+The generated experiment declares `/environment/commands` in `vary`, because
+Vally replaces variant command arrays instead of appending to them. The hook
+keeps root files intact and dispatches each original root command in a separate
+command slot. Root command order, shell, exit failures and per-command timeout
+remain in effect; stimulus commands still follow the root commands. Duplicate
+root/stimulus commands remain errors. Only the isolated variant uses dispatch.
+Named environments, parameterized evals, custom skilled command overrides and
+noncanonical target layouts are rejected, not silently approximated. Generated
+eval paths are limited to validated names in the selected plugin.
+
+Keep deliberate fallback coverage. A stimulus can stage the plain file
+`.vally-no-isolated-dependencies` to omit the bundle from its isolated arm.
+The equality-diversity case in `assertion-quality` and unresolved-method case
+in `grade-tests` do this. Their code fixtures and existing outcome checks are
+unchanged. This is not a dormancy contract: the consumer should still activate
+and use its embedded fallback. The plugin arm still has its production bundle.
+Other stimuli cover the available-bundle path.
+
+PR evaluation treats a manifest change as an evaluation change. Both PR status
+gates require evaluation, and target discovery selects every consumer named on
+either side of the diff, so removed mappings are still evaluated. An edit to a
+declared bundle also selects its consumers. An invalid manifest fails discovery.
+
+Generate the experiment at the content root, beside `tests/` and `plugins/`.
+The generated hook uses absolute paths to the content and the trusted helper;
+keep both trees in place for the run. Paths and setup payloads are encoded before
+they enter shell text. Node's executable path is quoted; unsupported Windows
+executable paths fail generation. The generator uses the pinned Vally install
+under `eng/evaluation-tools`, or CI's `RUNNER_TEMP/evaluation-tools`, never a
+module installation from the evaluated content checkout.
+
+The canonical static experiment stays a runnable baseline+skilled experiment
+for every plugin. Only generation adds the dependency hook. If generation fails,
+CI's existing static fallback warns and runs without bundles. Each consumer
+eval has a root setup guard for that case: it fails setup when the consumer
+skill is staged without its bundle and without the opt-out marker. So the
+fallback makes the skilled trials fail visibly instead of silently testing
+the absent-bundle path. Baseline, plugin and generated skilled trials pass the
+guard. CI takes the generator and helper from the checkout at
+`github.workflow_sha`. Ordinary PR evaluations use `main`, so they cannot prove
+this harness change before merge. A same-repository dispatch whose ref contains
+the change can. No workflow edit or paid run is needed for the offline staging
+checks:
+
+```powershell
+node --test eng/evaluation-tools/isolated-dependencies.test.mjs
+```
+
+These tests use the pinned Vally 0.21 resolver, environment staging and mock
+executor with the real consumer specs. They prove file placement, registered
+skill lists, baseline isolation, plugin behavior, fallback setup, command/file
+preservation and failure handling. They do not prove model activation, response
+quality, live SDK discovery or a Linux CI run.
+Vally's shell timeout can return before a descendant process exits in both
+baseline and skilled trials. The timeout test uses a bounded child and waits
+for workspace cleanup; it does not change that existing Vally behavior.
+These tests prove the trial workspace layout only. They do not prove model
+isolation or a security boundary: an agent can still read the CI runner's
+repository checkout (for example `plugins/` under the job workspace) outside
+the trial. That separate checkout exposure belongs to the evaluation
+infrastructure and is not addressed here.
+
 Vally exposes `environment.skills` but no custom-agent registration field,
 and its Copilot executor only sets `skillDirectories`. Agent evals therefore use
 the existing .NET SDK runner, which passes `CustomAgents` directly and leaves
