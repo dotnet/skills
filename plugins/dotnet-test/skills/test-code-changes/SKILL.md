@@ -215,10 +215,10 @@ project:
   regression. Otherwise mark attribution unverified, including comparisons you couldn't run.
   Use step 7 for new or edited test failures; mark unresolved edited-test attribution unverified.
 - Use the same breadth in established suites in other languages, with their own runner and filters.
-  For .NET syntax, use `run-tests` if available, else the documented test command. With neither,
-  use the existing build and runner for non-SDK projects. For SDK-style projects that support
-  `dotnet test`, use `dotnet test <project-file>` (VSTest) or `dotnet test --project <project-file>`
-  when `global.json` selects native Microsoft.Testing.Platform mode.
+  For .NET, use the documented repo command, else the existing build and runner (non-SDK) or
+  `dotnet test` where supported: `<project-file>` (VSTest mode) or `--project <project-file>`
+  (native Microsoft.Testing.Platform in `global.json`). Load `run-tests` first for unclear
+  runners/modes, no valid default, or requested exact commands, subsets or flags—not routine filters.
 
 ## Handoff
 

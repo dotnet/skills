@@ -1287,10 +1287,14 @@ jobs:
           # A single agent session can hit a recognized transient executor
           # failure while every other trial succeeds. Retry only that
           # eval/variant, then repeat once only when exact retryable slots remain
-          # unresolved. Each pass replaces only matching failed slots;
-          # successful original and recovered slots stay frozen. Persistent or
-          # unrecognized failures remain in the original JSONL and fail the
-          # measurement-validity gate below.
+          # unresolved. Up to six groups are retried, whole evals first by failed
+          # slots; the rest stay unresolved. Recovery is skipped as systemic only
+          # when more groups fail and over half of all slots failed. No new pass
+          # starts after 40 minutes, inside the 45-minute outer kill. Each pass
+          # replaces only matching failed slots; successful original and
+          # recovered slots stay frozen. Persistent or unrecognized failures
+          # remain in the original JSONL and fail the measurement-validity gate
+          # below.
           # A slot whose executor evidence is complete but whose comparison judge
           # stalled is recovered later, inside adapt.mjs, by re-judging just that
           # slot from these preserved trajectories.
@@ -1303,8 +1307,10 @@ jobs:
               --summary "$RESULTS_DIR/executor-retry-summary.json" \
               --vally "vally" \
               --workers 5 \
-              --max-groups 3 \
-              --max-attempts-per-group 2
+              --max-groups 6 \
+              --max-attempts-per-group 2 \
+              --systemic-slot-ratio 0.5 \
+              --time-budget-minutes 40
           EXECUTOR_RETRY_STATUS=$?
           set -e
           if [ "$EXECUTOR_RETRY_STATUS" -ne 0 ]; then
