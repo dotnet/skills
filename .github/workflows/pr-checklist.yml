@@ -7,6 +7,9 @@ on:
   # reviews periodically as well, including fork PRs and resolved conversations.
   schedule:
     - cron: '23,53 * * * *'
+  workflow_run:
+    workflows: [PR checklist signal]
+    types: [completed]
 
 permissions:
   contents: read
@@ -17,11 +20,12 @@ jobs:
     name: PR checklist / resolve
     if: >-
       (github.event_name != 'schedule' || github.repository == 'dotnet/skills') &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request') &&
       (github.event_name != 'issue_comment' ||
       (github.event.issue.pull_request && startsWith(github.event.comment.body, '/checklist') &&
       github.event.comment.user.type != 'Bot' &&
       (github.event.comment.user.login == github.event.issue.user.login ||
-      contains(fromJSON('["OWNER", "COLLABORATOR"]'), github.event.comment.author_association))))
+      contains(fromJSON('["OWNER", "COLLABORATOR", "MEMBER"]'), github.event.comment.author_association))))
     concurrency:
       group: pr-checklist-resolve-${{ github.event.pull_request.number || github.event.issue.number || github.run_id }}
       cancel-in-progress: false
@@ -40,8 +44,8 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            const { resolvePullRequests } = require('./.github/scripts/pr-checklist.cjs');
-            return await resolvePullRequests({ github, context });
+            const { resolvePullRequests, groupPullRequests } = require('./.github/scripts/pr-checklist.cjs');
+            return groupPullRequests(await resolvePullRequests({ github, context }));
 
   update:
     name: PR checklist / update
@@ -50,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        number: ${{ fromJSON(needs.resolve.outputs.prs) }}
+        group: ${{ fromJSON(needs.resolve.outputs.prs) }}
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -60,8 +64,8 @@ jobs:
       pull-requests: write
       issues: write
     concurrency:
-      # Serialize each PR independently so one PR cannot replace another's pending update.
-      group: pr-checklist-updates-${{ matrix.number }}
+      # Fixed shards keep the matrix within GitHub's 256-job limit and serialize each PR.
+      group: pr-checklist-updates-${{ matrix.group.key }}
       cancel-in-progress: false
     steps:
       # Never check out or execute PR code in this privileged workflow.
@@ -74,8 +78,8 @@ jobs:
       - name: Update checklist comment
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          PR_NUMBER: ${{ matrix.number }}
+          PR_NUMBERS: ${{ toJSON(matrix.group.prs) }}
         with:
           script: |
             const { updateChecklists } = require('./.github/scripts/pr-checklist.cjs');
-            await updateChecklists({ github, context, core, numbers: [Number(process.env.PR_NUMBER)] });
+            await updateChecklists({ github, context, core, numbers: JSON.parse(process.env.PR_NUMBERS) });

@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { MARKER, resolvePullRequests, renderChecklist, updateChecklist, updateChecklists } = require('./pr-checklist.cjs');
+const fs = require('node:fs');
+const path = require('node:path');
+const { MARKER, resolvePullRequests, groupPullRequests, renderChecklist, updateChecklist, updateChecklists } = require('./pr-checklist.cjs');
 
 const repo = { owner: 'dotnet', repo: 'skills' };
 const taskHtml = (text, checked = false) =>
@@ -183,7 +185,83 @@ test('shows fork promotion guidance when the evaluation status is missing', () =
 });
 
 test('does not count fenced sample checklists or reproduce untrusted author text', () => {
-  const body = render({ pr: { ...pr, body: '
+  const body = render({ pr: { ...pr, body: '```md\n- [ ] example\n```\n- [X] Done\n- [ ] @someone <script>bad</script>',
+    body_html: `<pre><code>- [ ] example</code></pre><ul>${taskHtml('Done', true)}${taskHtml('@someone &lt;script&gt;bad&lt;/script&gt;')}</ul>` },
+    checks: [{ id: 1, name: 'bad\n- [x] @someone <script>`', status: 'queued' }] });
+  assert.match(body, /1 unchecked of 2/);
+  assert.doesNotMatch(body, /@someone|<script>|bad<\/script>/);
+  assert.match(body, /&#64;someone &lt;script&gt;&#96;/);
+});
+
+function client(overrides = {}) {
+  const writes = [];
+  const reads = [];
+  const rest = {
+    pulls: { get: async args => { reads.push({ method: 'pulls.get', args }); return { data: pr }; }, listFiles: 'files', list: 'prs' },
+    checks: { listForRef: 'checks', listSuitesForRef: 'suites' },
+    actions: { getWorkflowRun: async ({ run_id }) => {
+      reads.push({ method: 'getWorkflowRun', run_id });
+      if (!(run_id in (overrides.workflows ?? {}))) throw new Error('not found');
+      return { data: overrides.workflows[run_id] };
+    } },
+    repos: { listCommitStatusesForRef: 'statuses' },
+    issues: {
+      listComments: 'comments',
+      createComment: async args => writes.push({ kind: 'create', ...args }),
+      updateComment: async args => writes.push({ kind: 'update', ...args }),
+    },
+  };
+  const github = {
+    rest,
+    paginate: async (method, args) => {
+      reads.push({ method, args });
+      return ({ files: [{ filename: 'plugins/dotnet/skills/example/SKILL.md' }],
+        checks: [], suites: [], statuses: [success], comments: [], prs: [pr], ...overrides })[method];
+    },
+    graphql: async (_query, args) => {
+      reads.push({ method: 'graphql', args });
+      return { repository: { pullRequest: { reviewDecision: 'APPROVED', reviewThreads: {
+        nodes: [{ isResolved: true }], pageInfo: { hasNextPage: false, endCursor: null },
+      } } } };
+    },
+  };
+  return { github, writes, reads, context: { repo }, core: { info: () => {}, warning: () => {} }, number: pr.number };
+}
+
+test('looks up workflow identity and start time before superseding evaluation jobs', async () => {
+  const run = id => `https://github.com/dotnet/skills/actions/runs/${id}`;
+  const statuses = [{ ...success, created_at: '2026-01-02T00:00:00Z', target_url: run(2) }];
+  const checks = [
+    { id: 1, name: 'evaluate / vally (same)', app: { slug: 'github-actions' }, completed_at: '2026-01-01T00:30:00Z', details_url: `${run(1)}/job/1`, status: 'completed', conclusion: 'failure' },
+    { id: 3, name: 'evaluate / vally (other)', app: { slug: 'github-actions' }, completed_at: '2026-01-01T00:30:00Z', details_url: `${run(3)}/job/3`, status: 'completed', conclusion: 'failure' },
+    { id: 4, name: 'evaluate / vally (lookup failed)', app: { slug: 'github-actions' }, completed_at: '2026-01-01T00:30:00Z', details_url: `${run(4)}/job/4`, status: 'completed', conclusion: 'failure' },
+  ];
+  const c = client({ checks, statuses, workflows: {
+    1: { workflow_id: 100, created_at: '2026-01-01T00:00:00Z' },
+    2: { workflow_id: 100, created_at: '2026-01-01T01:00:00Z' },
+    3: { workflow_id: 200, created_at: '2026-01-01T00:00:00Z' },
+  } });
+  await updateChecklist(c);
+  const body = c.writes[0].body;
+  assert.doesNotMatch(body, /vally \(same\)/);
+  assert.match(body, /\[ \] evaluate \/ vally \(other\): failure/);
+  assert.match(body, /\[ \] evaluate \/ vally \(lookup failed\): failure/);
+  assert.deepEqual(c.reads.filter(read => read.method === 'getWorkflowRun').map(read => read.run_id).sort(), [1, 2, 3, 4]);
+});
+
+test('creates a single checklist, updates only the bot-owned comment, and skips unchanged content', async () => {
+  const first = client();
+  await updateChecklist(first);
+  assert.equal(first.writes.length, 1);
+  assert.equal(first.writes[0].kind, 'create');
+  const body = first.writes[0].body;
+  const comments = [
+    { id: 1, user: { login: 'author' }, body: MARKER },
+    { id: 2, user: { login: 'github-actions[bot]' }, body: `${MARKER}\nold` },
+  ];
+  const second = client({ comments });
+  await updateChecklist(second);
+  assert.equal(second.writes.length, 1);
   assert.equal(second.writes[0].kind, 'update');
   assert.equal(second.writes[0].comment_id, 2);
   assert.equal(second.writes[0].body, body);
@@ -293,11 +371,17 @@ test('API failures propagate rather than posting a success-shaped summary', asyn
 });
 
 test('refresh command permits a fork author or collaborator but rejects others and bots', async () => {
-  for (const [login, type, association, allowed] of [
-    ['author', 'User', 'NONE', true], ['maintainer', 'User', 'COLLABORATOR', true],
-    ['org-member', 'User', 'MEMBER', false], ['outsider', 'User', 'NONE', false], ['author', 'Bot', 'COLLABORATOR', false],
+  for (const [login, type, association, permission, allowed] of [
+    ['author', 'User', 'NONE', null, true], ['maintainer', 'User', 'COLLABORATOR', null, true],
+    ['member-with-access', 'User', 'MEMBER', 'write', true], ['member-admin', 'User', 'MEMBER', 'admin', true],
+    ['member-with-read', 'User', 'MEMBER', 'read', false], ['member-without-access', 'User', 'MEMBER', 'none', false],
+    ['outsider', 'User', 'NONE', null, false], ['author', 'Bot', 'COLLABORATOR', null, false],
   ]) {
     const c = client();
+    c.github.rest.repos.getCollaboratorPermissionLevel = async ({ username }) => {
+      assert.equal(username, login);
+      return { data: { permission } };
+    };
     c.context.eventName = 'issue_comment';
     c.context.payload = { issue: { number: pr.number, pull_request: {} },
       comment: { body: '/checklist\n', user: { login, type }, author_association: association } };
@@ -305,7 +389,55 @@ test('refresh command permits a fork author or collaborator but rejects others a
   }
 });
 
-test('ignores unrelated commands, issues, and PR events; routes scheduled reconciliation', async () => {
+test('permission lookup errors do not authorize a member', async () => {
+  for (const status of [403, 404]) {
+    const c = client();
+    c.context.eventName = 'issue_comment';
+    c.context.payload = { issue: { number: pr.number, pull_request: {} },
+      comment: { body: '/checklist', user: { login: 'member', type: 'User' }, author_association: 'MEMBER' } };
+    c.github.rest.repos.getCollaboratorPermissionLevel = async () => { throw Object.assign(new Error('permission unavailable'), { status }); };
+    await assert.rejects(resolvePullRequests(c), /permission unavailable/);
+  }
+});
+
+test('scheduled and manual refreshes use the same bounded shard for each PR', () => {
+  const numbers = Array.from({ length: 1000 }, (_, i) => i + 1);
+  const groups = groupPullRequests(numbers);
+  assert.ok(groups.length <= 256);
+  assert.deepEqual(groups.flatMap(group => group.prs).sort((a, b) => a - b), numbers);
+  for (const number of numbers) {
+    const manual = groupPullRequests([number])[0];
+    assert.ok(groups.find(group => group.key === manual.key).prs.includes(number));
+  }
+});
+
+test('checklist workflow uses a read-only PR signal and bounded trusted refreshes', () => {
+  const workflow = fs.readFileSync(path.join(__dirname, '../workflows/pr-checklist.yml'), 'utf8');
+  const triggers = workflow.match(/\non:\n([\s\S]*?)\npermissions:/)[1];
+  assert.match(triggers, /^  issue_comment:/m);
+  assert.match(triggers, /^  schedule:/m);
+  assert.match(triggers, /^  workflow_run:/m);
+  assert.doesNotMatch(triggers, /^  pull_request(?:_target)?:/m);
+  assert.match(workflow, /groupPullRequests\(await resolvePullRequests\(\{ github, context \}\)\)/);
+  assert.match(workflow, /group: pr-checklist-updates-\$\{\{ matrix\.group\.key \}\}/);
+  assert.match(workflow, /numbers: JSON\.parse\(process\.env\.PR_NUMBERS\)/);
+  const signal = fs.readFileSync(path.join(__dirname, '../workflows/pr-checklist-signal.yml'), 'utf8');
+  assert.match(signal, /^name: PR checklist signal/m);
+  assert.match(signal, /^  pull_request:/m);
+  assert.match(signal, /^permissions: \{\}/m);
+  assert.doesNotMatch(signal, /actions\/checkout|secrets\./);
+});
+
+test('unrelated comments cannot share the skill-coverage cancellation group', () => {
+  const workflow = fs.readFileSync(path.join(__dirname, '../workflows/skill-coverage.yml'), 'utf8');
+  const group = workflow.match(/concurrency:\s*\n  group: >-\n([\s\S]*?)\n  cancel-in-progress: true/)[1].replace(/\s+/g, ' ');
+  const analyze = workflow.match(/  analyze:\s*\n    if: >-\n([\s\S]*?)\n    runs-on:/)[1].replace(/\s+/g, ' ');
+  const command = analyze.match(/\(github\.event\.comment\.body == '[^']+' \|\| startsWith\(github\.event\.comment\.body, '[^']+'\) \|\| startsWith\(github\.event\.comment\.body, '[^']+'\)\)/)[0];
+  assert.ok(group.includes(`github.event_name == 'issue_comment' && !${command} && format('ignored-{0}', github.run_id) ||`));
+  assert.ok(group.includes('github.event.pull_request.number || github.event.issue.number || github.ref'));
+});
+
+test('ignores unrelated commands and resolves PR signal, scheduled, and manual refreshes', async () => {
   const c = client();
   c.context.eventName = 'issue_comment';
   c.context.payload = { issue: { number: 562 }, comment: { body: '/checklist' } };
@@ -317,6 +449,18 @@ test('ignores unrelated commands, issues, and PR events; routes scheduled reconc
   c.context.payload = { pull_request: pr };
   assert.deepEqual(await resolvePullRequests(c), []);
   c.context.payload = { pull_request: { ...pr, state: 'closed' } };
+  assert.deepEqual(await resolvePullRequests(c), []);
+  c.context.eventName = 'workflow_run';
+  c.context.payload = { workflow_run: { event: 'pull_request', head_repository: { full_name: 'author/skills' },
+    head_branch: 'feature', head_sha: pr.head.sha, pull_requests: [] } };
+  assert.deepEqual(await resolvePullRequests(c), [562]);
+  assert.deepEqual(c.reads.at(-1), { method: 'prs', args: { ...repo, state: 'open', head: 'author:feature', per_page: 100 } });
+  c.context.payload.workflow_run.head_sha = 'different';
+  assert.deepEqual(await resolvePullRequests(c), []);
+  c.context.payload.workflow_run.event = 'push';
+  assert.deepEqual(await resolvePullRequests(c), []);
+  c.context.payload.workflow_run.event = 'pull_request';
+  c.context.payload.workflow_run.head_repository = null;
   assert.deepEqual(await resolvePullRequests(c), []);
   c.context.eventName = 'schedule';
   c.context.payload = {};

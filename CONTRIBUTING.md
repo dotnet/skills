@@ -292,9 +292,11 @@ Skills and agents are documentation driven, but we still treat them as productio
 
 Skill PRs receive a **PR action checklist** comment summarizing the PR description's unchecked
 tasks, current-commit validation, merge conflicts, review approval, and unresolved conversations.
-The bot updates that comment on PR updates and on a scheduled reconciliation every 30 minutes.
-The PR author (including a fork author) or a repository collaborator can
-comment **`/checklist`** to refresh it, for example after resolving a review conversation.
+The bot refreshes it after PR updates when the read-only signal workflow runs. A scheduled
+reconciliation also starts every 30 minutes and includes fork PRs. The PR author (including a fork
+author) or a repository collaborator can comment **`/checklist`** to refresh it, for example after
+resolving a review conversation; organization members need write access. GitHub can replace a
+pending refresh when a newer run starts.
 This command only refreshes the summary; it does not run evaluations or change check results.
 Checks that have not reported yet are not listed, and branch protection remains authoritative.
 

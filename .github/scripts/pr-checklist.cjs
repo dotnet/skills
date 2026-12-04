@@ -18,12 +18,38 @@ async function resolvePullRequests({ github, context }) {
         payload.comment.user.type === 'Bot') return [];
     const { data: pr } = await github.rest.pulls.get(pullRequestArgs(repo, payload.issue.number));
     const author = payload.comment.user.login === pr.user.login;
-    const collaborator = ['OWNER', 'COLLABORATOR'].includes(payload.comment.author_association);
+    let collaborator = ['OWNER', 'COLLABORATOR'].includes(payload.comment.author_association);
+    if (!author && !collaborator && payload.comment.author_association === 'MEMBER') {
+      const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
+        ...repo, username: payload.comment.user.login,
+      });
+      // Public-repository read access does not establish collaborator privileges.
+      collaborator = ['write', 'maintain', 'admin'].includes(data.permission);
+    }
     return pr.state === 'open' && (author || collaborator) ? [pr.number] : [];
+  }
+  if (eventName === 'workflow_run') {
+    const run = payload.workflow_run;
+    const owner = run?.head_repository?.full_name?.match(/^([^/]+)\/[^/]+$/)?.[1];
+    if (run?.event !== 'pull_request' || !owner || !run.head_branch || !run.head_sha) return [];
+    const prs = await github.paginate(github.rest.pulls.list, {
+      ...repo, state: 'open', head: `${owner}:${run.head_branch}`, per_page: 100,
+    });
+    return prs.filter(pr => pr.head.sha === run.head_sha).map(pr => pr.number);
   }
   if (eventName !== 'schedule') return [];
   const prs = await github.paginate(github.rest.pulls.list, { ...repo, state: 'open', per_page: 100 });
   return prs.map(pr => pr.number);
+}
+
+function groupPullRequests(numbers) {
+  const groups = new Map();
+  for (const number of numbers) {
+    const key = number % 256;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(number);
+  }
+  return [...groups].map(([key, prs]) => ({ key, prs }));
 }
 
 function actionsRunId(url) {
@@ -146,7 +172,7 @@ function renderChecklist({ pr, checks, suites = [], statuses, review, unresolved
     ? 'Author: address the requested review changes and request another review.'
     : review === 'APPROVED' ? 'Required review approval recorded.' : 'Maintainer: review and approve the PR where required.');
   item(unresolved === 0, `Address and resolve review conversations (${unresolved} unresolved).`);
-  lines.push('', 'The PR author or a repository collaborator can comment `/checklist` to refresh this comment.',
+  lines.push('', 'The PR author or a repository collaborator can comment `/checklist` to refresh this comment. Organization members need write access.',
     'All open skill PRs are also included in a scheduled reconciliation that starts every 30 minutes.',
     'GitHub can replace a pending refresh when a newer run starts.',
     'Only checks reported by GitHub are listed; skipped/neutral checks are marked complete, not passed. Branch protection remains authoritative.');
@@ -164,7 +190,7 @@ async function updateChecklist({ github, context, core, number }) {
     if (!existing) return;
     const { data: current } = await github.rest.pulls.get({ ...repo, pull_number: number });
     if (current.state !== 'open' || current.head.sha !== pr.head.sha || current.base.sha !== pr.base.sha) {
-      core.info('PR changed while collecting checklist data; leaving the next event to refresh it.');
+      core.info('PR changed while collecting checklist data; leaving the next scheduled or manual refresh to update it.');
       return;
     }
     const body = `${MARKER}\n## PR action checklist\n\nThis PR no longer changes skill or skill-test files; the checklist is out of scope.`;
@@ -217,7 +243,7 @@ async function updateChecklist({ github, context, core, number }) {
 
   const { data: current } = await github.rest.pulls.get(pullRequestArgs(repo, number));
   if (current.state !== 'open' || current.head.sha !== pr.head.sha || current.base.sha !== pr.base.sha) {
-    core.info('PR changed while collecting checklist data; leaving the next event to refresh it.');
+    core.info('PR changed while collecting checklist data; leaving the next scheduled or manual refresh to update it.');
     return;
   }
   const body = renderChecklist({ pr: current, checks, suites, statuses, review, unresolved, runWorkflows, runStartedAt });
@@ -242,4 +268,4 @@ async function updateChecklists({ github, context, core, numbers }) {
   if (failed.length) core.setFailed(`Checklist updates failed for PRs: ${failed.join(', ')}`);
 }
 
-module.exports = { MARKER, resolvePullRequests, renderChecklist, updateChecklist, updateChecklists };
+module.exports = { MARKER, resolvePullRequests, groupPullRequests, renderChecklist, updateChecklist, updateChecklists };
