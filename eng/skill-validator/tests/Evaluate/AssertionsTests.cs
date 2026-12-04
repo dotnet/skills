@@ -50,6 +50,26 @@ public class EvaluateAssertionsTests
     }
 
     [TestMethod]
+    [DataRow("ERROR", "error", true)]
+    [DataRow("(?i)ERROR", "error", true)]
+    [DataRow("(?m)^ERROR$", "error", false)]
+    [DataRow("(?m)^ERROR$", "ERROR", true)]
+    [DataRow("(?s)(?<v>\\w+) == \\k<v>", "x == X", false)]
+    [DataRow("(?s)(?<v>\\w+) == \\k<v>", "x == x", true)]
+    [DataRow("(?is)(?<v>\\w+) == \\k<v>", "x == X", true)]
+    public async Task OutputMatchesIgnoresCaseUnlessLeadingFlagsOmitIt(string pattern, string output, bool expected)
+    {
+        var assertions = new List<Assertion>
+        {
+            new(AssertionType.OutputMatches, Pattern: pattern),
+            new(AssertionType.OutputNotMatches, Pattern: pattern),
+        };
+        var results = await AssertionEvaluator.EvaluateAssertions(assertions, output, WorkDir);
+        Assert.AreEqual(expected, results[0].Passed);
+        Assert.AreEqual(!expected, results[1].Passed);
+    }
+
+    [TestMethod]
     public async Task ExitSuccessPassesWithNonEmptyOutput()
     {
         var assertions = new List<Assertion> { new(AssertionType.ExitSuccess) };
