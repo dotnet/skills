@@ -63,7 +63,10 @@ When the user's intent is ambiguous or they ask broadly to "migrate" or "upgrade
 
 ### Step 1: Detect Framework and Version
 
-Use the `platform-detection` reference skill logic to identify the test framework and current version:
+Use `dotnet-test-runner` in identification-only mode when available. Follow
+its `references/platform-detection.md` for ambiguous framework or platform
+signals; do not run tests just to classify the project. Identify the framework
+and current version:
 
 1. Read `.csproj` files, `Directory.Build.props`, `Directory.Packages.props`, and `global.json`
 2. Identify the framework from package references:
@@ -80,7 +83,8 @@ Use the `platform-detection` reference skill logic to identify the test framewor
 
 ### Step 2: Detect Platform
 
-Determine if the project uses VSTest or MTP, following the SDK-version-dependent logic in the `platform-detection` skill.
+Determine whether the project uses VSTest or MTP. Use the same platform
+reference for SDK-version-dependent precedence, if available.
 
 ### Step 3: Present Findings and Recommend
 

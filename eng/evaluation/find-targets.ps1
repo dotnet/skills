@@ -288,7 +288,7 @@ if ("$env:GATE_PR_NUMBER" -ne "") {
     $infraCanarySkills = [ordered]@{
       "dotnet" = "csharp-refactoring"
       "dotnet-msbuild" = "build-perf-diagnostics"
-      "dotnet-test" = "writing-mstest-tests"
+      "dotnet-test" = "dotnet-test-runner"
     }
     $infraCanaryPlugins = @($infraCanarySkills.Keys)
     $entries = @($infraCanarySkills.GetEnumerator() | ForEach-Object {

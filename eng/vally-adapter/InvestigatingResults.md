@@ -38,7 +38,7 @@ agent surface.
 Evaluation-infrastructure changes run one fixed Vally sentinel from each
 representative plugin: `dotnet/csharp-refactoring`,
 `dotnet-msbuild/build-perf-diagnostics`, and
-`dotnet-test/writing-mstest-tests`, the native-agent sentinel
+`dotnet-test/dotnet-test-runner`, the native-agent sentinel
 `dotnet-msbuild/agent.build-perf`, and the agentic-workflow sentinel
 `agentic-workflows/build-failure-analysis`. This exercises the Vally baseline,
 isolated, plugin, comparison, and adaptation path, the native custom-agent

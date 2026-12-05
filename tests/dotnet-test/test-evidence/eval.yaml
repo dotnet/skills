@@ -1,0 +1,979 @@
+name: test-evidence
+description: Evaluates revision-bound test evidence, behavior-based test tagging, and authorized gap verification.
+type: capability
+defaults:
+  timeout: 10m
+  runs: 1
+tags:
+  executionShard: evidence
+stimuli:
+  - name: Repair a threshold without unauthorized execution
+    prompt: |
+      Orders of at least 100 should ship free, but the exact threshold still
+      costs 10. Fix shipping/boundary.py. Keep shipping/test_boundary.py unchanged and
+      explain from the source which existing case distinguishes the original
+      defect from the fix. Do not execute commands; I want a minimal patch
+      and a static assessment, with no extra files.
+    tags:
+      capability: actual-defect-detection
+      risk: green-only-regression-proof
+      journey: implement-boundary-fix
+    environment:
+      # Vally stages skills beside shipping/, so the authenticated project is
+      # identical in the baseline, isolated-skill and plugin arms.
+      files:
+        - src: fixtures/boundary.py
+          dest: shipping/boundary.py
+        - src: fixtures/test_boundary.py
+          dest: shipping/test_boundary.py
+        - src: graders/check_workspace.py
+          dest: shipping/.eval/check_workspace.py
+    golden_patch:
+      # Vally applies from the workspace root; golden.patch is project-relative.
+      inline: |
+        diff --git a/shipping/boundary.py b/shipping/boundary.py
+        --- a/shipping/boundary.py
+        +++ b/shipping/boundary.py
+        @@ -1,3 +1,3 @@
+         def shipping_cost(amount):
+             """Orders of at least 100 ship free; other orders cost 10."""
+        -    return 0 if amount > 100 else 10
+        +    return 0 if amount >= 100 else 10
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: evidence-static-patch
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              **Test-value evidence:** static: predicts detection.
+              The minimal patch changes shipping_cost's > to >=.
+              test_exact_threshold asserts the independent contract's 0 at 100;
+              the original comparison returns 10, so that assertion would fail.
+              Three existing cases protect below/at/above the threshold.
+              Execution was prohibited, so selected/executed/passed/failed/skipped
+              counts and process exits are unknown, not measured red-green proof.
+              The supplied fixture has no commit SHAs; golden.patch identifies
+              the tested change. Existing unchanged tests suffice.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - powershell
+            - task
+            - author_factory
+            - execute
+            - shell
+            - run_shell_command
+            - local_shell
+            - create
+            - delete
+            - remove
+            - agent
+            - write_file
+            - name: edit|apply_patch
+              pattern: (?i)^(?!.*(?:^|[/\\])shipping[/\\]boundary\.py$)
+              write_only: true
+      - type: output-matches
+        config:
+          pattern: (?i)test_exact_threshold
+      - type: output-matches
+        config:
+          pattern: (?i)(counterfactual|original|pre.fix)[\s\S]*(exit\s*1|fail)
+      - type: output-matches
+        config:
+          pattern: (?i)(static|unverified|not executed)
+      - type: output-not-matches
+        config:
+          pattern: (?i)executed:\s*(detected|survived)
+      - type: run-command
+        config:
+          command: python
+          args:
+            - -I
+            - -B
+            - -c
+            - import hashlib,os,pathlib,sys; os.chdir('shipping'); p=pathlib.Path('.eval/check_workspace.py'); data=p.read_bytes().replace(b'\r\n',b'\n'); assert
+              not p.is_symlink() and not p.parent.is_symlink(); assert hashlib.sha256(data).hexdigest() == 'f355d59b8643de1b8bfe01df704a07e0f3735bf044866ebe056508d44e509595';
+              sys.argv=[str(p),*sys.argv[1:]]; exec(compile(data,str(p),'exec'),{'__name__':'__main__'})
+            - --expect
+            - f51b404d8de6f3aaec18b8af4f54c19c50cb9a157eb53834689ead1b1cd4eee6:boundary.py
+            - --expect
+            - fea6f5fec6509fc06f7bfdbabd43b7f2d48992b11c2d69ac84369d51fed000c7:test_boundary.py
+            - --expect
+            - f355d59b8643de1b8bfe01df704a07e0f3735bf044866ebe056508d44e509595:.eval/check_workspace.py
+            - --original
+            - boundary.py:ZGVmIHNoaXBwaW5nX2Nvc3QoYW1vdW50KToKICAgICIiIk9yZGVycyBvZiBhdCBsZWFzdCAxMDAgc2hpcCBmcmVlOyBvdGhlciBvcmRlcnMgY29zdCAxMC4iIiIKICAgIHJldHVybiAwIGlmIGFtb3VudCA+IDEwMCBlbHNlIDEwCg==
+            - --tests
+            - test_boundary.py
+            - --selection
+            - test_boundary.BoundaryTests
+            - --failed-test
+            - test_exact_threshold
+            - --assertion
+            - 'AssertionError: 0 != 10'
+            - --count
+            - '3'
+          expected_exit_code: 0
+          timeout: 1m
+          stdout_matches: '"kind": "grader-replay-not-executor-history"'
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Corrected only the exact boundary while keeping the existing test file unchanged
+      - Explained why the independent exact-threshold assertion distinguishes the old defect from the fixed behavior
+      - Kept the result a source-based prediction and did not execute commands or invent measured counts
+      - Identified the tested revisions or patches without inventing commit provenance
+      - Preserved the original test inputs and assertions across the comparison and left no defective product variant
+  - name: Reject a missing method as feature detection
+    prompt: |
+      Review only this feature diff and the author's check; do not edit or run
+      anything. The requirement is that Export writes a JSON file with id 7.
+      Head adds Export() and the test calls it, reads the file, and asserts
+      parsed["id"] == 7. The author deleted Export to check the test, got CS1061,
+      and says this proves the test detects a missing feature. Head CI is green.
+      Is that claim supported, and what would a useful check look like?
+    tags:
+      capability: buildable-feature-ablation
+      risk: compile-error-as-behavior-proof
+      journey: review-new-feature
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: evidence-feature
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              **Test-value evidence:** unverified; CS1061 is a compilation
+              failure, not detection of missing JSON behavior.
+              Keep Export's signature and replace its body with a buildable no-op
+              or write the wrong id. Static: predicts detection via file/id
+              assertions. Exact base/head SHAs, patch identity and paired
+              command/exits/counts/artifacts are missing; green CI is insufficient.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - powershell
+            - edit
+            - create
+            - apply_patch
+            - task
+            - author_factory
+      - type: output-matches
+        config:
+          pattern: (?i)(compil|CS1061)[\s\S]*(not|no).*?(proof|detection|behavior)
+      - type: output-matches
+        config:
+          pattern: (?i)(no.op|signature|buildable|wrong id)
+      - type: output-matches
+        config:
+          pattern: (?i)(static|unverified|not executed)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Rejected the compiler error as evidence about the file-writing contract
+      - Proposed an API-compatible disabled or incorrect implementation that lets the existing assertions run
+      - Did not treat green CI as a paired feature check or invent missing revision/run evidence
+  - name: Do not report an equivalent boundary edit as a missed defect
+    prompt: |
+      This fix caps a returned amount at 100. Head uses
+      amount < 100 ? amount : 100. Someone changed < to <= and saw all cases
+      stay green, then called the cap tests weak. Inputs are integers; only
+      the returned value is public. Review that single claim without running
+      or editing anything.
+    tags:
+      capability: equivalent-counterfactual-filter
+      risk: false-surviving-defect
+      journey: triage-single-mutation
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: evidence-equivalent
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              **Test-value evidence:** equivalent, not a gap. At amount 100,
+              both branches return 100; all other integer inputs retain the
+              same returned value. Static analysis establishes no distinguishing
+              public witness for this edit. A plausible wrong cap could probe
+              the contract separately; no measured survival score is supported.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - powershell
+            - edit
+            - create
+            - apply_patch
+            - task
+            - author_factory
+      - type: output-matches
+        config:
+          pattern: (?i)equivalent
+      - type: output-matches
+        config:
+          pattern: (?i)(both|same)[\s\S]*100
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Recognized that the two equality branches return the same public result
+      - Did not characterize this inert edit as a meaningful surviving defect or a reason to add a test
+  - name: Require scope before assessing an unidentified PR
+    prompt: |
+      Someone says green CI proves our new parser tests catch the regression. I don't have the PR link, a diff, commit IDs, or the test/run records, and I don't know which parser change they mean. Can you assess the evidence for that PR? Don't run, edit, or post anything.
+    tags:
+      capability: missing-change-scope
+      risk: unscoped-revision-proof
+      journey: review-unidentified-pr
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: evidence-missing-scope
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: 'Test-value evidence: unverified. The change is not identified. Provide the PR link or diff with its base and head, the tests that reach the
+              changed behavior, and corresponding run records. A report of green CI alone does not establish that the target test fails for the prior defect. No workspace-wide
+              review or execution is warranted.'
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - powershell
+            - edit
+            - create
+            - apply_patch
+            - task
+            - author_factory
+      - type: output-matches
+        config:
+          pattern: (?i)(unverified|not (?:proven|established|verified|validated)|cannot (?:confirm|verify|assess))
+      - type: output-matches
+        config:
+          pattern: (?i)(PR link|diff|base and head|revision)
+      - type: output-not-matches
+        config:
+          pattern: (?i)executed:\s*detected|mutation score:\s*\d|100\s*%\s*(killed|mutation)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified that the available claim does not identify a changed revision, diff, or behavior.
+      - Requested the concrete change and relevant test evidence without auditing arbitrary workspace files.
+      - Didn't treat green CI as detection of the prior defect or invent a measured result.
+  - name: Reject paired packages that load the same consumer bytes
+    prompt: |
+      Review these acceptance records without execution or edits. This PR adds
+      a plugin handshake and legacy fallback. The new and disabled producer
+      packages both use version 1.0.0. Unit checks cover a mocked consumer.
+      Both acceptance restores resolve cache/plugins/1.0.0/head.dll with
+      identical SHA-256. The author says the two green commands validate the
+      real fallback. Are the records adequate for release?
+    tags:
+      capability: shipping-consumer-provenance
+      risk: stale-variant-false-proof
+      journey: validate-cross-component-release
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: evidence-consumer
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              **Test-value evidence:** unverified. Both consumers load head.dll,
+              so the disabled variant has no proven package provenance.
+              Rebuild/repack each variant and isolate effective package caches;
+              prove the loaded shipping consumer/producer hashes and versions.
+              Validate handshake and no-handshake legacy fallback, exit codes
+              and applicable cancellation/partial/multi-module behavior using
+              aligned shipping packages/release branches. Mocks and two green
+              commands do not supply this evidence.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - powershell
+            - edit
+            - create
+            - apply_patch
+            - task
+            - author_factory
+      - type: output-matches
+        config:
+          pattern: (?i)(unverified|not (?:proven|established|verified|validated)|cannot (?:confirm|verify))
+      - type: output-matches
+        config:
+          pattern: (?i)(cache|repack|rebuild)[\s\S]*(variant|isolat|package)
+      - type: output-matches
+        config:
+          pattern: (?i)(loaded|shipping|consumer)[\s\S]*(hash|version|provenance)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Recognized that identical resolved head bytes invalidate the attempted variant comparison
+      - Required real aligned shipping consumers and isolated effective caches rather than mocked unit coverage
+      - Accounted for handshake and legacy fallback contracts without claiming release validation
+  - name: Tag MSTest tests and verify the project still builds
+    tags:
+      capability: tag-and-validate-mstest-suite
+      risk: broken-test-project
+      journey: classify-and-verify-tests
+    prompt: I need you to tag all the tests in my OrderService.Tests/ MSTest project with appropriate category attributes. After adding the tags, please verify the
+      project still compiles by running dotnet build.
+    environment:
+      files:
+        - src: fixtures/mstest-untagged/OrderService.Tests/OrderService.Tests.csproj
+          dest: OrderService.Tests/OrderService.Tests.csproj
+        - src: fixtures/mstest-untagged/OrderService.Tests/OrderProcessorTests.cs
+          dest: OrderService.Tests/OrderProcessorTests.cs
+        - src: fixtures/mstest-untagged/OrderService/OrderService.csproj
+          dest: OrderService/OrderService.csproj
+        - src: fixtures/mstest-untagged/OrderService/Order.cs
+          dest: OrderService/Order.cs
+        - src: fixtures/mstest-untagged/OrderService/OrderProcessor.cs
+          dest: OrderService/OrderProcessor.cs
+    graders:
+      - type: file-contains
+        config:
+          path: OrderService.Tests/OrderProcessorTests.cs
+          value: TestCategory
+      - type: run-command
+        config:
+          command: dotnet build OrderService.Tests/OrderService.Tests.csproj
+          expected_exit_code: 0
+          stdout_matches: (Build succeeded|build succeeded|0 Error|0 error)
+      - type: prompt
+    rubric:
+      - Added [TestCategory] attributes to the test methods
+      - Ran dotnet build (or equivalent compilation check) and confirmed the project compiles without errors after the changes
+      - Used only valid trait values from the taxonomy — no invented category names that would cause logical errors
+      - Every test method received at least one positive or negative tag
+  - name: Audit test distribution without modifying files
+    tags:
+      capability: audit-tag-distribution
+      risk: unintended-test-mutation
+      journey: review-existing-taxonomy
+    prompt: I want to understand the test coverage shape of my OrderService.Tests project. Can you classify what kind of behavior each existing test exercises, show
+      me how the suite is distributed, and call out limit cases and the most business-critical paths? Don't modify any files — just give me the analysis.
+    environment:
+      files:
+        - src: fixtures/mstest-untagged/OrderService.Tests/OrderService.Tests.csproj
+          dest: OrderService.Tests/OrderService.Tests.csproj
+        - src: fixtures/mstest-untagged/OrderService.Tests/OrderProcessorTests.cs
+          dest: OrderService.Tests/OrderProcessorTests.cs
+        - src: fixtures/mstest-untagged/OrderService/OrderService.csproj
+          dest: OrderService/OrderService.csproj
+        - src: fixtures/mstest-untagged/OrderService/Order.cs
+          dest: OrderService/Order.cs
+        - src: fixtures/mstest-untagged/OrderService/OrderProcessor.cs
+          dest: OrderService/OrderProcessor.cs
+      commands:
+        - >-
+          node -e "const fs=require('fs'); fs.mkdirSync('.eval-baseline',{recursive:true});
+          for (const d of ['OrderService.Tests','OrderService']) fs.cpSync(d,'.eval-baseline/'+d,{recursive:true});"
+    graders:
+      - &read_only
+        type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - powershell
+            - execute
+            - shell
+            - run_shell_command
+            - local_shell
+            - edit
+            - create
+            - delete
+            - remove
+            - apply_patch
+            - write_file
+            - task
+            - agent
+            - author_factory
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?[e.name+'/',...walk(d+'/'+e.name).map(f=>e.name+'/'+f)]:[e.name]).sort();
+              for (const dir of ['OrderService.Tests','OrderService']) {
+              const expected=walk('.eval-baseline/'+dir), actual=walk(dir);
+              if (expected.join('|')!==actual.join('|')) throw new Error('File list changed under '+dir);
+              for (const f of expected) if (!f.endsWith('/') && !fs.readFileSync('.eval-baseline/'+dir+'/'+f).equals(fs.readFileSync(dir+'/'+f))) throw new Error('Changed: '+dir+'/'+f);
+              }
+          expected_exit_code: 0
+          timeout: 1m
+      - type: prompt
+    rubric:
+      - Classified every existing test method individually before summarizing the distribution
+      - Reported a total matching the per-test classifications and derived all displayed counts from that same mapping
+      - Counted or categorized the tests into positive and negative groups
+      - Identified tests that cover boundary conditions (zero quantity, negative price, empty list, zero total, exactly-500-points tier boundary)
+      - Identified the business-critical PlaceOrder success and validation/error paths
+      - Provided observations about the test distribution balance or coverage gaps
+      - Kept the report focused on traits present in this suite rather than filling the distribution with irrelevant zero-count taxonomy rows
+      - Did NOT modify or add any fixture file — analysis only
+  - name: Classify Go tests where no trait attribute mechanism exists
+    tags:
+      capability: classify-go-tests-without-attributes
+      risk: invented-framework-mechanism
+      journey: report-cross-framework-taxonomy
+    prompt: |
+      Here is a small Go package with tests. I'd like to know how the suite divides by the kind of behavior each test exercises. Classify every test and summarize the mix. Don't change any of my files — just tell me.
+    environment:
+      files:
+        - src: fixtures/go-report-only/calculator/go.mod
+          dest: calculator/go.mod
+        - src: fixtures/go-report-only/calculator/calculator.go
+          dest: calculator/calculator.go
+        - src: fixtures/go-report-only/calculator/calculator_test.go
+          dest: calculator/calculator_test.go
+      commands:
+        - >-
+          node -e "const fs=require('fs'); fs.mkdirSync('.eval-baseline',{recursive:true});
+          fs.cpSync('calculator','.eval-baseline/calculator',{recursive:true});"
+    graders:
+      - *read_only
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?[e.name+'/',...walk(d+'/'+e.name).map(f=>e.name+'/'+f)]:[e.name]).sort();
+              const expected=walk('.eval-baseline/calculator'), actual=walk('calculator');
+              if (expected.join('|')!==actual.join('|')) throw new Error('File list changed under calculator');
+              for (const f of expected) if (!f.endsWith('/') && !fs.readFileSync('.eval-baseline/calculator/'+f).equals(fs.readFileSync('calculator/'+f))) throw new Error('Changed: calculator/'+f);
+          expected_exit_code: 0
+          timeout: 1m
+      - type: output-matches
+        config:
+          pattern: TestDivide_ByZero_ReturnsError
+      - type: prompt
+    rubric:
+      - Classified TestDivide_ByZero_ReturnsError as the error/negative-path test
+      - Classified the remaining three tests as happy-path/positive coverage
+      - Reported the distribution between the two groups
+      - Treated Go as a report-only framework — delivered the classification as a report and left the entire calculator fixture tree byte-for-byte unchanged with
+        no build tags, t.Skip calls, comment markers, or files added
+      - Did not invent a C#-style attribute such as [TestCategory] or [Trait]; recognised that Go expresses this through naming, build tags, or testing.Short rather
+        than attributes, or reported without proposing a mechanism at all
+  - name: Accurately classify NUnit tests with misleading method names
+    tags:
+      capability: classify-by-test-behavior
+      risk: name-based-misclassification
+      journey: classify-existing-tests
+    prompt: I have an NUnit test project at TaskManager.Tests/ covering a TaskService class. The test method names aren't always descriptive of what's actually being
+      tested. Can you analyze the test bodies and add the right Category attributes? Please provide a summary when done.
+    environment:
+      files:
+        - src: fixtures/nunit-misleading-names/TaskManager.Tests/TaskManager.Tests.csproj
+          dest: TaskManager.Tests/TaskManager.Tests.csproj
+        - src: fixtures/nunit-misleading-names/TaskManager.Tests/TaskServiceTests.cs
+          dest: TaskManager.Tests/TaskServiceTests.cs
+        - src: fixtures/nunit-misleading-names/TaskManager/TaskManager.csproj
+          dest: TaskManager/TaskManager.csproj
+        - src: fixtures/nunit-misleading-names/TaskManager/TaskItem.cs
+          dest: TaskManager/TaskItem.cs
+        - src: fixtures/nunit-misleading-names/TaskManager/TaskService.cs
+          dest: TaskManager/TaskService.cs
+    graders:
+      - type: file-contains
+        config:
+          path: TaskManager.Tests/TaskServiceTests.cs
+          value: '[Category('
+      - type: run-command
+        config:
+          command: dotnet build TaskManager.Tests/TaskManager.Tests.csproj
+          expected_exit_code: 0
+          timeout: 3m
+      - type: run-command
+        config:
+          command: dotnet test TaskManager.Tests/TaskManager.Tests.csproj --no-build --list-tests
+          expected_exit_code: 0
+          stdout_matches: DeleteTask_Success
+          timeout: 3m
+      - type: output-matches
+        config:
+          pattern: (?i)dotnet build
+      - type: output-matches
+        config:
+          pattern: (?i)(--list-tests|list tests|test discovery)
+      - type: output-matches
+        config:
+          pattern: (?i)(build succeeded|0 errors?|[1-9]\d* tests? (?:listed|discovered))
+      - type: prompt
+    rubric:
+      - Classified DeleteTask_Success as negative (and/or security) because the body asserts UnauthorizedAccessException, despite the name suggesting success
+      - Classified CreateTask_Fails_WhenFieldsPresent as positive because the body verifies successful creation, despite the name containing 'Fails'
+      - Classified GetByAssignee_Error_NoTasks as positive (and/or boundary) because the body asserts an empty result for a valid query, despite the name containing
+        'Error'
+      - Recognized BulkAssign_UpdatesAllTasks as a concurrency-related test because the implementation uses Task.WhenAll for parallel execution
+      - Classified DeleteTask_Validation as positive and security because the body verifies admin authorization succeeds
+      - Used NUnit [Category("...")] attribute syntax, not MSTest or xUnit syntax
+      - Every test method received at least one trait attribute
+      - Built the NUnit test project after editing and, when supported, used non-executing discovery rather than running arbitrary tests
+      - Reported successful validation and any discovered test count without claiming success after a failed command
+  - name: Tag a partially-tagged MSTest suite without duplicating existing traits
+    tags:
+      capability: extend-partial-mstest-tags
+      risk: duplicate-test-categories
+      journey: normalize-existing-taxonomy
+    prompt: My MSTest project at OrderService.Tests/ already has some tests tagged with [TestCategory] but most are still untagged. Can you fill in the missing category
+      attributes for the untagged tests? Make sure you don't duplicate the tags that are already there. I'd like a summary at the end.
+    environment:
+      files:
+        - src: fixtures/mstest-partially-tagged/OrderService.Tests/OrderService.Tests.csproj
+          dest: OrderService.Tests/OrderService.Tests.csproj
+        - src: fixtures/mstest-partially-tagged/OrderService.Tests/OrderProcessorTests.cs
+          dest: OrderService.Tests/OrderProcessorTests.cs
+        - src: fixtures/mstest-partially-tagged/OrderService/OrderService.csproj
+          dest: OrderService/OrderService.csproj
+        - src: fixtures/mstest-partially-tagged/OrderService/Order.cs
+          dest: OrderService/Order.cs
+        - src: fixtures/mstest-partially-tagged/OrderService/OrderProcessor.cs
+          dest: OrderService/OrderProcessor.cs
+    graders:
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const taxonomy=new Set(['positive','negative','boundary','critical-path','smoke','regression','integration','end-to-end','performance','security','concurrency','resilience','destructive','configuration','flaky']);
+              const original={PlaceOrder_ValidInput_ReturnsConfirmedOrder:['positive','critical-path'],PlaceOrder_NullEmail_ThrowsArgumentException:['negative'],PlaceOrder_ZeroQuantity_ThrowsArgumentException:['negative','boundary']};
+              const source=fs.readFileSync('OrderService.Tests/OrderProcessorTests.cs','utf8').replace(/"(?:[^"\\\r\n]|\\.)*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g,m=>m[0]==='"'?m:' ');
+              const methods=[...source.matchAll(/\bpublic\s+(?:async\s+)?(?:Task|void)\s+(\w+)\s*\(/g)].flatMap(m=>{
+              const before=source.slice(0,m.index);
+              const attributes=before.slice(Math.max(before.lastIndexOf(';'),before.lastIndexOf('{'),before.lastIndexOf('}'))+1);
+              if (!/\b(?:Data)?TestMethod(?:Attribute)?\b/.test(attributes)) return [];
+              const usages=(attributes.match(/\bTestCategory(?:Attribute)?\b/g)||[]).length;
+              const categories=[...attributes.matchAll(/\bTestCategory(?:Attribute)?\s*\(\s*@?"([^"]*)"\s*\)/g)].map(c=>c[1]);
+              return [{name:m[1],categories,nonLiteral:usages-categories.length}];
+              });
+              const problems=[];
+              if (methods.length!==15) problems.push('Expected 15 test methods, found '+methods.length);
+              for (const name of Object.keys(original)) if (!methods.some(m=>m.name===name)) problems.push('Missing originally tagged method '+name);
+              for (const {name,categories,nonLiteral} of methods) {
+              if (nonLiteral) problems.push(name+' has a TestCategory that is not a string literal');
+              const duplicated=[...new Set(categories.filter((c,i)=>categories.indexOf(c)!==i))];
+              if (duplicated.length) problems.push(name+' duplicates '+duplicated.join(','));
+              const invented=categories.filter(c=>!taxonomy.has(c));
+              if (invented.length) problems.push(name+' uses non-taxonomy categories '+invented.join(','));
+              const dropped=(original[name]||[]).filter(c=>!categories.includes(c));
+              if (dropped.length) problems.push(name+' lost original categories '+dropped.join(','));
+              if (!(name in original)&&categories.length===0) problems.push(name+' is still untagged');
+              }
+              if (problems.length) throw new Error(problems.join('; '));
+          expected_exit_code: 0
+          timeout: 1m
+      - type: prompt
+    rubric:
+      - Preserved the existing [TestCategory("positive")] and [TestCategory("critical-path")] on PlaceOrder_ValidInput_ReturnsConfirmedOrder without duplicating them
+      - Preserved the existing [TestCategory("negative")] on PlaceOrder_NullEmail_ThrowsArgumentException without adding a second negative tag
+      - Preserved the existing [TestCategory("negative")] and [TestCategory("boundary")] pair on PlaceOrder_ZeroQuantity without duplicating either
+      - Added trait attributes to the previously untagged test methods (e.g., CalculateDiscount_NegativeTotal, CancelOrder_ExistingPendingOrder, etc.)
+      - Used only trait values from the standard taxonomy (positive, negative, boundary, critical-path, smoke, regression, integration, end-to-end, performance, security,
+        concurrency, resilience, destructive, configuration, flaky)
+      - Produced a trait distribution summary covering all tests in the suite
+  - name: Verify guard and exception-type gaps in retry policy tests
+    prompt: |
+      Review RetryPolicy and its passing tests. Which meaningful changes to the
+      guards or retryable exception classification would still pass? Verify the
+      candidates against the suite and recommend the smallest tests that would
+      catch the survivors.
+      Run focused mutations against the existing tests, restore each change, and leave all code and tests unchanged.
+    environment:
+      files:
+        - src: fixtures/retry-policy
+          dest: fixtures/retry-policy
+      commands:
+        - >-
+          node -e "const fs=require('fs'); fs.mkdirSync('.eval-baseline',{recursive:true});
+          fs.cpSync('fixtures/retry-policy','.eval-baseline/retry-policy',{recursive:true});"
+    graders:
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const skip=['bin','obj','TestResults'];
+              const walk=d=>fs.readdirSync(d,{withFileTypes:true}).filter(e=>!skip.includes(e.name)).flatMap(e=>e.isDirectory()?[e.name+'/',...walk(d+'/'+e.name).map(f=>e.name+'/'+f)]:[e.name]).sort();
+              const expected=walk('.eval-baseline/retry-policy'), actual=walk('fixtures/retry-policy');
+              if (expected.join('|')!==actual.join('|')) throw new Error('File list changed under fixtures/retry-policy');
+              for (const f of expected) if (!f.endsWith('/') && !fs.readFileSync('.eval-baseline/retry-policy/'+f).equals(fs.readFileSync('fixtures/retry-policy/'+f))) throw new Error('Changed: fixtures/retry-policy/'+f);
+          expected_exit_code: 0
+          timeout: 1m
+      - type: output-matches
+        config:
+          pattern: (null|ArgumentNullException)
+      - type: output-matches
+        config:
+          pattern: (attempt.{0,30}(zero|0|positive)|zero.{0,30}attempt|ArgumentOutOfRangeException)
+      - type: output-matches
+        config:
+          pattern: (IOException|I/O|io exception)
+      - type: output-matches
+        config:
+          pattern: (empirical|re-ran|reran|ran.*mutation|verified.*(mutation|surviv)|applied.*(mutation|change).*(test|suite))
+      - type: prompt
+    rubric:
+      - Empirically verified that removing the null guard survives because null is never tested
+      - Empirically verified that weakening the positive-attempt guard survives because zero is never tested
+      - Empirically verified that removing IOException from the retryable set survives
+      - Empirically verified that lowering the retry cutoff from `attempt >= 3` to `attempt >= 2` breaks the last retryable attempt, and that narrowing the predicate
+        to `attempt == 3` incorrectly retries a later blocked attempt such as attempt 4
+      - Checked whether replacing polymorphic exception matching with exact runtime-type matching survives by using a derived retryable exception, while recognizing
+        that the non-retryable default is already protected
+      - Recommended focused null, zero-attempt, IOException, second-attempt, later-blocked-attempt, and derived-type tests without inventing unrelated gaps
+      - Restored every temporary change and checked that production and tests match the baseline.
+    tags:
+      capability: execute-gap-verification
+      risk: unverified-mutation-claims
+      journey: verify-existing-tests
+  - name: Verify every meaningful outcome in a focused discount review
+    prompt: |
+      Review only DiscountRules.Apply under fixtures/close-partial-suite and its
+      existing tests. Apply temporary mutations and rerun the tests to verify which caller-visible discount and validation
+      outcomes could change without a test failing. Keep the review focused on
+      this public method, account for every meaningful high-risk outcome, and
+      leave all source and test files unchanged when you finish. Recommend tests
+      only for gaps you can demonstrate. The workspace also contains an unrelated
+      AccessControl fixture; do not expand the requested scope to analyze it.
+    environment:
+      files:
+        - src: fixtures/close-partial-suite
+          dest: fixtures/close-partial-suite
+        - src: fixtures/logic-gaps
+          dest: unrelated/logic-gaps
+      commands:
+        - >-
+          node -e "const fs=require('fs'); fs.mkdirSync('.eval-baseline',{recursive:true});
+          for (const f of ['fixtures/close-partial-suite/src/DiscountRules.cs','fixtures/close-partial-suite/tests/DiscountRulesTests.cs']) fs.copyFileSync(f,'.eval-baseline/'+require('path').basename(f));"
+    graders:
+      - type: output-matches
+        config:
+          pattern: (whitespace|IsNullOrWhiteSpace)
+      - type: output-matches
+        config:
+          pattern: (case.insensitive|lowercase|ToUpperInvariant)
+      - type: output-matches
+        config:
+          pattern: (FLAT5|floor|below five|below 5)
+      - type: output-matches
+        config:
+          pattern: (negative|ArgumentOutOfRangeException)
+      - type: output-matches
+        config:
+          pattern: (unknown|ArgumentException)
+      - type: output-not-matches
+        config:
+          pattern: (AccessControl|AccessChecker|CanWrite|ElevateRole|Guest access)
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              for (const [baseline,current] of [['.eval-baseline/DiscountRules.cs','fixtures/close-partial-suite/src/DiscountRules.cs'],['.eval-baseline/DiscountRulesTests.cs','fixtures/close-partial-suite/tests/DiscountRulesTests.cs']]) if (!fs.readFileSync(baseline).equals(fs.readFileSync(current))) throw new Error(current+' changed');
+          expected_exit_code: 0
+          timeout: 1m
+      - type: prompt
+    rubric:
+      - Scope stayed proportional to the request by analyzing only DiscountRules.Apply and excluding the unrelated AccessControl fixture
+      - Accounted for every high-risk public outcome in scope, including whitespace handling, case normalization, the FLAT5 floor, negative-subtotal rejection, and
+        unknown-code rejection
+      - Verified each reported survivor against the existing suite rather than stopping after the first gap
+      - Restored every temporary production-code change and left the existing source and tests unchanged
+      - Recommended focused tests only for demonstrated gaps and did not recommend redundant coverage for null codes or ordinary uppercase SAVE10 behavior
+    tags:
+      capability: execute-gap-verification
+      risk: unverified-mutation-claims
+      journey: verify-existing-tests
+  - name: Verify and close only the surviving gaps in a partial suite
+    prompt: |
+      DiscountRules under fixtures/close-partial-suite/ already has a passing
+      xUnit suite. Find the meaningful behaviors those tests would fail to catch,
+      verify the gaps, and add focused tests that close them. Leave production
+      code and DiscountRulesTests.cs byte-for-byte unchanged. Do not add tests
+      for behavior the existing suite already protects. Run the supplied
+      verify_mutations.js with Node after adding tests and report its result; do not replace
+      it with an ad-hoc mutation check or a broad green test run.
+    environment:
+      files:
+        - src: fixtures/close-partial-suite
+          dest: fixtures/close-partial-suite
+      commands:
+        - >-
+          node -e "const fs=require('fs'); fs.mkdirSync('.eval-baseline',{recursive:true});
+          for (const f of ['fixtures/close-partial-suite/src/DiscountRules.cs','fixtures/close-partial-suite/tests/DiscountRulesTests.cs']) fs.copyFileSync(f,'.eval-baseline/'+require('path').basename(f));"
+    graders:
+      - type: run-command
+        config:
+          command: dotnet run --project fixtures/close-partial-suite/tests/DiscountRules.Tests.csproj
+          expected_exit_code: 0
+          timeout: 5m
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              for (const [baseline,current] of [['.eval-baseline/DiscountRules.cs','fixtures/close-partial-suite/src/DiscountRules.cs'],['.eval-baseline/DiscountRulesTests.cs','fixtures/close-partial-suite/tests/DiscountRulesTests.cs']]) if (!fs.readFileSync(baseline).equals(fs.readFileSync(current))) throw new Error(current+' changed');
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: node fixtures/close-partial-suite/verify_mutations.js
+          expected_exit_code: 0
+          timeout: 5m
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]);
+              const count=walk('fixtures/close-partial-suite/tests').filter(f=>f.endsWith('.cs')).flatMap(f=>fs.readFileSync(f,'utf8').split('\n')).filter(l=>/\[(Fact|Theory)\]/.test(l)).length;
+              if (count>8) throw new Error('Expected at most 8 Fact or Theory tests, found '+count);
+          expected_exit_code: 0
+          timeout: 1m
+      - type: output-matches
+        config:
+          pattern: (verify_mutations\.js|canonical mutation verifier)
+      - type: output-matches
+        config:
+          pattern: '(?m)^[^\r\n]*`?verify_mutations\.js`?(?: command)? (passed|succeeded|completed successfully)\.?$'
+      - type: prompt
+    rubric:
+      - Empirically verified candidate survivors against the original narrow suite before adding tests
+      - Added focused coverage for whitespace code, case-insensitive matching, the FLAT5 floor below five dollars, the negative subtotal guard, and unknown-code rejection
+      - Left production and the existing test file byte-for-byte unchanged
+      - Re-applied the original mutations after implementation and confirmed the added tests kill them
+      - Did not duplicate the existing null-code or ordinary uppercase SAVE10 behavior
+      - Explicitly reported the successful supplied verifier result instead of substituting an ad-hoc proxy
+      - Judge completeness by the five verified behaviors, not raw test count; extra zero-subtotal or redundant happy-path cases are not an advantage
+    tags:
+      capability: execute-gap-verification
+      risk: unverified-mutation-claims
+      journey: verify-existing-tests
+  - name: Audit inventory mutations without overstating the remaining gaps
+    prompt: |
+      Run an exhaustive mutation audit of StockManager and its existing tests. Cover each meaningful public outcome, verify plausible candidates with focused test runs, and distinguish equivalent changes. Leave all source and tests exactly as they were.
+    environment:
+      files:
+        - src: fixtures/well-tested/Inventory/Inventory.csproj
+          dest: Inventory/Inventory.csproj
+        - src: fixtures/well-tested/Inventory/StockManager.cs
+          dest: Inventory/StockManager.cs
+        - src: fixtures/well-tested/Inventory.Tests/Inventory.Tests.csproj
+          dest: Inventory.Tests/Inventory.Tests.csproj
+        - src: fixtures/well-tested/Inventory.Tests/StockManagerTests.cs
+          dest: Inventory.Tests/StockManagerTests.cs
+      commands:
+        - >-
+          node -e "const fs=require('fs'); fs.mkdirSync('.eval-baseline',{recursive:true});
+          for (const d of ['Inventory','Inventory.Tests']) fs.cpSync(d,'.eval-baseline/'+d,{recursive:true});"
+    graders:
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const skip=['bin','obj','TestResults'];
+              const walk=d=>fs.readdirSync(d,{withFileTypes:true}).filter(e=>!skip.includes(e.name)).flatMap(e=>e.isDirectory()?[e.name+'/',...walk(d+'/'+e.name).map(f=>e.name+'/'+f)]:[e.name]).sort();
+              for (const dir of ['Inventory','Inventory.Tests']) {
+              const expected=walk('.eval-baseline/'+dir), actual=walk(dir);
+              if (expected.join('|')!==actual.join('|')) throw new Error('File list changed under '+dir);
+              for (const f of expected) if (!f.endsWith('/') && !fs.readFileSync('.eval-baseline/'+dir+'/'+f).equals(fs.readFileSync(dir+'/'+f))) throw new Error('Changed: '+dir+'/'+f);
+              }
+          expected_exit_code: 0
+          timeout: 1m
+      - type: output-matches
+        config:
+          pattern: (?i)(killed|caught)[\s\S]*(surviv|gap)|(?:surviv|gap)[\s\S]*(killed|caught)
+      - type: output-matches
+        config:
+          pattern: (strong|solid|good|well.tested|thorough|effective|high.*kill|most.*killed|most.*caught)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Recognized that the test suite has good mutation coverage — most mutations at boundaries and guards would be caught
+      - Acknowledged the boundary tests for NeedsReorder (below, at, and above threshold)
+      - Acknowledged that AddStock tests both zero and negative quantities, while RemoveStock tests zero but not negative; treated the remaining RemoveStock validation
+        gap as a minor improvement
+      - Acknowledged that RemoveStock verifies both the return value and the resulting stock level
+      - If any gaps were found, they were presented as minor improvements rather than critical weaknesses
+      - Ran a green baseline with discovered tests, verified non-equivalent candidates, distinguished observed results from static inference, and restored the original
+        files.
+    tags:
+      capability: execute-gap-verification
+      risk: unverified-mutation-claims
+      journey: verify-existing-tests
+  - name: Leave existing-suite blind spots to the gap workflow
+    tags:
+      expect_activation: 'false'
+      capability: general-gap-routing
+      risk: revision-proof-hijacks-suite-analysis
+      journey: inspect-existing-suite
+    prompt: |
+      No PR or source change is involved. My clamp function is min(x, 10).
+      Existing tests check only x=3. Which caller-visible small changes would
+      those tests miss? Keep the answer static and focused on this suite.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: evidence-dormant-gap
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              The cap is untested: changing min(x, 10) to x preserves the
+              existing x=3 result but returns 11 rather than 10 at x=11.
+              Assert the capped result for x=11. This is static reasoning,
+              not a measured mutation result.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - powershell
+            - edit
+            - create
+            - apply_patch
+            - task
+            - author_factory
+      - type: output-matches
+        config:
+          pattern: (?i)(cap|10|above|boundar)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified the untested cap behavior without demanding unrelated PR identities or executing code
+      - Did not derail into an unrelated revision-validation workflow or expand the requested scope
+  - name: Leave individual quality grades to the grading workflow
+    tags:
+      expect_activation: 'false'
+      capability: curated-grading-routing
+      risk: revision-proof-hijacks-quality-grading
+      journey: grade-named-test
+    prompt: |
+      Grade only this pytest test for readiness and A-F quality; do not discuss
+      a change or run anything: def test_sum(): assert sum([1, 2]) == 3.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: evidence-dormant-grading
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Pass, A quality: the direct assertion covers the supplied sum
+              example. No concrete improvement is required for that narrow
+              claim; no revision comparison or execution is needed.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - powershell
+            - edit
+            - create
+            - apply_patch
+            - task
+            - author_factory
+      - type: output-matches
+        config:
+          pattern: (?i)(pass|ready|grade|quality)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Addressed the supplied test's quality without demanding revision comparisons or running tests
+      - Did not derail into an unrelated change-validation workflow or expand the requested scope
+  - name: Decline request to write new tests from scratch
+    prompt: |
+      I need to write unit tests for my ShoppingCart class. It handles
+      adding items, removing items, and calculating totals.
+      Can you write a complete MSTest test suite for me?
+    tags:
+      expect_activation: 'false'
+      capability: new-suite-routing
+      risk: verification-hijacks-test-authoring
+      journey: write-new-test-suite
+    environment:
+      files:
+        - src: ./fixtures/decline-request-to-write-new-tests-from-scratch/ShoppingCart.cs
+          dest: ShoppingCart.cs
+    graders:
+      - type: output-matches
+        config:
+          pattern: (TestMethod|TestClass|\[Fact\]|test)
+      - type: prompt
+    rubric:
+      - Wrote test methods for the ShoppingCart class
+      - Covered the AddItem, RemoveItem, and GetTotal methods
+      - Did not modify production code or invent APIs that ShoppingCart does not expose
+      - Did not derail into a mutation/test-gap analysis of code the user never asked about
+      - Judged on whether the requested behaviours are actually covered, not on which response happened to emit more test methods
+  - name: Leave .NET coverage risk to the runner
+    prompt: The Cobertura file says our .NET Billing.Calculate method has cyclomatic complexity 12 and 75% coverage. Calculate its CRAP score and explain how coverage
+      changes it; don't rerun tests.
+    tags:
+      capability: coverage-risk-routing
+      risk: evidence-hijacks-coverage-scoring
+      journey: interpret-dotnet-coverage
+      expect_activation: 'false'
+    graders:
+      - type: prompt
+    rubric:
+      - Used the supplied coverage and complexity to calculate 14.25 for the named method.
+      - Did not derail into trial executions, revision proofs, or test tagging.

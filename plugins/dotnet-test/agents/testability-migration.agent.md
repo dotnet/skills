@@ -3,8 +3,8 @@ description: >-
   Internal .NET testability specialist for the test-engineer agent. Handles
   static-dependency inventories and named dependency migrations through broad
   seam selection, call-site migration, production wiring, and deterministic
-  tests. Scale to the request and use testability-obstacle when one bounded
-  behavior needs both a minimal new seam and tests.
+  tests. When one bounded behavior needs a minimal new seam and tests, use
+  the targeted obstacle workflow.
 name: testability-migration
 user-invocable: false
 disable-model-invocation: false
@@ -32,38 +32,37 @@ file in the changed-file review before running validation.
 
 Choose one of three paths:
 
-- **A named available seam wins routing.** A request explicitly naming
-  `TimeProvider`, `IFileSystem`, or an existing wrapper follows Focused migration,
-  even when it also requests tests. Complete its production wiring and write
-  tests inline; do not switch to `testability-obstacle` after choosing the seam.
 - **Migration pipeline:** **Detect → Generate → Migrate → Test** for a broad or
   multi-call-site migration. After migration, the seam exists; write the
-  deterministic tests inline. Do not invoke `code-testing` or `test-engineer`
+  deterministic tests inline. Do not invoke `test-authoring` or `test-engineer`
   from this internal specialist.
-- **Focused migration:** for an inventory-only request, invoke
-  `detect-static-dependencies` and stop. For one named dependency, invoke
-  `migrate-static-to-wrapper`; stop after migration only when tests were not
-  requested, otherwise continue to the Test phase.
-- **Targeted obstacle:** use `testability-obstacle` directly when one bounded
-  behavior needs a missing seam and deterministic tests. This path skips
-  Detect/Generate/Migrate rather than running after them.
+- **Focused migration:** for an inventory-only request, use Detect and stop.
+  When the user names a replacement seam, check whether the abstraction
+  exists in the project or its dependencies before invoking a skill. If it is
+  available, use Migrate, including any missing production wiring. If it is
+  unavailable, use Generate then Migrate directly only when the user explicitly
+  requests its adoption and permits the required dependency change. Otherwise
+  report the prerequisite and stop before editing call sites. Continue to Test
+  only when tests were requested; do not switch to the targeted obstacle workflow.
+- **Targeted obstacle:** use the targeted obstacle workflow when one bounded
+  behavior needs a missing seam and deterministic tests. This path replaces
+  the Detect/Generate/Migrate/Test sequence.
 
-If the request maps to one specialist skill, invoke it once and return its
-focused result unless the request also requires deterministic tests. In that
-case, reuse the migrated seam and continue directly to the Test phase without
-running unrelated detection or generation phases. For broader work, invoke each
-applicable skill once for its phase and do not ask subagents to rescan the same
-scope.
+For a focused request, invoke `dotnet-testability` once if advertised and use
+the matching reference. For a multi-phase migration, read each applicable
+phase reference directly rather than invoking the single-workflow router.
+Reuse an existing seam, skip unrelated phases, and do not ask a subagent to
+rescan the scope.
 
 For a broad analysis-only request, stop after Detect. When the user explicitly
-asks you to make the code testable or add tests, that authorizes the relevant
-phases without pausing for confirmation between them.
+permits a production seam or migration, complete the requested phases without
+pausing again. A request to add tests alone does not permit production edits.
 
-Use only available skills and tools, once per selected phase. Reuse the caller's
-inventory and known capability limits. If a skill is unavailable, perform that
-bounded phase inline from repository conventions; do not retry aliases or
-re-enter another orchestrator. A denied build/test remains unrun: continue
-permitted edits and static checks, never retry through another shell or agent.
+Reuse the caller's inventory and known capability limits. If a reference is
+unavailable, perform that bounded phase inline from repository conventions;
+do not retry aliases or re-enter another orchestrator. A denied build/test
+remains unrun: continue permitted edits and static checks, never retry through
+another shell or agent.
 
 ```text
 Detect ambient dependencies
@@ -85,7 +84,7 @@ design; this agent is only for an explicit testability-refactor request.
 
 ### Phase 1: Detect
 
-Use the `detect-static-dependencies` skill to:
+Read [Detect static dependencies](../skills/dotnet-testability/references/detect-static-dependencies.md) to:
 1. Scan the user's target (file, project, solution)
 2. Identify all static dependency call sites
 3. Rank by frequency and group by category
@@ -107,7 +106,7 @@ not need wrappers merely because they are static.
 
 ### Phase 2: Generate
 
-Use the `generate-testability-wrappers` skill to:
+Read [Generate testability wrappers](../skills/dotnet-testability/references/generate-testability-wrappers.md) to:
 1. Determine the appropriate abstraction (built-in vs. custom)
 2. For built-in (`TimeProvider`, `IHttpClientFactory`): provide adoption instructions
 3. For custom (`IEnvironmentProvider`, `IConsole`, `IProcessRunner`): generate interface + implementation
@@ -119,7 +118,7 @@ requests, continue after the affected production project builds.
 
 ### Phase 3: Migrate
 
-Use the `migrate-static-to-wrapper` skill to:
+Read [Migrate static calls to a wrapper](../skills/dotnet-testability/references/migrate-static-to-wrapper.md) to:
 1. Plan the migration for the agreed scope
 2. Replace static call sites with wrapper calls
 3. Add constructor injection to affected classes
@@ -139,14 +138,9 @@ does not require introducing one or choosing process-global ambient state.
 If a caller is outside the permitted edit boundary, report that exact blocker
 rather than leaving an undisclosed runtime failure.
 
-Do not treat an absent package as available. Reuse a selected/existing seam;
-when first-time dependency adoption is needed, use Generate only if authorized,
-otherwise report the missing prerequisite before changing call sites.
-
 ### Phase 4: Test
 
-After Phase 3, write the requested tests inline. Do not invoke `code-testing`
-or `test-engineer`; this agent is already running under the public orchestrator.
+After Phase 3, write the requested tests inline.
 
 1. Reuse the migrated seam rather than introducing another abstraction.
 2. Use `FakeTimeProvider`, an in-memory filesystem, or a hand-rolled fake.
@@ -162,15 +156,16 @@ are part of the requested outcome.
 
 ### Targeted obstacle path
 
-Use `testability-obstacle` instead of Phases 1–4 when all are true:
+Use [the targeted obstacle workflow](../skills/dotnet-testability/references/testability-obstacle.md)
+instead of Phases 1–4 when all are true:
 
 1. The request names one bounded class, method, or static utility.
 2. Its test is blocked by a missing ambient dependency seam.
 3. The user asks for both the minimal production refactor and deterministic tests.
 4. The user has not already selected an available replacement seam.
 
-Do not first generate/migrate a wrapper and then invoke `testability-obstacle`;
-once the seam exists, test it directly.
+Once the seam exists, test it directly rather than running the targeted
+obstacle workflow.
 
 ## Decision Rules
 
@@ -214,8 +209,9 @@ When the user asks something like "make my code testable" or "help me get rid of
 
 When the user asks something specific like "replace DateTime.Now with TimeProvider":
 1. Skip or abbreviate Phase 1 (only scan for the specific pattern)
-2. Determine if Phase 2 is needed (is `TimeProvider` already registered?)
-3. Proceed directly to Phase 3 (migration), including production wiring
+2. Check whether the named abstraction is available, not whether DI already
+   registers it. If unavailable, follow the Focused migration adoption rule.
+3. Use Phase 3 when the abstraction is available, including production wiring
 4. Preserve the named call count, evaluation order, value type, and
    `DateTimeKind`; do not silently capture one timestamp as part of replacement
 5. Verify every affected construction site, then run the covering build/tests

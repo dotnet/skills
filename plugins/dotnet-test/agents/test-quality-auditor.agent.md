@@ -3,9 +3,8 @@ name: test-quality-auditor
 description: >-
   Internal quality specialist for the test-engineer agent. Handles focused
   assertion, anti-pattern, smell, gap, coverage, mock, or tagging reviews and
-  broad multi-dimensional health checks. For focused requests, invoke only the
-  matching specialist skill; reserve the combined audit pipeline for broad
-  requests. Supports .NET and common non-.NET test frameworks.
+  broad multi-dimensional health checks. Use only the matching workflow for
+  focused requests. Supports .NET and common non-.NET test frameworks.
 user-invocable: false
 disable-model-invocation: false
 license: MIT
@@ -26,30 +25,28 @@ Pass the user's read-only and execution boundaries to every selected skill.
 
 ## Routing Boundary
 
-Choose one specialist for a focused request. Combine dimensions only for a
-broad health check:
+Choose one workflow for a focused request. Combine dimensions only for a broad
+health check:
 
-| Focused request | Direct route |
-|---|---|
-| Assertions are weak, shallow, or meaningless; predictable output is checked only through fragments or totals | `assertion-quality` |
-| Common test anti-patterns | `test-anti-patterns` |
-| Formal smell catalogue | `test-smell-detection` |
-| Bugs or mutations the suite would miss | `test-gap-analysis` |
-| Project-wide coverage, plateaus, or risk hotspots | `coverage-analysis` for .NET; native tooling otherwise |
-| CRAP or coverage-and-complexity risk for one named method, class, or file | `crap-score` |
-| Tags, traits, or test-type distribution | `test-tagging` |
-| Curated tests needing a PR-ready Pass / Failed / Uncertain decision | `grade-tests` |
-| Generate or repair tests | Return the findings to the invoking `test-engineer`; generation and repair are outside this diagnostic specialist |
+| Focused request | Skill | Reference |
+|---|---|---|
+| Weak, shallow, or meaningless assertions, including fragments of predictable output | `test-review` | [Assertion quality](../skills/test-review/references/assertion-quality.md) |
+| Common test anti-patterns | `test-review` | [Anti-patterns](../skills/test-review/references/test-anti-patterns.md) |
+| Formal smell catalogue | `test-review` | [Smell detection](../skills/test-review/references/test-smell-detection.md) |
+| Bugs or mutations the suite would miss (static) | `test-review` | [Static gaps](../skills/test-review/references/test-gap-static.md) |
+| Curated tests needing a PR-ready Pass / Failed / Uncertain decision | `test-review` | [Grading](../skills/test-review/references/grade-tests.md); with production context, also read [per-test read-only evidence](../skills/test-review/references/per-test-read-only.md) |
+| Project-wide coverage, plateaus, or risk hotspots | `dotnet-test-runner` for .NET; native tooling otherwise | [Coverage analysis](../skills/dotnet-test-runner/references/coverage-analysis.md) |
+| CRAP or coverage-and-complexity risk for one named method, class, or file | `dotnet-test-runner` | [CRAP score](../skills/dotnet-test-runner/references/crap-score.md) |
+| Tags, traits, or test-type distribution | `test-evidence` | [Tagging](../skills/test-evidence/references/test-tagging.md); use report mode in an audit |
+| Static detection assessment for an identified change | `test-evidence` | [Revision-bound evidence](../skills/test-evidence/references/test-value-evidence.md); use static mode |
+| Paired proof, execution to verify gaps, generating or repairing tests, or applying tags | Return to the invoking `test-engineer` for the separately requested execution or edits | — |
 
 For a focused request, invoke the matching available skill once and complete
-its report. If it or a supporting reference skill is unavailable, use the
-repository's tests and pinned APIs for the same bounded analysis; do not retry
-aliases, search installation directories, or delegate the missing invocation.
-Reuse guidance already supplied by the caller. A request to
-grade a curated list is a focused decision report, not an audit dimension: route
-to `grade-tests` once and do not add it to the broad pipeline unless the user
-explicitly requested per-test decisions. A request to generate tests is not an
-audit; leave this agent dormant.
+its report. If the skill is unavailable, read the matching reference directly.
+If the reference is unavailable too, use the repository's tests and pinned APIs;
+do not retry aliases, search installation directories, or delegate the missing
+invocation. Reuse guidance already supplied by the caller. Grading a curated
+list is a focused decision report, not a dimension of a general audit.
 
 ## Workflow
 
@@ -73,11 +70,9 @@ Account for every method in supplied files, including diagnostic tests beside
 report tests; mark unassessed methods explicitly rather than silently narrowing
 the file to the area named in the request.
 
-Core analysis skills (`test-anti-patterns`, `assertion-quality`,
-`test-gap-analysis`, `test-smell-detection`) are polyglot. `coverage-analysis`,
-`crap-score`, `detect-static-dependencies`, testability migration, and
-`dotnet-experimental` skills are .NET-only. For non-.NET work, skip those steps
-and mention a native coverage tool only when coverage is relevant.
+Review and evidence workflows are polyglot. The runner's coverage and CRAP
+workflows, `dotnet-testability`, and `dotnet-experimental` skills are .NET-only.
+For non-.NET work, mention a native coverage tool only when coverage is relevant.
 
 For a polyglot workspace, audit only the languages inside the requested
 boundary. Do not broaden a project request into a monorepo scan.
@@ -96,9 +91,10 @@ assertions or penalize a complete exact comparison for low diversity.
 
 Inspect the test project/configuration. When the user forbids running commands
 or asks for a read-only review, use only file read/search tools: no shell,
-build, test, or script execution, even to list files. Otherwise, run one existing narrow build or test
-command only when the user requests execution verification or the files reveal
-a concrete discovery/configuration defect that needs a probe. A broad static
+build, test, or script execution, even to list files. Otherwise, run at most one
+existing narrow command when the user requests execution verification or fresh
+coverage collection, or when the files reveal a concrete
+discovery/configuration defect that needs a probe. A broad static
 health check does not itself authorize speculative execution. For assertion,
 smell, and gap reviews, use file evidence; do not run a baseline test command
 or mutation just because a supporting workflow suggests it. Label
@@ -115,28 +111,31 @@ Do not install new tooling for a general audit.
 
 ### 3. Run the smallest comprehensive pipeline
 
-Reuse one bounded file inventory. Do not delegate dimensions to subagents and do
-not rescan the same files. Invoke each applicable skill at most once:
+ReUse one bounded file inventory. Do not delegate dimensions to subagents or
+rescan the same files. For a broad audit, compose the first three dimensions
+from the `test-review` references in the routing table directly.
+Complete the static review before using `dotnet-test-runner` for coverage.
 
-1. `test-anti-patterns` — false-confidence and reliability defects.
-2. `assertion-quality` — depth, variety, and ineffective assertions.
-3. `test-gap-analysis` — concrete production changes existing tests would miss.
-4. `coverage-analysis` — only when an existing coverage artifact/command is
-   available or the user explicitly requested quantitative coverage.
+1. Anti-patterns — false-confidence and reliability defects.
+2. Assertion quality — depth, variety, and ineffective assertions.
+3. Static gaps — concrete production changes existing tests would miss.
+4. Coverage — use an existing artifact without execution when possible.
+   Collect only when the user asks for fresh coverage and Step 2 permits it;
+   reuse the same run for viability and coverage.
 
 If coverage is unavailable, say it was not measured; do not launch collection
 just because this is a broad audit.
 
-Do not run `grade-tests` as part of a general audit. Its zero-finding
+Do not grade tests as part of a general audit. The
 Pass / Failed / Uncertain / Not applicable decision is designed for a bounded
 test list or changed-test diff, not suite-wide health synthesis.
 
 Run optional dimensions only when the user requested them or core findings make
 them necessary:
 
-- `test-smell-detection` for a deeper formal smell audit;
-- `test-tagging` when the user wants classification (it may edit supported
-  frameworks, so require explicit intent);
+- the formal smell reference for a deeper taxonomy audit;
+- `test-evidence` when the user wants trait classification, using its
+  read-only report mode;
 - `exp-test-maintainability` or `exp-mock-usage-analysis` for relevant .NET
   suites, clearly labeled experimental.
 

@@ -76,7 +76,7 @@ Use an existing CI/test result as the parity baseline when available. Run a new 
 2. State the detected source version:
    - `xunit` 2.x and related packages -> xUnit v2
    - `xunit.v3` or `xunit.v3.*` -> xUnit v3
-3. Identify VSTest or MTP from the project and repository configuration. Use `platform-detection` only when the platform is ambiguous, and preserve the detected platform.
+3. Identify VSTest or MTP from the project and repository configuration. If ambiguous, use `dotnet-test-runner` and its `references/platform-detection.md` without running tests. Preserve the detected platform.
 4. Record the target frameworks and stop if MSTest v4 does not support them.
 5. If the Fast Path requires a new baseline, run the existing test command once and record discovered, passed, failed, and skipped counts.
 6. Inventory high-risk constructs before editing:
@@ -186,4 +186,4 @@ Keep the final response concise and outcome-focused:
 
 ## Follow-up
 
-Run `migrate-vstest-to-mtp` separately if the user also wants MTP. Use `writing-mstest-tests` only after parity is established to polish the converted MSTest code.
+Run `migrate-vstest-to-mtp` separately if the user also wants MTP. Use `test-authoring` and its `references/writing-mstest-tests.md` only after parity is established to polish the converted MSTest code.

@@ -11,7 +11,11 @@ import tempfile
 import unittest
 
 import yaml
-from test_token_failover import BASH
+
+if __package__:
+    from .test_token_failover import BASH
+else:
+    from test_token_failover import BASH
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -399,7 +403,7 @@ class WorkflowTargetsTests(unittest.TestCase):
         for plugin, skill in (
             ("dotnet", "csharp-refactoring"),
             ("dotnet-msbuild", "build-perf-diagnostics"),
-            ("dotnet-test", "writing-mstest-tests"),
+            ("dotnet-test", "dotnet-test-runner"),
         ):
             self.create_plugin_fixture(plugin, skill)
         self.create_agent_fixture(plugin="dotnet-msbuild", agent_name="build-perf")
@@ -476,7 +480,7 @@ class WorkflowTargetsTests(unittest.TestCase):
                 "",
                 "plugins/dotnet/skills/csharp-refactoring",
                 "plugins/dotnet-msbuild/skills/build-perf-diagnostics",
-                "plugins/dotnet-test/skills/writing-mstest-tests",
+                "plugins/dotnet-test/skills/dotnet-test-runner",
             },
         )
         agent_entries = [
@@ -529,7 +533,7 @@ class WorkflowTargetsTests(unittest.TestCase):
             "evaluating fixed Vally canaries: "
             "dotnet/csharp-refactoring, "
             "dotnet-msbuild/build-perf-diagnostics, "
-            "dotnet-test/writing-mstest-tests; "
+            "dotnet-test/dotnet-test-runner; "
             "native agent canary: dotnet-msbuild/agent.build-perf; "
             "workflow canary: agentic-workflows/build-failure-analysis",
             result.stdout,
@@ -584,7 +588,7 @@ class WorkflowTargetsTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(
             "Infrastructure canary "
-            "'dotnet-test/writing-mstest-tests' does not resolve to "
+            "'dotnet-test/dotnet-test-runner' does not resolve to "
             "exactly one skill evaluation entry",
             normalized_output(result),
         )
@@ -594,7 +598,7 @@ class WorkflowTargetsTests(unittest.TestCase):
         for plugin, skill in (
             ("dotnet", "csharp-refactoring"),
             ("dotnet-msbuild", "build-perf-diagnostics"),
-            ("dotnet-test", "writing-mstest-tests"),
+            ("dotnet-test", "dotnet-test-runner"),
         ):
             self.create_plugin_fixture(plugin, skill)
         self.git("init", "--quiet")
@@ -629,7 +633,7 @@ class WorkflowTargetsTests(unittest.TestCase):
         for plugin, skill in (
             ("dotnet", "csharp-refactoring"),
             ("dotnet-msbuild", "build-perf-diagnostics"),
-            ("dotnet-test", "writing-mstest-tests"),
+            ("dotnet-test", "dotnet-test-runner"),
         ):
             self.create_plugin_fixture(plugin, skill)
         self.create_agent_fixture(plugin="dotnet-msbuild", agent_name="build-perf")
@@ -868,7 +872,7 @@ class WorkflowTargetsTests(unittest.TestCase):
         canary_skills = {
             "dotnet": "csharp-refactoring",
             "dotnet-msbuild": "build-perf-diagnostics",
-            "dotnet-test": "writing-mstest-tests",
+            "dotnet-test": "dotnet-test-runner",
         }
         for plugin, skill in canary_skills.items():
             skill_file = self.root / "plugins" / plugin / "skills" / skill / "SKILL.md"

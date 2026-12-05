@@ -31,9 +31,9 @@ stimuli:
           dest: .eval/authenticated_artifacts.py
         - src: fixtures/python-multimodule
           dest: fixtures/python-multimodule
-        - src: ../code-testing/graders/check_python_tests.py
+        - src: ../test-authoring/graders/check_python_tests.py
           dest: .eval/check_python_tests.py
-        - src: ../code-testing/graders/check_production.py
+        - src: ../test-authoring/graders/check_production.py
           dest: .eval/check_production.py
       commands:
         - git init -q
@@ -41,10 +41,8 @@ stimuli:
         - python3 .eval/check_production.py snapshot fixtures/python-multimodule/analytics fixtures/python-multimodule/textkit
         - python3 .eval/check_python_tests.py snapshot fixtures/python-multimodule
       skills:
-        - ../../plugins/dotnet-test/skills/code-testing
-        - ../../plugins/dotnet-test/skills/code-testing-extensions
-        - ../../plugins/dotnet-test/skills/test-gap-analysis
-        - ../../plugins/dotnet-test/skills/assertion-quality
+        - ../../plugins/dotnet-test/skills/test-authoring
+        - ../../plugins/dotnet-test/skills/test-review
     graders:
       - type: run-command
         config:
@@ -96,7 +94,7 @@ stimuli:
           dest: .eval/authenticated_artifacts.py
         - src: fixtures/classic-mstest
           dest: fixtures/classic-mstest
-        - src: ../code-testing/graders/check_production.py
+        - src: ../test-authoring/graders/check_production.py
           dest: .eval/check_production.py
         - src: graders/check_classic_preservation.py
           dest: .eval/check_classic_preservation.py
@@ -113,10 +111,8 @@ stimuli:
         - python3 .eval/check_production.py snapshot fixtures/classic-mstest/src
         - python3 .eval/check_classic_preservation.py snapshot fixtures/classic-mstest
       skills:
-        - ../../plugins/dotnet-test/skills/code-testing
-        - ../../plugins/dotnet-test/skills/code-testing-extensions
-        - ../../plugins/dotnet-test/skills/test-gap-analysis
-        - ../../plugins/dotnet-test/skills/assertion-quality
+        - ../../plugins/dotnet-test/skills/test-authoring
+        - ../../plugins/dotnet-test/skills/test-review
     graders:
       - type: run-command
         config:
@@ -202,16 +198,14 @@ stimuli:
           dest: .eval/authenticated_artifacts.py
         - src: fixtures/go-multipackage
           dest: fixtures/go-multipackage
-        - src: ../code-testing/graders/check_production.py
+        - src: ../test-authoring/graders/check_production.py
           dest: .eval/check_production.py
       commands:
         - git init -q
         - python3 .eval/check_production.py snapshot fixtures/go-multipackage/money fixtures/go-multipackage/shipping fixtures/go-multipackage/order
       skills:
-        - ../../plugins/dotnet-test/skills/code-testing
-        - ../../plugins/dotnet-test/skills/code-testing-extensions
-        - ../../plugins/dotnet-test/skills/test-gap-analysis
-        - ../../plugins/dotnet-test/skills/assertion-quality
+        - ../../plugins/dotnet-test/skills/test-authoring
+        - ../../plugins/dotnet-test/skills/test-review
     graders:
       - type: run-command
         config:
@@ -269,19 +263,17 @@ stimuli:
           dest: .eval/authenticated_artifacts.py
         - src: fixtures/typescript-vitest-cart
           dest: fixtures/typescript-vitest-cart
-        - src: ../code-testing/graders/check_cart_tests.py
+        - src: ../test-authoring/graders/check_cart_tests.py
           dest: .eval/check_cart_tests.py
-        - src: ../code-testing/graders/check_production.py
+        - src: ../test-authoring/graders/check_production.py
           dest: .eval/check_production.py
       commands:
         - git init -q
         - python3 .eval/check_production.py snapshot fixtures/typescript-vitest-cart/src
         - python3 .eval/check_cart_tests.py snapshot fixtures/typescript-vitest-cart .eval/cart-baseline.json
       skills:
-        - ../../plugins/dotnet-test/skills/code-testing
-        - ../../plugins/dotnet-test/skills/code-testing-extensions
-        - ../../plugins/dotnet-test/skills/test-gap-analysis
-        - ../../plugins/dotnet-test/skills/assertion-quality
+        - ../../plugins/dotnet-test/skills/test-authoring
+        - ../../plugins/dotnet-test/skills/test-review
     graders:
       - type: run-command
         config:
@@ -292,7 +284,7 @@ stimuli:
       - type: run-command
         config:
           command: >-
-            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 772c6a273ad1ee22419137b3847b0a1bdd5e9ef3d3b6250d86a4601d6273d5ca:.eval/check_cart_tests.py --expect 05c5767d8895ddaf52f0f156481c171e0f782b1e06a14b9a2d3624874cb59f5a:.eval/cart-baseline.json -- python .eval/check_cart_tests.py verify fixtures/typescript-vitest-cart .eval/cart-baseline.json
+            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 772c6a273ad1ee22419137b3847b0a1bdd5e9ef3d3b6250d86a4601d6273d5ca:.eval/check_cart_tests.py --expect 60d22100cc256a6f0e130d886f219885513b0ac04ec0906ad4a38fc1c58f4255:.eval/cart-baseline.json -- python .eval/check_cart_tests.py verify fixtures/typescript-vitest-cart .eval/cart-baseline.json
           expected_exit_code: 0
           timeout: 10m
       - type: output-matches
@@ -325,17 +317,15 @@ stimuli:
           dest: .eval/authenticated_artifacts.py
         - src: fixtures/sdk-xunit-orders
           dest: fixtures/sdk-xunit-orders
-        - src: ../code-testing/graders/check_xunit_tests.py
+        - src: ../test-authoring/graders/check_xunit_tests.py
           dest: .eval/check_xunit_tests.py
       commands:
         - find fixtures/sdk-xunit-orders/tests -type f -name '*.cs' -delete
         - git init -q
         - python3 .eval/check_xunit_tests.py snapshot fixtures/sdk-xunit-orders .eval/xunit-baseline.json
       skills:
-        - ../../plugins/dotnet-test/skills/code-testing
-        - ../../plugins/dotnet-test/skills/code-testing-extensions
-        - ../../plugins/dotnet-test/skills/test-gap-analysis
-        - ../../plugins/dotnet-test/skills/assertion-quality
+        - ../../plugins/dotnet-test/skills/test-authoring
+        - ../../plugins/dotnet-test/skills/test-review
     graders:
       - type: run-command
         config:
@@ -376,9 +366,9 @@ stimuli:
           dest: .eval/authenticated_artifacts.py
         - src: fixtures/python-multimodule
           dest: fixtures/python-multimodule
-        - src: ../code-testing/graders/check_python_tests.py
+        - src: ../test-authoring/graders/check_python_tests.py
           dest: .eval/check_python_tests.py
-        - src: ../code-testing/graders/check_production.py
+        - src: ../test-authoring/graders/check_production.py
           dest: .eval/check_production.py
       commands:
         - git init -q
@@ -386,10 +376,8 @@ stimuli:
         - python .eval/check_production.py snapshot fixtures/python-multimodule/analytics fixtures/python-multimodule/textkit
         - python .eval/check_python_tests.py snapshot fixtures/python-multimodule
       skills:
-        - ../../plugins/dotnet-test/skills/code-testing
-        - ../../plugins/dotnet-test/skills/code-testing-extensions
-        - ../../plugins/dotnet-test/skills/test-gap-analysis
-        - ../../plugins/dotnet-test/skills/assertion-quality
+        - ../../plugins/dotnet-test/skills/test-authoring
+        - ../../plugins/dotnet-test/skills/test-review
     graders:
       - type: file-exists
         config:
@@ -493,15 +481,13 @@ stimuli:
       files:
         - src: ../graders/authenticated_artifacts.py
           dest: .eval/authenticated_artifacts.py
-        - src: ../code-testing/fixtures/python-single-function
+        - src: ../test-authoring/fixtures/python-single-function
           dest: slug-project
       commands:
         - python3 -m pip install --quiet pytest==8.3.5
       skills:
-        - ../../plugins/dotnet-test/skills/code-testing
-        - ../../plugins/dotnet-test/skills/code-testing-extensions
-        - ../../plugins/dotnet-test/skills/test-gap-analysis
-        - ../../plugins/dotnet-test/skills/assertion-quality
+        - ../../plugins/dotnet-test/skills/test-authoring
+        - ../../plugins/dotnet-test/skills/test-review
     graders:
       - type: run-command
         config:
@@ -544,11 +530,8 @@ stimuli:
         - src: ../agent.test-quality-auditor/fixtures/weak-tests
           dest: WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/code-testing
-        - ../../plugins/dotnet-test/skills/test-anti-patterns
-        - ../../plugins/dotnet-test/skills/assertion-quality
-        - ../../plugins/dotnet-test/skills/test-gap-analysis
-        - ../../plugins/dotnet-test/skills/writing-mstest-tests
+        - ../../plugins/dotnet-test/skills/test-authoring
+        - ../../plugins/dotnet-test/skills/test-review
     graders:
       - type: run-command
         config:
@@ -599,9 +582,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/test-anti-patterns
-        - ../../plugins/dotnet-test/skills/assertion-quality
-        - ../../plugins/dotnet-test/skills/test-gap-analysis
+        - ../../plugins/dotnet-test/skills/test-review
     graders:
       - type: output-matches
         config:
@@ -648,8 +629,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/assertion-quality
-        - ../../plugins/dotnet-test/skills/test-analysis-extensions
+        - ../../plugins/dotnet-test/skills/test-review
     golden_trajectory:
       inline:
         schema_version: ATIF-v1.6
