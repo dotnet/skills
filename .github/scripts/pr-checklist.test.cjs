@@ -27,6 +27,20 @@ test('checklist shows pending author, validation, and review actions with exact-
   }
 });
 
+test('shows an unchecked result when a linked evaluation run cannot be inspected', async () => {
+  const c = client({ statuses: [
+    { id: 2, context: 'evaluation-status', state: 'success', created_at: '2026-01-02T13:00:00Z',
+      target_url: 'https://github.com/dotnet/skills/actions/runs/10' },
+  ], workflows: {
+    10: { workflow_id: 100, path: '.github/workflows/evaluation.yml', head_sha: 'f'.repeat(40), run_started_at: '2026-01-02T10:00:00Z' },
+  }, jobsErrors: [10] });
+  const warnings = [];
+  c.core.warning = message => warnings.push(message);
+  await updateChecklist(c);
+  assert.match(c.writes[0].body, /\[ \] evaluate \/ run 10 details unavailable/);
+  assert.match(warnings[0], /job list unavailable/);
+});
+
 test('newest reruns and commit statuses win, with separate check app identities', () => {
   const body = render({ checks: [
     { id: 4, name: 'lint', app: { id: 1 }, check_suite: { id: 7 }, status: 'completed', conclusion: 'success' },
@@ -203,7 +217,7 @@ function client(overrides = {}) {
       reads.push({ method: 'getWorkflowRun', run_id });
       if (!(run_id in (overrides.workflows ?? {}))) throw new Error('not found');
       return { data: overrides.workflows[run_id] };
-    } },
+    }, listJobsForWorkflowRun: 'jobs' },
     repos: { listCommitStatusesForRef: 'statuses' },
     issues: {
       listComments: 'comments',
@@ -215,6 +229,10 @@ function client(overrides = {}) {
     rest,
     paginate: async (method, args) => {
       reads.push({ method, args });
+      if (method === 'jobs' && (overrides.jobsErrors ?? []).includes(args.run_id)) {
+        throw new Error('job list unavailable');
+      }
+      if (method === 'jobs') return (overrides.jobs ?? {})[args.run_id] ?? [];
       return ({ files: [{ filename: 'plugins/dotnet/skills/example/SKILL.md' }],
         checks: [], suites: [], statuses: [success], comments: [], prs: [pr], ...overrides })[method];
     },
@@ -228,25 +246,54 @@ function client(overrides = {}) {
   return { github, writes, reads, context: { repo }, core: { info: () => {}, warning: () => {} }, number: pr.number };
 }
 
-test('looks up workflow identity and start time before superseding evaluation jobs', async () => {
+test('uses rerun start time rather than creation time before superseding evaluation jobs', async () => {
   const run = id => `https://github.com/dotnet/skills/actions/runs/${id}`;
-  const statuses = [{ ...success, created_at: '2026-01-02T00:00:00Z', target_url: run(2) }];
+  const statuses = [{ ...success, created_at: '2026-01-02T13:00:00Z', target_url: run(2) }];
   const checks = [
-    { id: 1, name: 'evaluate / vally (same)', app: { slug: 'github-actions' }, completed_at: '2026-01-01T00:30:00Z', details_url: `${run(1)}/job/1`, status: 'completed', conclusion: 'failure' },
+    { id: 1, name: 'evaluate / vally (same, rerun)', app: { slug: 'github-actions' }, completed_at: '2026-01-02T12:30:00Z', details_url: `${run(1)}/job/1`, status: 'completed', conclusion: 'failure' },
     { id: 3, name: 'evaluate / vally (other)', app: { slug: 'github-actions' }, completed_at: '2026-01-01T00:30:00Z', details_url: `${run(3)}/job/3`, status: 'completed', conclusion: 'failure' },
     { id: 4, name: 'evaluate / vally (lookup failed)', app: { slug: 'github-actions' }, completed_at: '2026-01-01T00:30:00Z', details_url: `${run(4)}/job/4`, status: 'completed', conclusion: 'failure' },
   ];
   const c = client({ checks, statuses, workflows: {
-    1: { workflow_id: 100, created_at: '2026-01-01T00:00:00Z' },
-    2: { workflow_id: 100, created_at: '2026-01-01T01:00:00Z' },
-    3: { workflow_id: 200, created_at: '2026-01-01T00:00:00Z' },
+    1: { workflow_id: 100, created_at: '2026-01-01T00:00:00Z', run_started_at: '2026-01-02T12:00:00Z' },
+    2: { workflow_id: 100, created_at: '2026-01-02T10:00:00Z', run_started_at: '2026-01-02T10:00:00Z' },
+    3: { workflow_id: 200, created_at: '2026-01-01T00:00:00Z', run_started_at: '2026-01-01T00:00:00Z' },
   } });
   await updateChecklist(c);
   const body = c.writes[0].body;
-  assert.doesNotMatch(body, /vally \(same\)/);
+  assert.match(body, /\[ \] evaluate \/ vally \(same, rerun\): failure/);
   assert.match(body, /\[ \] evaluate \/ vally \(other\): failure/);
   assert.match(body, /\[ \] evaluate \/ vally \(lookup failed\): failure/);
   assert.deepEqual(c.reads.filter(read => read.method === 'getWorkflowRun').map(read => read.run_id).sort(), [1, 2, 3, 4]);
+});
+
+test('loads comment-triggered evaluation jobs linked to every status for the PR head', async () => {
+  const runUrl = id => `https://github.com/dotnet/skills/actions/runs/${id}`;
+  const statuses = [
+    { id: 3, context: 'evaluation-status', state: 'success', created_at: '2026-01-02T13:00:00Z', target_url: runUrl(10) },
+    { id: 2, context: 'evaluation-status', state: 'pending', created_at: '2026-01-02T12:00:00Z', target_url: runUrl(11) },
+  ];
+  const c = client({ statuses, workflows: {
+    10: { workflow_id: 100, path: '.github/workflows/evaluation.yml', head_sha: 'f'.repeat(40), run_started_at: '2026-01-02T10:00:00Z' },
+    11: { workflow_id: 100, path: '.github/workflows/evaluation.yml', head_sha: 'f'.repeat(40), run_started_at: '2026-01-02T11:00:00Z' },
+  }, jobs: {
+    10: [{ id: 101, name: 'evaluate / vally (older success)', status: 'completed', conclusion: 'success', completed_at: '2026-01-02T11:00:00Z' }],
+    11: [
+      { id: 111, name: 'evaluate / vally (newer failure)', status: 'completed', conclusion: 'failure', completed_at: '2026-01-02T12:30:00Z' },
+      { id: 112, name: 'evaluate / vally (newer running)', status: 'in_progress', conclusion: null },
+    ],
+  } });
+  await updateChecklist(c);
+  const body = c.writes[0].body;
+  assert.match(body, /\[x\] evaluation-status: success/);
+  assert.match(body, /\[ \] evaluate \/ vally \(newer failure\): failure/);
+  assert.match(body, /\[x\] evaluate \/ vally \(older success\): success/);
+  assert.match(body, /\[ \] evaluate \/ vally \(newer running\): in&#95;progress/);
+  assert.deepEqual(c.reads.filter(read => read.method === 'jobs').map(read => read.args.run_id), [10, 11]);
+  for (const read of c.reads.filter(read => read.method === 'jobs')) {
+    assert.equal(read.args.filter, 'latest');
+    assert.equal(read.args.per_page, 100);
+  }
 });
 
 test('creates a single checklist, updates only the bot-owned comment, and skips unchanged content', async () => {

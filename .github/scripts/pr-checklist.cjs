@@ -225,19 +225,48 @@ async function updateChecklist({ github, context, core, number }) {
     cursor = result.reviewThreads.pageInfo.hasNextPage ? result.reviewThreads.pageInfo.endCursor : null;
   } while (cursor);
 
-  const evaluation = statuses.filter(status => status.context === 'evaluation-status').sort((a, b) => b.id - a.id)[0];
-  const runIds = new Set([actionsRunId(evaluation?.target_url), ...checks
+  const evaluationStatuses = statuses.filter(status => status.context === 'evaluation-status');
+  const statusRunIds = new Set(evaluationStatuses.map(status => actionsRunId(status.target_url)).filter(Boolean));
+  const runIds = new Set([...statusRunIds, ...checks
     .filter(check => check.app?.slug === 'github-actions' && check.name.startsWith('evaluate / '))
     .map(check => actionsRunId(check.details_url))].filter(Boolean));
   const runWorkflows = new Map();
   const runStartedAt = new Map();
+  const validationChecks = [...checks];
   for (const runId of runIds) {
     try {
       const { data: run } = await github.rest.actions.getWorkflowRun({ ...repo, run_id: Number(runId) });
       runWorkflows.set(runId, run.workflow_id);
-      if (run.created_at) runStartedAt.set(runId, run.created_at);
+      // Unlike created_at, run_started_at advances when a workflow is rerun.
+      if (run.run_started_at) runStartedAt.set(runId, run.run_started_at);
+      if (run.path === '.github/workflows/evaluation.yml' && run.head_sha && run.head_sha !== pr.head.sha) {
+        // Comment-triggered evaluations post statuses on the PR SHA, but their jobs use the default-branch SHA.
+        const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+          ...repo, run_id: Number(runId), filter: 'latest', per_page: 100,
+        });
+        for (const job of jobs.filter(item => item.name.startsWith('evaluate / '))) {
+          validationChecks.push({
+            id: job.id,
+            name: job.name,
+            app: { slug: 'github-actions' },
+            details_url: `https://github.com/${repo.owner}/${repo.repo}/actions/runs/${runId}/job/${job.id}`,
+            status: job.status,
+            conclusion: job.conclusion,
+            started_at: job.started_at,
+            completed_at: job.completed_at,
+          });
+        }
+      }
     } catch (error) {
-      core.warning(`Could not identify workflow run ${runId}; keeping its checks visible: ${error.message}`);
+      core.warning(`Could not load workflow run ${runId}; keeping its checks visible: ${error.message}`);
+      if (statusRunIds.has(runId)) {
+        validationChecks.push({
+          id: Number(runId),
+          name: `evaluate / run ${runId} details unavailable`,
+          app: { slug: 'github-actions' },
+          status: 'queued',
+        });
+      }
     }
   }
 
@@ -246,7 +275,7 @@ async function updateChecklist({ github, context, core, number }) {
     core.info('PR changed while collecting checklist data; leaving the next scheduled or manual refresh to update it.');
     return;
   }
-  const body = renderChecklist({ pr: current, checks, suites, statuses, review, unresolved, runWorkflows, runStartedAt });
+  const body = renderChecklist({ pr: current, checks: validationChecks, suites, statuses, review, unresolved, runWorkflows, runStartedAt });
   const existing = comments.find(comment => comment.user.login === BOT && comment.body?.startsWith(MARKER));
   if (existing) {
     if (existing.body !== body) await github.rest.issues.updateComment({ ...repo, comment_id: existing.id, body });
