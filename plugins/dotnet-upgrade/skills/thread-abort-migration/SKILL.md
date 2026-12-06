@@ -136,7 +136,7 @@ After migrating all patterns, remove or replace any remaining references:
 
 ## More Info
 
-- [Thread.Abort breaking change in .NET 6+](https://learn.microsoft.com/dotnet/core/compatibility/core-libraries/6.0/thread-abort) — why `Thread.Abort` throws `PlatformNotSupportedException`
+- [Thread.Abort is obsolete (.NET 5+)](https://learn.microsoft.com/dotnet/core/compatibility/core-libraries/5.0/thread-abort-obsolete) — why `Thread.Abort` throws `PlatformNotSupportedException`
 - [Cancellation in managed threads](https://learn.microsoft.com/dotnet/standard/threading/cancellation-in-managed-threads) — the cooperative cancellation model with `CancellationToken`
 - [CancellationTokenSource class](https://learn.microsoft.com/dotnet/api/system.threading.cancellationtokensource) — API reference for creating and managing cancellation tokens
 - [SYSLIB0006 warning](https://learn.microsoft.com/dotnet/fundamentals/syslib-diagnostics/syslib0006) — `Thread.Abort` is obsolete
