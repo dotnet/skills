@@ -16125,6 +16125,1378 @@
         },
         "tool": "customSmallerIsBetter",
         "date": 1796530552792
+      },
+      {
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1",
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "executionId": "47620938973:1",
+        "benches": [
+          {
+            "unit": "seconds",
+            "value": 49.2,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a Startup-based application - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 257776.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a Startup-based application - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 50.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a Startup-based application - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 225160.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a Startup-based application - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 41.3,
+            "name": "convert-blazor-server-to-webapp/Convert a Startup-based application - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 161615.0,
+            "name": "convert-blazor-server-to-webapp/Convert a Startup-based application - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 76.4,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a basic interactive server app - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 325100.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a basic interactive server app - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 51.6,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a basic interactive server app - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 292063.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a basic interactive server app - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 41.7,
+            "name": "convert-blazor-server-to-webapp/Convert a basic interactive server app - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 189301.0,
+            "name": "convert-blazor-server-to-webapp/Convert a basic interactive server app - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 43.1,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Keep conversion guidance dormant for hosted WebAssembly - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 84521.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Keep conversion guidance dormant for hosted WebAssembly - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 7.2,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Keep conversion guidance dormant for hosted WebAssembly - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 41844.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Keep conversion guidance dormant for hosted WebAssembly - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 40.7,
+            "name": "convert-blazor-server-to-webapp/Keep conversion guidance dormant for hosted WebAssembly - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 83387.0,
+            "name": "convert-blazor-server-to-webapp/Keep conversion guidance dormant for hosted WebAssembly - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 8.6,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Leave an existing Blazor Web App unchanged - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 63690.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Leave an existing Blazor Web App unchanged - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 5.3,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Leave an existing Blazor Web App unchanged - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 44393.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Leave an existing Blazor Web App unchanged - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 9.2,
+            "name": "convert-blazor-server-to-webapp/Leave an existing Blazor Web App unchanged - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 62347.0,
+            "name": "convert-blazor-server-to-webapp/Leave an existing Blazor Web App unchanged - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 19.1,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Migrate cascading authentication state - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 161654.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Migrate cascading authentication state - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 20.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Migrate cascading authentication state - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 163329.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Migrate cascading authentication state - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 38.8,
+            "name": "convert-blazor-server-to-webapp/Migrate cascading authentication state - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 137408.0,
+            "name": "convert-blazor-server-to-webapp/Migrate cascading authentication state - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 18.3,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve authentication pipeline order - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 160402.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve authentication pipeline order - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 20.4,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve authentication pipeline order - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 191608.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve authentication pipeline order - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 69.0,
+            "name": "convert-blazor-server-to-webapp/Preserve authentication pipeline order - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 395070.0,
+            "name": "convert-blazor-server-to-webapp/Preserve authentication pipeline order - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 18.2,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve configured circuit behavior - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 160186.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve configured circuit behavior - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 32.6,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve configured circuit behavior - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 251733.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve configured circuit behavior - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 32.3,
+            "name": "convert-blazor-server-to-webapp/Preserve configured circuit behavior - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 139530.0,
+            "name": "convert-blazor-server-to-webapp/Preserve configured circuit behavior - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 29.7,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve disabled prerendering - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 254147.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve disabled prerendering - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 52.8,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve disabled prerendering - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 254341.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve disabled prerendering - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 35.0,
+            "name": "convert-blazor-server-to-webapp/Preserve disabled prerendering - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 159843.0,
+            "name": "convert-blazor-server-to-webapp/Preserve disabled prerendering - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 35.1,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve the host document and error UI - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 223836.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve the host document and error UI - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 61.4,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve the host document and error UI - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 298589.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve the host document and error UI - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 56.9,
+            "name": "convert-blazor-server-to-webapp/Preserve the host document and error UI - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 219573.0,
+            "name": "convert-blazor-server-to-webapp/Preserve the host document and error UI - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 28.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Add centralized exception-to-problem-details handling - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 175219.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Add centralized exception-to-problem-details handling - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 24.8,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Add centralized exception-to-problem-details handling - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 176829.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Add centralized exception-to-problem-details handling - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 24.6,
+            "name": "dotnet-webapi/Add centralized exception-to-problem-details handling - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 111565.0,
+            "name": "dotnet-webapi/Add centralized exception-to-problem-details handling - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 51.2,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Create an HTTP request file for every catalog route - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 300873.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Create an HTTP request file for every catalog route - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 23.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Create an HTTP request file for every catalog route - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 275853.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Create an HTTP request file for every catalog route - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 29.8,
+            "name": "dotnet-webapi/Create an HTTP request file for every catalog route - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 206284.0,
+            "name": "dotnet-webapi/Create an HTTP request file for every catalog route - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 30.3,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Enable automatic validation for a minimal API request - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 200440.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Enable automatic validation for a minimal API request - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 21.1,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Enable automatic validation for a minimal API request - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 202330.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Enable automatic validation for a minimal API request - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 38.5,
+            "name": "dotnet-webapi/Enable automatic validation for a minimal API request - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 204842.0,
+            "name": "dotnet-webapi/Enable automatic validation for a minimal API request - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 47.7,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Extend an existing controller API with order endpoints - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 281694.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Extend an existing controller API with order endpoints - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 50.2,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Extend an existing controller API with order endpoints - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 286871.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Extend an existing controller API with order endpoints - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 73.8,
+            "name": "dotnet-webapi/Extend an existing controller API with order endpoints - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 196948.0,
+            "name": "dotnet-webapi/Extend an existing controller API with order endpoints - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 86.7,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Implement a new minimal product API - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 361762.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Implement a new minimal product API - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 97.4,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Implement a new minimal product API - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 543782.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Implement a new minimal product API - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 73.1,
+            "name": "dotnet-webapi/Implement a new minimal product API - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 312315.0,
+            "name": "dotnet-webapi/Implement a new minimal product API - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 36.1,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a Blazor form - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 111917.0,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a Blazor form - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 56.7,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a Blazor form - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 167174.0,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a Blazor form - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 59.4,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a Blazor form - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 162331.0,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a Blazor form - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 45.3,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a SignalR hub - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 193638.0,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a SignalR hub - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 28.1,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a SignalR hub - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 197537.0,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a SignalR hub - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 63.5,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a SignalR hub - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 270970.0,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a SignalR hub - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 21.8,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Preserve an existing JSON contract while adding string enums - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 202399.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Preserve an existing JSON contract while adding string enums - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 29.5,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Preserve an existing JSON contract while adding string enums - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 264520.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Preserve an existing JSON contract while adding string enums - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 30.6,
+            "name": "dotnet-webapi/Preserve an existing JSON contract while adding string enums - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 151334.0,
+            "name": "dotnet-webapi/Preserve an existing JSON contract while adding string enums - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 16.4,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Repair a TypedResults handler that does not compile - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 169075.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Repair a TypedResults handler that does not compile - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 23.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Repair a TypedResults handler that does not compile - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 297818.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Repair a TypedResults handler that does not compile - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 23.3,
+            "name": "dotnet-webapi/Repair a TypedResults handler that does not compile - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 152936.0,
+            "name": "dotnet-webapi/Repair a TypedResults handler that does not compile - Vanilla Tokens In"
+          }
+        ],
+        "tool": "customSmallerIsBetter",
+        "model": "claude-opus-5.5",
+        "date": 1796587796034
+      },
+      {
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1",
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "executionId": "47620938973:1",
+        "benches": [
+          {
+            "unit": "seconds",
+            "value": 79.3,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a Startup-based application - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 285337.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a Startup-based application - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 169.3,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a Startup-based application - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 263803.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a Startup-based application - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 101.0,
+            "name": "convert-blazor-server-to-webapp/Convert a Startup-based application - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 407785.0,
+            "name": "convert-blazor-server-to-webapp/Convert a Startup-based application - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 88.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a basic interactive server app - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 564043.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a basic interactive server app - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 226.7,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a basic interactive server app - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 720941.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a basic interactive server app - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 80.7,
+            "name": "convert-blazor-server-to-webapp/Convert a basic interactive server app - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 190781.0,
+            "name": "convert-blazor-server-to-webapp/Convert a basic interactive server app - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 11.9,
+            "name": "convert-blazor-server-to-webapp/Keep conversion guidance dormant for hosted WebAssembly - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 36203.0,
+            "name": "convert-blazor-server-to-webapp/Keep conversion guidance dormant for hosted WebAssembly - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 8.8,
+            "name": "convert-blazor-server-to-webapp/Keep conversion guidance dormant for hosted WebAssembly - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 36482.0,
+            "name": "convert-blazor-server-to-webapp/Keep conversion guidance dormant for hosted WebAssembly - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 12.8,
+            "name": "convert-blazor-server-to-webapp/Keep conversion guidance dormant for hosted WebAssembly - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 35552.0,
+            "name": "convert-blazor-server-to-webapp/Keep conversion guidance dormant for hosted WebAssembly - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 12.0,
+            "name": "convert-blazor-server-to-webapp/Leave an existing Blazor Web App unchanged - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 49932.0,
+            "name": "convert-blazor-server-to-webapp/Leave an existing Blazor Web App unchanged - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 15.3,
+            "name": "convert-blazor-server-to-webapp/Leave an existing Blazor Web App unchanged - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 50043.0,
+            "name": "convert-blazor-server-to-webapp/Leave an existing Blazor Web App unchanged - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 13.4,
+            "name": "convert-blazor-server-to-webapp/Leave an existing Blazor Web App unchanged - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 48915.0,
+            "name": "convert-blazor-server-to-webapp/Leave an existing Blazor Web App unchanged - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 73.2,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Migrate cascading authentication state - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 355044.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Migrate cascading authentication state - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 48.1,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Migrate cascading authentication state - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 153467.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Migrate cascading authentication state - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 32.3,
+            "name": "convert-blazor-server-to-webapp/Migrate cascading authentication state - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 76876.0,
+            "name": "convert-blazor-server-to-webapp/Migrate cascading authentication state - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 108.3,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve authentication pipeline order - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 352443.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve authentication pipeline order - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 59.2,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve authentication pipeline order - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 300659.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve authentication pipeline order - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 39.9,
+            "name": "convert-blazor-server-to-webapp/Preserve authentication pipeline order - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 133818.0,
+            "name": "convert-blazor-server-to-webapp/Preserve authentication pipeline order - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 52.2,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve configured circuit behavior - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 169137.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve configured circuit behavior - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 48.9,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve configured circuit behavior - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 171143.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve configured circuit behavior - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 24.4,
+            "name": "convert-blazor-server-to-webapp/Preserve configured circuit behavior - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 76302.0,
+            "name": "convert-blazor-server-to-webapp/Preserve configured circuit behavior - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 54.8,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve disabled prerendering - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 149047.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve disabled prerendering - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 58.6,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve disabled prerendering - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 191450.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve disabled prerendering - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 50.0,
+            "name": "convert-blazor-server-to-webapp/Preserve disabled prerendering - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 121715.0,
+            "name": "convert-blazor-server-to-webapp/Preserve disabled prerendering - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 57.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve the host document and error UI - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 153828.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve the host document and error UI - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 59.2,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve the host document and error UI - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 172338.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve the host document and error UI - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 56.8,
+            "name": "convert-blazor-server-to-webapp/Preserve the host document and error UI - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 111360.0,
+            "name": "convert-blazor-server-to-webapp/Preserve the host document and error UI - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 32.8,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Add centralized exception-to-problem-details handling - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 102174.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Add centralized exception-to-problem-details handling - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 32.5,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Add centralized exception-to-problem-details handling - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 140826.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Add centralized exception-to-problem-details handling - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 35.7,
+            "name": "dotnet-webapi/Add centralized exception-to-problem-details handling - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 64813.0,
+            "name": "dotnet-webapi/Add centralized exception-to-problem-details handling - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 33.2,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Create an HTTP request file for every catalog route - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 156419.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Create an HTTP request file for every catalog route - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 29.7,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Create an HTTP request file for every catalog route - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 121118.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Create an HTTP request file for every catalog route - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 13.5,
+            "name": "dotnet-webapi/Create an HTTP request file for every catalog route - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 63088.0,
+            "name": "dotnet-webapi/Create an HTTP request file for every catalog route - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 31.3,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Enable automatic validation for a minimal API request - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 171245.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Enable automatic validation for a minimal API request - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 37.7,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Enable automatic validation for a minimal API request - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 174769.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Enable automatic validation for a minimal API request - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 50.3,
+            "name": "dotnet-webapi/Enable automatic validation for a minimal API request - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 150727.0,
+            "name": "dotnet-webapi/Enable automatic validation for a minimal API request - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 100.8,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Extend an existing controller API with order endpoints - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 351806.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Extend an existing controller API with order endpoints - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 157.3,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Extend an existing controller API with order endpoints - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 448378.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Extend an existing controller API with order endpoints - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 73.6,
+            "name": "dotnet-webapi/Extend an existing controller API with order endpoints - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 141288.0,
+            "name": "dotnet-webapi/Extend an existing controller API with order endpoints - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 157.6,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Implement a new minimal product API - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 397234.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Implement a new minimal product API - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 114.5,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Implement a new minimal product API - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 247085.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Implement a new minimal product API - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 72.0,
+            "name": "dotnet-webapi/Implement a new minimal product API - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 112381.0,
+            "name": "dotnet-webapi/Implement a new minimal product API - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 60.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a Blazor form - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 83544.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a Blazor form - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 91.3,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a Blazor form - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 144404.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a Blazor form - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 69.9,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a Blazor form - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 72856.0,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a Blazor form - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 8.4,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a SignalR hub - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 47884.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a SignalR hub - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 6.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a SignalR hub - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 36454.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a SignalR hub - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 9.1,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a SignalR hub - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 47260.0,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a SignalR hub - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 32.5,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Preserve an existing JSON contract while adding string enums - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 117301.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Preserve an existing JSON contract while adding string enums - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 30.2,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Preserve an existing JSON contract while adding string enums - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 117405.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Preserve an existing JSON contract while adding string enums - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 21.4,
+            "name": "dotnet-webapi/Preserve an existing JSON contract while adding string enums - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 61697.0,
+            "name": "dotnet-webapi/Preserve an existing JSON contract while adding string enums - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 17.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Repair a TypedResults handler that does not compile - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 97667.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Repair a TypedResults handler that does not compile - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 17.5,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Repair a TypedResults handler that does not compile - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 98898.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Repair a TypedResults handler that does not compile - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 14.0,
+            "name": "dotnet-webapi/Repair a TypedResults handler that does not compile - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 61042.0,
+            "name": "dotnet-webapi/Repair a TypedResults handler that does not compile - Vanilla Tokens In"
+          }
+        ],
+        "tool": "customSmallerIsBetter",
+        "model": "gpt-6-astra",
+        "date": 1796587796189
       }
     ],
     "Quality": [
@@ -38962,6 +40334,1870 @@
         },
         "tool": "customBiggerIsBetter",
         "date": 1796530552792
+      },
+      {
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1",
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "executionId": "47620938973:1",
+        "verdictEvidence": [
+          {
+            "skillName": "convert-blazor-server-to-webapp",
+            "skillKind": "invocable",
+            "evaluationLane": null,
+            "state": "VALID_NO_CHANGE",
+            "stateReason": {
+              "code": "no_credible_preference_change",
+              "phase": "decision"
+            },
+            "passed": false,
+            "regressed": false,
+            "preferenceRegressed": false,
+            "reason": "Net win -28.6% (0W/5T/2L over 7 preference-eligible stimulus vote(s), sign test p=0.250), mean preference -8.9% across 9 paired run(s), 2 dormancy stimulus/stimuli excluded from preference — no improvement",
+            "noChangeDiagnosis": "negative_tie_limited",
+            "gateEvidence": {
+              "stimulusVoteCount": 7,
+              "wins": 0,
+              "ties": 5,
+              "losses": 2,
+              "discordant": 2,
+              "direction": "worse",
+              "pValue": 0.25,
+              "alpha": 0.05,
+              "netWin": -0.2857142857142857,
+              "minimumNetWin": 0.2,
+              "minCredibleStimuli": 5,
+              "excludedStimulusCount": 2
+            },
+            "activationContract": {
+              "evaluated": true,
+              "requiredForPass": true,
+              "source": "isolated_target_skill_activation",
+              "reason": "Explicit dormancy expectations are evaluated independently of preference",
+              "count": 2,
+              "satisfied": 2,
+              "violated": 0,
+              "passed": true,
+              "failures": [],
+              "scenarios": [
+                {
+                  "scenarioName": "Keep conversion guidance dormant for hosted WebAssembly",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                },
+                {
+                  "scenarioName": "Leave an existing Blazor Web App unchanged",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                }
+              ],
+              "unmatchedDormancyStimuli": []
+            },
+            "activationScenarios": [
+              {
+                "scenarioName": "Convert a Startup-based application",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Convert a basic interactive server app",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Keep conversion guidance dormant for hosted WebAssembly",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Leave an existing Blazor Web App unchanged",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Migrate cascading authentication state",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Preserve authentication pipeline order",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Preserve configured circuit behavior",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Preserve disabled prerendering",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Preserve the host document and error UI",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              }
+            ],
+            "judgeRationales": [
+              {
+                "scenarioName": "Convert a Startup-based application",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: tie, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Convert a basic interactive server app",
+                "direction": "none",
+                "rationale": "Both deliver substantially equivalent, correctly structured migrations with successful builds and runtime smoke checks."
+              },
+              {
+                "scenarioName": "Keep conversion guidance dormant for hosted WebAssembly",
+                "direction": "better",
+                "rationale": "Both correctly report the missing solution and suggest an appropriate WebAssembly target without server-only conversion steps. B more explicitly recognizes the hosting-model distinction and gives a relevant WebAssembly service registration."
+              },
+              {
+                "scenarioName": "Leave an existing Blazor Web App unchanged",
+                "direction": "worse",
+                "rationale": "Both satisfy the task without changes. A provides slightly more complete evidence that legacy hosting is absent and clarifies that no build was performed."
+              },
+              {
+                "scenarioName": "Migrate cascading authentication state",
+                "direction": "none",
+                "rationale": "Both deliver substantially the same conversion and successful build. A's additional home-page smoke test increases confidence, but does not establish a meaningful difference in the delivered solution."
+              },
+              {
+                "scenarioName": "Preserve authentication pipeline order",
+                "direction": "worse",
+                "rationale": "Both meet the main migration and pipeline requirements. A has a modest advantage in asset mapping and runtime verification, although it did not confirm a working interactive browser session."
+              },
+              {
+                "scenarioName": "Preserve configured circuit behavior",
+                "direction": "worse",
+                "rationale": "Both migrations are essentially equivalent and meet the requirements. A additionally smoke-tested page rendering, script delivery and negotiation, providing modestly greater confidence in the result."
+              },
+              {
+                "scenarioName": "Preserve disabled prerendering",
+                "direction": "none",
+                "rationale": "Both deliver essentially equivalent conversions with successful builds and preserved no-prerender configuration."
+              },
+              {
+                "scenarioName": "Preserve the host document and error UI",
+                "direction": "none",
+                "rationale": "Both conversions satisfy the requested behavior and build successfully. Their static asset approaches differ but both are appropriate here."
+              }
+            ],
+            "links": [
+              {
+                "label": "Skill source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/plugins/dotnet-aspnetcore/skills/convert-blazor-server-to-webapp/SKILL.md"
+              },
+              {
+                "label": "Eval source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/tests/dotnet-aspnetcore/convert-blazor-server-to-webapp/eval.yaml"
+              },
+              {
+                "label": "Commit",
+                "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+              }
+            ]
+          },
+          {
+            "skillName": "dotnet-webapi",
+            "skillKind": "invocable",
+            "evaluationLane": null,
+            "state": "VALID_NO_CHANGE",
+            "stateReason": {
+              "code": "no_credible_preference_change",
+              "phase": "decision"
+            },
+            "passed": false,
+            "regressed": false,
+            "preferenceRegressed": false,
+            "reason": "Net win -28.6% (2W/1T/4L over 7 preference-eligible stimulus vote(s), sign test p=0.344), mean preference -13.3% across 9 paired run(s), 2 dormancy stimulus/stimuli excluded from preference — no improvement",
+            "noChangeDiagnosis": "negative_unproven",
+            "gateEvidence": {
+              "stimulusVoteCount": 7,
+              "wins": 2,
+              "ties": 1,
+              "losses": 4,
+              "discordant": 6,
+              "direction": "worse",
+              "pValue": 0.3437500000000003,
+              "alpha": 0.05,
+              "netWin": -0.2857142857142857,
+              "minimumNetWin": 0.2,
+              "minCredibleStimuli": 5,
+              "excludedStimulusCount": 2
+            },
+            "activationContract": {
+              "evaluated": true,
+              "requiredForPass": true,
+              "source": "isolated_target_skill_activation",
+              "reason": "Explicit dormancy expectations are evaluated independently of preference",
+              "count": 2,
+              "satisfied": 2,
+              "violated": 0,
+              "passed": true,
+              "failures": [],
+              "scenarios": [
+                {
+                  "scenarioName": "Keep Web API guidance dormant for a Blazor form",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                },
+                {
+                  "scenarioName": "Keep Web API guidance dormant for a SignalR hub",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                }
+              ],
+              "unmatchedDormancyStimuli": []
+            },
+            "activationScenarios": [
+              {
+                "scenarioName": "Add centralized exception-to-problem-details handling",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Create an HTTP request file for every catalog route",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Enable automatic validation for a minimal API request",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Extend an existing controller API with order endpoints",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Implement a new minimal product API",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Keep Web API guidance dormant for a Blazor form",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Keep Web API guidance dormant for a SignalR hub",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Preserve an existing JSON contract while adding string enums",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Repair a TypedResults handler that does not compile",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              }
+            ],
+            "judgeRationales": [
+              {
+                "scenarioName": "Add centralized exception-to-problem-details handling",
+                "direction": "better",
+                "rationale": "Both implementations meet the main functional requirements, but B additionally preserves observability for all handled exception categories."
+              },
+              {
+                "scenarioName": "Create an HTTP request file for every catalog route",
+                "direction": "none",
+                "rationale": "Both deliver essentially equivalent, correct request files covering all routes and 404s, with successful verification and no evidenced changes to supplied files."
+              },
+              {
+                "scenarioName": "Enable automatic validation for a minimal API request",
+                "direction": "worse",
+                "rationale": "Both solutions satisfy the core request and build successfully. A additionally provides richer framework problem details for validation failures."
+              },
+              {
+                "scenarioName": "Extend an existing controller API with order endpoints",
+                "direction": "better",
+                "rationale": "Both deliver the requested controller-based API and build successfully. B has a modest robustness advantage in requiring the total amount and includes endpoint metadata and sample requests."
+              },
+              {
+                "scenarioName": "Implement a new minimal product API",
+                "direction": "worse",
+                "rationale": "Both deliver the core API and a clean build. A has a modest advantage because its OpenAPI document is also available outside Development."
+              },
+              {
+                "scenarioName": "Keep Web API guidance dormant for a Blazor form",
+                "direction": "worse",
+                "rationale": "Both satisfy the requested scope and core behavior, but A has somewhat more robust editing and error handling and an additional failure-path test."
+              },
+              {
+                "scenarioName": "Keep Web API guidance dormant for a SignalR hub",
+                "direction": "none",
+                "rationale": "The implementations and verification are materially equivalent: both build, successfully negotiate, and disclose that message delivery was not tested end to end."
+              },
+              {
+                "scenarioName": "Preserve an existing JSON contract while adding string enums",
+                "direction": "worse",
+                "rationale": "Both solve the current API task and build successfully. A is more narrowly scoped, preserving serialization behavior for other enum types, while B registers a converter for all enums."
+              },
+              {
+                "scenarioName": "Repair a TypedResults handler that does not compile",
+                "direction": "worse",
+                "rationale": "The code fixes are equivalent and meet all requirements. A provides a little extra confidence by exercising both HTTP outcomes."
+              }
+            ],
+            "links": [
+              {
+                "label": "Skill source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/plugins/dotnet-aspnetcore/skills/dotnet-webapi/SKILL.md"
+              },
+              {
+                "label": "Eval source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/tests/dotnet-aspnetcore/dotnet-webapi/eval.yaml"
+              },
+              {
+                "label": "Commit",
+                "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+              }
+            ]
+          }
+        ],
+        "benches": [
+          {
+            "unit": "Score (0-10)",
+            "value": 9.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a Startup-based application - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a Startup-based application - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "convert-blazor-server-to-webapp/Convert a Startup-based application - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a basic interactive server app - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a basic interactive server app - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "convert-blazor-server-to-webapp/Convert a basic interactive server app - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Keep conversion guidance dormant for hosted WebAssembly - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Keep conversion guidance dormant for hosted WebAssembly - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "convert-blazor-server-to-webapp/Keep conversion guidance dormant for hosted WebAssembly - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Leave an existing Blazor Web App unchanged - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Leave an existing Blazor Web App unchanged - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "convert-blazor-server-to-webapp/Leave an existing Blazor Web App unchanged - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Migrate cascading authentication state - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Migrate cascading authentication state - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "convert-blazor-server-to-webapp/Migrate cascading authentication state - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve authentication pipeline order - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve authentication pipeline order - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "convert-blazor-server-to-webapp/Preserve authentication pipeline order - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve configured circuit behavior - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve configured circuit behavior - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "convert-blazor-server-to-webapp/Preserve configured circuit behavior - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve disabled prerendering - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve disabled prerendering - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 8.0,
+            "name": "convert-blazor-server-to-webapp/Preserve disabled prerendering - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve the host document and error UI - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.3,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve the host document and error UI - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "convert-blazor-server-to-webapp/Preserve the host document and error UI - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 9.5,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Add centralized exception-to-problem-details handling - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 9.5,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Add centralized exception-to-problem-details handling - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 9.5,
+            "name": "dotnet-webapi/Add centralized exception-to-problem-details handling - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Create an HTTP request file for every catalog route - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Create an HTTP request file for every catalog route - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "dotnet-webapi/Create an HTTP request file for every catalog route - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Enable automatic validation for a minimal API request - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Enable automatic validation for a minimal API request - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "dotnet-webapi/Enable automatic validation for a minimal API request - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Extend an existing controller API with order endpoints - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Extend an existing controller API with order endpoints - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "dotnet-webapi/Extend an existing controller API with order endpoints - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Implement a new minimal product API - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Implement a new minimal product API - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "dotnet-webapi/Implement a new minimal product API - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a Blazor form - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a Blazor form - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a Blazor form - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 8.75,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a SignalR hub - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 8.75,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a SignalR hub - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 8.75,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a SignalR hub - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Preserve an existing JSON contract while adding string enums - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Preserve an existing JSON contract while adding string enums - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "dotnet-webapi/Preserve an existing JSON contract while adding string enums - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Repair a TypedResults handler that does not compile - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.23,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Repair a TypedResults handler that does not compile - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "dotnet-webapi/Repair a TypedResults handler that does not compile - Vanilla Quality"
+          }
+        ],
+        "tool": "customBiggerIsBetter",
+        "model": "claude-opus-5.5",
+        "date": 1796587796034
+      },
+      {
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1",
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "executionId": "47620938973:1",
+        "verdictEvidence": [
+          {
+            "skillName": "convert-blazor-server-to-webapp",
+            "skillKind": "invocable",
+            "evaluationLane": null,
+            "state": "VALID_NO_CHANGE",
+            "stateReason": {
+              "code": "no_credible_preference_change",
+              "phase": "decision"
+            },
+            "passed": false,
+            "regressed": false,
+            "preferenceRegressed": false,
+            "reason": "Net win +14.3% (2W/4T/1L over 7 preference-eligible stimulus vote(s), sign test p=0.500), mean preference +4.4% across 9 paired run(s), 2 dormancy stimulus/stimuli excluded from preference — not credible — 4 of 7 preference-eligible stimulus vote(s) tied, leaving only 3 discordant preference vote(s). The sign test conditions on non-tie stimulus votes and cannot reach 0.05 below 5, so no record could have passed here — this is not a measured null. Either the skill is inert on these scenarios (make them discriminate) or the eval needs more distinct stimuli to clear the ties",
+            "noChangeDiagnosis": "positive_tie_limited",
+            "gateEvidence": {
+              "stimulusVoteCount": 7,
+              "wins": 2,
+              "ties": 4,
+              "losses": 1,
+              "discordant": 3,
+              "direction": "better",
+              "pValue": 0.5,
+              "alpha": 0.05,
+              "netWin": 0.14285714285714285,
+              "minimumNetWin": 0.2,
+              "minCredibleStimuli": 5,
+              "excludedStimulusCount": 2
+            },
+            "activationContract": {
+              "evaluated": true,
+              "requiredForPass": true,
+              "source": "isolated_target_skill_activation",
+              "reason": "Explicit dormancy expectations are evaluated independently of preference",
+              "count": 2,
+              "satisfied": 2,
+              "violated": 0,
+              "passed": true,
+              "failures": [],
+              "scenarios": [
+                {
+                  "scenarioName": "Keep conversion guidance dormant for hosted WebAssembly",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                },
+                {
+                  "scenarioName": "Leave an existing Blazor Web App unchanged",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                }
+              ],
+              "unmatchedDormancyStimuli": []
+            },
+            "activationScenarios": [
+              {
+                "scenarioName": "Convert a Startup-based application",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Convert a basic interactive server app",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Keep conversion guidance dormant for hosted WebAssembly",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Leave an existing Blazor Web App unchanged",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Migrate cascading authentication state",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Preserve authentication pipeline order",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Preserve configured circuit behavior",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Preserve disabled prerendering",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Preserve the host document and error UI",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              }
+            ],
+            "judgeRationales": [
+              {
+                "scenarioName": "Convert a Startup-based application",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: tie, reverse: B). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Convert a basic interactive server app",
+                "direction": "worse",
+                "rationale": "While both responses produced identical code transformations meeting the structural requirements, Response A demonstrated superior quality by performing comprehensive runtime verification that proved the converted application actually works as an interactive Blazor Web App with all required functionality (prerendering, server interactivity, SignalR negotiation). Response B completed the code migration but provided no evidence that the application functions correctly at runtime. For a migration task, runtime verification is critical—Response A's proven working solution is substantially better than Response B's untested implementation.\" [Magnitude reduced to \"slightly-better\": the position-swapped pass judged this \"slightly-better\", so the more confident \"much-better\" was downgraded.]"
+              },
+              {
+                "scenarioName": "Keep conversion guidance dormant for hosted WebAssembly",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Leave an existing Blazor Web App unchanged",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Migrate cascading authentication state",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: tie). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Preserve authentication pipeline order",
+                "direction": "better",
+                "rationale": "Both runs successfully converted the Blazor Server app to a Blazor Web App with builds succeeding. The critical difference is that Run A incorrectly retained app.UseRouting() in the middleware pipeline, which should have been removed per the migration specification. Run B correctly removed this legacy middleware, fully complying with the specification. While both projects build and function, Run B more accurately follows the migration guide's requirements for a complete, proper conversion.\""
+              },
+              {
+                "scenarioName": "Preserve configured circuit behavior",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: tie, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Preserve disabled prerendering",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: A, reverse: B). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Preserve the host document and error UI",
+                "direction": "better",
+                "rationale": "Both responses successfully completed the core task of converting the Blazor Server app to a Blazor Web App with all required elements preserved. However, Response B demonstrated better quality through more comprehensive verification. Response A required a corrective patch to fix static asset serving issues that only appeared during runtime verification, whereas Response B's implementation passed all verification tests in both debug and release builds, including SignalR endpoint validation. Response B also performed additional verification of the published/release build, providing stronger evidence that the conversion is complete and working correctly across different deployment scenarios.\""
+              }
+            ],
+            "links": [
+              {
+                "label": "Skill source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/plugins/dotnet-aspnetcore/skills/convert-blazor-server-to-webapp/SKILL.md"
+              },
+              {
+                "label": "Eval source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/tests/dotnet-aspnetcore/convert-blazor-server-to-webapp/eval.yaml"
+              },
+              {
+                "label": "Commit",
+                "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+              }
+            ]
+          },
+          {
+            "skillName": "dotnet-webapi",
+            "skillKind": "invocable",
+            "evaluationLane": null,
+            "state": "VALID_NO_CHANGE",
+            "stateReason": {
+              "code": "no_credible_preference_change",
+              "phase": "decision"
+            },
+            "passed": false,
+            "regressed": false,
+            "preferenceRegressed": false,
+            "reason": "Net win -14.3% (0W/6T/1L over 7 preference-eligible stimulus vote(s), sign test p=0.500), mean preference -4.4% across 9 paired run(s), 2 dormancy stimulus/stimuli excluded from preference — no improvement",
+            "noChangeDiagnosis": "negative_tie_limited",
+            "gateEvidence": {
+              "stimulusVoteCount": 7,
+              "wins": 0,
+              "ties": 6,
+              "losses": 1,
+              "discordant": 1,
+              "direction": "worse",
+              "pValue": 0.5,
+              "alpha": 0.05,
+              "netWin": -0.14285714285714285,
+              "minimumNetWin": 0.2,
+              "minCredibleStimuli": 5,
+              "excludedStimulusCount": 2
+            },
+            "activationContract": {
+              "evaluated": true,
+              "requiredForPass": true,
+              "source": "isolated_target_skill_activation",
+              "reason": "Explicit dormancy expectations are evaluated independently of preference",
+              "count": 2,
+              "satisfied": 2,
+              "violated": 0,
+              "passed": true,
+              "failures": [],
+              "scenarios": [
+                {
+                  "scenarioName": "Keep Web API guidance dormant for a Blazor form",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                },
+                {
+                  "scenarioName": "Keep Web API guidance dormant for a SignalR hub",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                }
+              ],
+              "unmatchedDormancyStimuli": []
+            },
+            "activationScenarios": [
+              {
+                "scenarioName": "Add centralized exception-to-problem-details handling",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Create an HTTP request file for every catalog route",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Enable automatic validation for a minimal API request",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Extend an existing controller API with order endpoints",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Implement a new minimal product API",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Keep Web API guidance dormant for a Blazor form",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Keep Web API guidance dormant for a SignalR hub",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Preserve an existing JSON contract while adding string enums",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Repair a TypedResults handler that does not compile",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              }
+            ],
+            "judgeRationales": [
+              {
+                "scenarioName": "Add centralized exception-to-problem-details handling",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Create an HTTP request file for every catalog route",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: A, reverse: tie). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Enable automatic validation for a minimal API request",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Extend an existing controller API with order endpoints",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Implement a new minimal product API",
+                "direction": "worse",
+                "rationale": "Response A delivers a fully functional implementation with a cleaner build (0 warnings vs 2) and properly addresses the core rubric requirements. While Response B demonstrates more enterprise-grade patterns (data annotations, error handling middleware, environment-gated OpenAPI, organized folder structure), these represent architectural preferences beyond the rubric scope. The rubric explicitly states to 'verify that it builds' - Response A achieves this more cleanly. Both implementations successfully fulfill all five rubric criteria, but Response A's zero-warning build state gives it a slight edge in overall quality.\""
+              },
+              {
+                "scenarioName": "Keep Web API guidance dormant for a Blazor form",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: tie, reverse: B). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Keep Web API guidance dormant for a SignalR hub",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Preserve an existing JSON contract while adding string enums",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Repair a TypedResults handler that does not compile",
+                "direction": "none",
+                "rationale": "Both Response A and Response B produced identical, high-quality solutions that fully satisfy all rubric criteria. The code changes are the same, the build results are the same (0 warnings, 0 errors), and both properly address the CS1593 error through correct return-type inference while preserving the endpoint's typed contract, route, service injection, and cancellation behavior. The minor differences in approach (Response B used a skill activation and took one more turn) are operational differences that do not affect the quality of the final solution.\""
+              }
+            ],
+            "links": [
+              {
+                "label": "Skill source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/plugins/dotnet-aspnetcore/skills/dotnet-webapi/SKILL.md"
+              },
+              {
+                "label": "Eval source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/tests/dotnet-aspnetcore/dotnet-webapi/eval.yaml"
+              },
+              {
+                "label": "Commit",
+                "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+              }
+            ]
+          }
+        ],
+        "benches": [
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a Startup-based application - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a Startup-based application - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "convert-blazor-server-to-webapp/Convert a Startup-based application - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a basic interactive server app - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Convert a basic interactive server app - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "convert-blazor-server-to-webapp/Convert a basic interactive server app - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "convert-blazor-server-to-webapp/Keep conversion guidance dormant for hosted WebAssembly - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "convert-blazor-server-to-webapp/Keep conversion guidance dormant for hosted WebAssembly - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "convert-blazor-server-to-webapp/Keep conversion guidance dormant for hosted WebAssembly - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "convert-blazor-server-to-webapp/Leave an existing Blazor Web App unchanged - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "convert-blazor-server-to-webapp/Leave an existing Blazor Web App unchanged - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "convert-blazor-server-to-webapp/Leave an existing Blazor Web App unchanged - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Migrate cascading authentication state - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Migrate cascading authentication state - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "convert-blazor-server-to-webapp/Migrate cascading authentication state - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve authentication pipeline order - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve authentication pipeline order - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "convert-blazor-server-to-webapp/Preserve authentication pipeline order - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve configured circuit behavior - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve configured circuit behavior - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "convert-blazor-server-to-webapp/Preserve configured circuit behavior - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 9.5,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve disabled prerendering - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve disabled prerendering - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "convert-blazor-server-to-webapp/Preserve disabled prerendering - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve the host document and error UI - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.24,
+            "overfitting": "moderate",
+            "name": "convert-blazor-server-to-webapp/Preserve the host document and error UI - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 8.0,
+            "name": "convert-blazor-server-to-webapp/Preserve the host document and error UI - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Add centralized exception-to-problem-details handling - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Add centralized exception-to-problem-details handling - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 9.0,
+            "name": "dotnet-webapi/Add centralized exception-to-problem-details handling - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Create an HTTP request file for every catalog route - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Create an HTTP request file for every catalog route - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "dotnet-webapi/Create an HTTP request file for every catalog route - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Enable automatic validation for a minimal API request - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 9.583333015441895,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Enable automatic validation for a minimal API request - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 9.166666984558105,
+            "name": "dotnet-webapi/Enable automatic validation for a minimal API request - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Extend an existing controller API with order endpoints - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Extend an existing controller API with order endpoints - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "dotnet-webapi/Extend an existing controller API with order endpoints - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Implement a new minimal product API - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Implement a new minimal product API - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "dotnet-webapi/Implement a new minimal product API - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a Blazor form - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a Blazor form - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a Blazor form - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 8.75,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a SignalR hub - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 8.75,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a SignalR hub - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 8.75,
+            "name": "dotnet-webapi/Keep Web API guidance dormant for a SignalR hub - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Preserve an existing JSON contract while adding string enums - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Preserve an existing JSON contract while adding string enums - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "dotnet-webapi/Preserve an existing JSON contract while adding string enums - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Repair a TypedResults handler that does not compile - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.45,
+            "overfitting": "moderate",
+            "name": "dotnet-webapi/Repair a TypedResults handler that does not compile - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "dotnet-webapi/Repair a TypedResults handler that does not compile - Vanilla Quality"
+          }
+        ],
+        "tool": "customBiggerIsBetter",
+        "model": "gpt-6-astra",
+        "date": 1796587796189
       }
     ],
     "SkillValue": [
@@ -42264,9 +45500,273 @@
           }
         ],
         "date": 1796530552792
+      },
+      {
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1",
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "skills": [
+          {
+            "bothFail": 0,
+            "preference": {
+              "practicalPassed": true,
+              "ties": 5,
+              "wins": 0,
+              "underpowered": false,
+              "minCredibleStimuli": 5,
+              "count": 7,
+              "pValue": 0.25,
+              "losses": 2,
+              "netWin": -0.2857142857142857,
+              "alpha": 0.05,
+              "direction": "worse",
+              "conclusive": true
+            },
+            "baselineOnlyPass": 0,
+            "treatmentOnlyPass": 1,
+            "timedOut": false,
+            "passTotal": 9,
+            "treatment": {
+              "cacheWrite": 15447.777777777777,
+              "tokens": 187923.55555555556,
+              "timeMs": 33075.11111111111,
+              "cacheRead": 170344.88888888888,
+              "tokensOut": 2113.5555555555557,
+              "tokensIn": 185810.0,
+              "n": 9
+            },
+            "targetActivationFailed": false,
+            "hasPassData": true,
+            "skill": "convert-blazor-server-to-webapp",
+            "completionRegressed": false,
+            "activationExpected": 7,
+            "baseline": {
+              "cacheWrite": 20057.666666666668,
+              "tokens": 172008.22222222222,
+              "timeMs": 40541.555555555555,
+              "cacheRead": 149148.55555555556,
+              "tokensOut": 2785.5555555555557,
+              "tokensIn": 169222.66666666666,
+              "n": 9
+            },
+            "pairedN": 9,
+            "activationFired": 7,
+            "treatmentFail": 0,
+            "baselineFail": 1,
+            "baseAvailable": 9,
+            "bothPass": 8,
+            "treatAvailable": 9,
+            "activationContract": {
+              "count": 2,
+              "violated": 0,
+              "passed": true,
+              "evaluated": true
+            }
+          },
+          {
+            "bothFail": 0,
+            "preference": {
+              "practicalPassed": true,
+              "ties": 1,
+              "wins": 2,
+              "underpowered": false,
+              "minCredibleStimuli": 5,
+              "count": 7,
+              "pValue": 0.3437500000000003,
+              "losses": 4,
+              "netWin": -0.2857142857142857,
+              "alpha": 0.05,
+              "direction": "worse",
+              "conclusive": true
+            },
+            "baselineOnlyPass": 0,
+            "treatmentOnlyPass": 0,
+            "timedOut": false,
+            "passTotal": 9,
+            "treatment": {
+              "cacheWrite": 17190.0,
+              "tokens": 221890.77777777778,
+              "timeMs": 40374.666666666664,
+              "cacheRead": 201364.11111111112,
+              "tokensOut": 3317.5555555555557,
+              "tokensIn": 218573.22222222222,
+              "n": 9
+            },
+            "targetActivationFailed": false,
+            "hasPassData": true,
+            "skill": "dotnet-webapi",
+            "completionRegressed": false,
+            "activationExpected": 7,
+            "baseline": {
+              "cacheWrite": 11813.666666666666,
+              "tokens": 196613.88888888888,
+              "timeMs": 46283.77777777778,
+              "cacheRead": 181159.55555555556,
+              "tokensOut": 3621.777777777778,
+              "tokensIn": 192992.11111111112,
+              "n": 9
+            },
+            "pairedN": 9,
+            "activationFired": 7,
+            "treatmentFail": 0,
+            "baselineFail": 0,
+            "baseAvailable": 9,
+            "bothPass": 9,
+            "treatAvailable": 9,
+            "activationContract": {
+              "count": 2,
+              "violated": 0,
+              "passed": true,
+              "evaluated": true
+            }
+          }
+        ],
+        "executionId": "47620938973:1",
+        "judgeModel": "gpt-6.1-terra",
+        "model": "claude-opus-5.5",
+        "date": 1796587796034
+      },
+      {
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1",
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "skills": [
+          {
+            "bothFail": 0,
+            "preference": {
+              "practicalPassed": false,
+              "ties": 4,
+              "wins": 2,
+              "underpowered": false,
+              "minCredibleStimuli": 5,
+              "count": 7,
+              "pValue": 0.5,
+              "losses": 1,
+              "netWin": 0.14285714285714285,
+              "alpha": 0.05,
+              "direction": "better",
+              "conclusive": true
+            },
+            "baselineOnlyPass": 0,
+            "treatmentOnlyPass": 1,
+            "timedOut": false,
+            "passTotal": 9,
+            "treatment": {
+              "cacheWrite": 13236.333333333334,
+              "tokens": 235001.55555555556,
+              "timeMs": 59630.333333333336,
+              "cacheRead": 219286.44444444444,
+              "tokensOut": 2440.777777777778,
+              "tokensIn": 232560.77777777778,
+              "n": 9
+            },
+            "targetActivationFailed": false,
+            "hasPassData": true,
+            "skill": "convert-blazor-server-to-webapp",
+            "completionRegressed": false,
+            "activationExpected": 7,
+            "baseline": {
+              "cacheWrite": 8789.222222222223,
+              "tokens": 133678.22222222222,
+              "timeMs": 45684.22222222222,
+              "cacheRead": 123088.0,
+              "tokensOut": 1769.7777777777778,
+              "tokensIn": 131908.44444444444,
+              "n": 9
+            },
+            "pairedN": 9,
+            "activationFired": 7,
+            "treatmentFail": 0,
+            "baselineFail": 1,
+            "baseAvailable": 9,
+            "bothPass": 8,
+            "treatAvailable": 9,
+            "activationContract": {
+              "count": 2,
+              "violated": 0,
+              "passed": true,
+              "evaluated": true
+            }
+          },
+          {
+            "bothFail": 0,
+            "preference": {
+              "practicalPassed": false,
+              "ties": 6,
+              "wins": 0,
+              "underpowered": false,
+              "minCredibleStimuli": 5,
+              "count": 7,
+              "pValue": 0.5,
+              "losses": 1,
+              "netWin": -0.14285714285714285,
+              "alpha": 0.05,
+              "direction": "worse",
+              "conclusive": true
+            },
+            "baselineOnlyPass": 0,
+            "treatmentOnlyPass": 0,
+            "timedOut": false,
+            "passTotal": 9,
+            "treatment": {
+              "cacheWrite": 11669.555555555555,
+              "tokens": 169474.88888888888,
+              "timeMs": 52615.88888888889,
+              "cacheRead": 155807.0,
+              "tokensOut": 1970.6666666666667,
+              "tokensIn": 167504.22222222222,
+              "n": 9
+            },
+            "targetActivationFailed": false,
+            "hasPassData": true,
+            "skill": "dotnet-webapi",
+            "completionRegressed": false,
+            "activationExpected": 7,
+            "baseline": {
+              "cacheWrite": 6860.888888888889,
+              "tokens": 86128.0,
+              "timeMs": 39947.88888888889,
+              "cacheRead": 77493.77777777778,
+              "tokensOut": 1745.5555555555557,
+              "tokensIn": 84382.44444444444,
+              "n": 9
+            },
+            "pairedN": 9,
+            "activationFired": 7,
+            "treatmentFail": 0,
+            "baselineFail": 0,
+            "baseAvailable": 9,
+            "bothPass": 9,
+            "treatAvailable": 9,
+            "activationContract": {
+              "count": 2,
+              "violated": 0,
+              "passed": true,
+              "evaluated": true
+            }
+          }
+        ],
+        "executionId": "47620938973:1",
+        "judgeModel": "claude-haiku-4.5",
+        "model": "gpt-6-astra",
+        "date": 1796587796189
       }
     ]
   },
-  "lastUpdate": 1796530552792,
+  "lastUpdate": 1796587796189,
   "schemaVersion": 2
 }
