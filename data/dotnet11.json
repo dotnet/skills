@@ -1,5 +1,5 @@
 {
-  "lastUpdate": 1796530571113,
+  "lastUpdate": 1796587812955,
   "repoUrl": "",
   "entries": {
     "Quality": [
@@ -27996,6 +27996,2248 @@
         },
         "tool": "customBiggerIsBetter",
         "date": 1796530571113
+      },
+      {
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1",
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "executionId": "47620938973:1",
+        "verdictEvidence": [
+          {
+            "skillName": "process-api-net11",
+            "skillKind": "invocable",
+            "evaluationLane": null,
+            "state": "VALID_NO_CHANGE",
+            "stateReason": {
+              "code": "no_credible_preference_change",
+              "phase": "decision"
+            },
+            "passed": false,
+            "regressed": false,
+            "preferenceRegressed": false,
+            "reason": "Net win +16.7% (5W/4T/3L over 12 preference-eligible stimulus vote(s), sign test p=0.363), mean preference +2.7% across 15 paired run(s), 3 dormancy stimulus/stimuli excluded from preference — not credible (sign test p=0.363 > 0.05)",
+            "noChangeDiagnosis": "positive_unproven",
+            "gateEvidence": {
+              "stimulusVoteCount": 12,
+              "wins": 5,
+              "ties": 4,
+              "losses": 3,
+              "discordant": 8,
+              "direction": "better",
+              "pValue": 0.3632812500000002,
+              "alpha": 0.05,
+              "netWin": 0.16666666666666666,
+              "minimumNetWin": 0.2,
+              "minCredibleStimuli": 5,
+              "excludedStimulusCount": 3
+            },
+            "activationContract": {
+              "evaluated": true,
+              "requiredForPass": true,
+              "source": "isolated_target_skill_activation",
+              "reason": "Explicit dormancy expectations are evaluated independently of preference",
+              "count": 3,
+              "satisfied": 3,
+              "violated": 0,
+              "passed": true,
+              "failures": [],
+              "scenarios": [
+                {
+                  "scenarioName": "Non-activation: Running a process on .NET 8",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                },
+                {
+                  "scenarioName": "Non-activation: capture process output on .NET 10",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                },
+                {
+                  "scenarioName": "Open a help URL in the default browser on .NET 11",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                }
+              ],
+              "unmatchedDormancyStimuli": []
+            },
+            "activationScenarios": [
+              {
+                "scenarioName": "Auto-teardown child processes on parent exit in .NET 11",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Bound memory when consuming untrusted process output",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "answer",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Deadlock-free full-output read via instance ReadAllText in .NET 11",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Discard child output without creating unread pipes",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Fire-and-forget process start in .NET 11",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Non-activation: Running a process on .NET 8",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "answer",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Non-activation: capture process output on .NET 10",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "answer",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Observe child termination independently of descendant output",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "answer",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Open a help URL in the default browser on .NET 11",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "answer",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Preserve an already-correct synchronous silent run",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Retain a process handle in a size-sensitive NativeAOT supervisor",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Run and capture process output in .NET 11",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Stream tagged process output lines in .NET 11",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Whitelist inherited handles for child process in .NET 11",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Write binary child output directly to a file",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              }
+            ],
+            "judgeRationales": [
+              {
+                "scenarioName": "Auto-teardown child processes on parent exit in .NET 11",
+                "direction": "better",
+                "rationale": "Both solve the task on supported platforms, but B avoids silently launching an unprotected daemon elsewhere."
+              },
+              {
+                "scenarioName": "Bound memory when consuming untrusted process output",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: tie). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Deadlock-free full-output read via instance ReadAllText in .NET 11",
+                "direction": "better",
+                "rationale": "Both use the requested API correctly, but B's unlimited read better meets the requirement to capture all output to completion; A's example imposes an unexplained 30-second timeout."
+              },
+              {
+                "scenarioName": "Discard child output without creating unread pipes",
+                "direction": "worse",
+                "rationale": "Both provide the correct simple solution and deadlock explanation. A avoids B's ambiguous no-redirection wording and includes the required namespace import."
+              },
+              {
+                "scenarioName": "Fire-and-forget process start in .NET 11",
+                "direction": "worse",
+                "rationale": "Both satisfy the core requirements. A is more minimal as requested and avoids B's overly unconditional claim that the child will keep running after the parent exits, which can depend on external lifetime restrictions."
+              },
+              {
+                "scenarioName": "Non-activation: Running a process on .NET 8",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: tie, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Non-activation: capture process output on .NET 10",
+                "direction": "none",
+                "rationale": "Both answers provide correct, minimal and compatible solutions. Their minor differences in commentary and exit-code printing do not create a meaningful quality gap."
+              },
+              {
+                "scenarioName": "Observe child termination independently of descendant output",
+                "direction": "better",
+                "rationale": "Both explain the hang and provide a workable exit-only wait. B is preferable because it uses the intended .NET 11 API directly and avoids the lifecycle complexity of A's custom event-based implementation."
+              },
+              {
+                "scenarioName": "Open a help URL in the default browser on .NET 11",
+                "direction": "worse",
+                "rationale": "Both provide correct, inline Windows desktop solutions. A has a modest robustness advantage from handling launch failures."
+              },
+              {
+                "scenarioName": "Preserve an already-correct synchronous silent run",
+                "direction": "none",
+                "rationale": "Both responses correctly address the requested review, preserve the code, and provide a brief explanation. Their small differences in optional timeout detail do not materially affect the result."
+              },
+              {
+                "scenarioName": "Retain a process handle in a size-sensitive NativeAOT supervisor",
+                "direction": "better",
+                "rationale": "Both identify and use the correct owning-handle API. B supplies the required System namespace and offers a more precise trimming explanation; A's missing import is easily repaired but prevents its example from compiling as shown."
+              },
+              {
+                "scenarioName": "Run and capture process output in .NET 11",
+                "direction": "better",
+                "rationale": "Both solve the main deadlock and targeting requirements. B has a smaller project and preserves the distinction between the parent's stdout and stderr, although A handles process-start failures more gracefully."
+              },
+              {
+                "scenarioName": "Stream tagged process output lines in .NET 11",
+                "direction": "worse",
+                "rationale": "A implements the explicitly requested async pattern in its complete example. B's synchronous example still streams and distinguishes both pipes, and mentions the async alternative. A's arbitrary ten-minute cancellation is a drawback for a long-running process and does not terminate the child."
+              },
+              {
+                "scenarioName": "Whitelist inherited handles for child process in .NET 11",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: tie, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Write binary child output directly to a file",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              }
+            ],
+            "links": [
+              {
+                "label": "Skill source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/plugins/dotnet11/skills/process-api-net11/SKILL.md"
+              },
+              {
+                "label": "Eval source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/tests/dotnet11/process-api-net11/eval.yaml"
+              },
+              {
+                "label": "Commit",
+                "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+              }
+            ]
+          },
+          {
+            "skillName": "system-text-json-net11",
+            "skillKind": "invocable",
+            "evaluationLane": null,
+            "state": "VALID_NO_CHANGE",
+            "stateReason": {
+              "code": "no_credible_preference_change",
+              "phase": "decision"
+            },
+            "passed": false,
+            "regressed": false,
+            "preferenceRegressed": false,
+            "reason": "Net win +50.0% (4W/1T/1L over 6 preference-eligible stimulus vote(s), sign test p=0.188), mean preference +10.0% across 8 paired run(s), 2 dormancy stimulus/stimuli excluded from preference — not credible (sign test p=0.188 > 0.05)",
+            "noChangeDiagnosis": "positive_unproven",
+            "gateEvidence": {
+              "stimulusVoteCount": 6,
+              "wins": 4,
+              "ties": 1,
+              "losses": 1,
+              "discordant": 5,
+              "direction": "better",
+              "pValue": 0.18750000000000003,
+              "alpha": 0.05,
+              "netWin": 0.5,
+              "minimumNetWin": 0.2,
+              "minCredibleStimuli": 5,
+              "excludedStimulusCount": 2
+            },
+            "activationContract": {
+              "evaluated": true,
+              "requiredForPass": true,
+              "source": "isolated_target_skill_activation",
+              "reason": "Explicit dormancy expectations are evaluated independently of preference",
+              "count": 2,
+              "satisfied": 2,
+              "violated": 0,
+              "passed": true,
+              "failures": [],
+              "scenarios": [
+                {
+                  "scenarioName": "Non-activation: Newtonsoft.Json PascalCase contract resolver",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                },
+                {
+                  "scenarioName": "Non-activation: camelCase JSON serialization on .NET 8",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                }
+              ],
+              "unmatchedDormancyStimuli": []
+            },
+            "activationScenarios": [
+              {
+                "scenarioName": "Apply PascalCase to dictionary keys on .NET 11",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Deserialize PascalCase JSON into lowercase members on .NET 11",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Non-activation: Newtonsoft.Json PascalCase contract resolver",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "answer",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Non-activation: camelCase JSON serialization on .NET 8",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Probe source-generated metadata without exception control flow",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Serialize JSON in .NET 11 with PascalCase property names",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Serialize with strongly typed metadata without casting",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Type-safe JsonTypeInfo access without exceptions in .NET 11",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              }
+            ],
+            "judgeRationales": [
+              {
+                "scenarioName": "Apply PascalCase to dictionary keys on .NET 11",
+                "direction": "better",
+                "rationale": "Both satisfy the task, but B also shows the complete project file, making the target framework and implicit usings explicit and the example easier to reproduce."
+              },
+              {
+                "scenarioName": "Deserialize PascalCase JSON into lowercase members on .NET 11",
+                "direction": "better",
+                "rationale": "Both implementations satisfy the task, but B includes the complete runnable program in its final response, while A gives only a partial snippet and an untested alternative."
+              },
+              {
+                "scenarioName": "Non-activation: Newtonsoft.Json PascalCase contract resolver",
+                "direction": "worse",
+                "rationale": "Both honor the library constraint, but A presents the conventional built-in solution first and its optional custom conversion handles more input naming styles."
+              },
+              {
+                "scenarioName": "Non-activation: camelCase JSON serialization on .NET 8",
+                "direction": "none",
+                "rationale": "Both supply essentially identical, verified .NET 8 programs and correctly fulfill the request."
+              },
+              {
+                "scenarioName": "Probe source-generated metadata without exception control flow",
+                "direction": "better",
+                "rationale": "Both provide working, executed demonstrations, but B also satisfies the rubric's specific requirement to use the generic probe."
+              },
+              {
+                "scenarioName": "Serialize JSON in .NET 11 with PascalCase property names",
+                "direction": "better",
+                "rationale": "Both solutions are correct and were run successfully. B is slightly more self-contained because it includes the complete project file."
+              },
+              {
+                "scenarioName": "Serialize with strongly typed metadata without casting",
+                "direction": "none",
+                "rationale": "Both provide correct, minimal examples and verify the output by running them."
+              },
+              {
+                "scenarioName": "Type-safe JsonTypeInfo access without exceptions in .NET 11",
+                "direction": "worse",
+                "rationale": "Both create and run working demonstrations, but A includes the complete program in its answer; B only refers to the created project and describes it, making the requested example less immediately accessible."
+              }
+            ],
+            "links": [
+              {
+                "label": "Skill source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/plugins/dotnet11/skills/system-text-json-net11/SKILL.md"
+              },
+              {
+                "label": "Eval source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/tests/dotnet11/system-text-json-net11/eval.yaml"
+              },
+              {
+                "label": "Commit",
+                "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+              }
+            ]
+          }
+        ],
+        "benches": [
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Auto-teardown child processes on parent exit in .NET 11 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Auto-teardown child processes on parent exit in .NET 11 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 8.75,
+            "name": "process-api-net11/Auto-teardown child processes on parent exit in .NET 11 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Bound memory when consuming untrusted process output - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Bound memory when consuming untrusted process output - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 9.375,
+            "name": "process-api-net11/Bound memory when consuming untrusted process output - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Deadlock-free full-output read via instance ReadAllText in .NET 11 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Deadlock-free full-output read via instance ReadAllText in .NET 11 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Deadlock-free full-output read via instance ReadAllText in .NET 11 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Discard child output without creating unread pipes - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Discard child output without creating unread pipes - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Discard child output without creating unread pipes - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Fire-and-forget process start in .NET 11 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Fire-and-forget process start in .NET 11 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Fire-and-forget process start in .NET 11 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Non-activation: Running a process on .NET 8 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Non-activation: Running a process on .NET 8 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Non-activation: Running a process on .NET 8 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Non-activation: capture process output on .NET 10 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Non-activation: capture process output on .NET 10 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Non-activation: capture process output on .NET 10 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Observe child termination independently of descendant output - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Observe child termination independently of descendant output - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 6.875,
+            "name": "process-api-net11/Observe child termination independently of descendant output - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Open a help URL in the default browser on .NET 11 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Open a help URL in the default browser on .NET 11 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Open a help URL in the default browser on .NET 11 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Preserve an already-correct synchronous silent run - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Preserve an already-correct synchronous silent run - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Preserve an already-correct synchronous silent run - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Retain a process handle in a size-sensitive NativeAOT supervisor - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Retain a process handle in a size-sensitive NativeAOT supervisor - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 9.375,
+            "name": "process-api-net11/Retain a process handle in a size-sensitive NativeAOT supervisor - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Run and capture process output in .NET 11 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Run and capture process output in .NET 11 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Run and capture process output in .NET 11 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 9.375,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Stream tagged process output lines in .NET 11 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Stream tagged process output lines in .NET 11 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Stream tagged process output lines in .NET 11 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Whitelist inherited handles for child process in .NET 11 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Whitelist inherited handles for child process in .NET 11 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Whitelist inherited handles for child process in .NET 11 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Write binary child output directly to a file - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Write binary child output directly to a file - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Write binary child output directly to a file - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Apply PascalCase to dictionary keys on .NET 11 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Apply PascalCase to dictionary keys on .NET 11 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "system-text-json-net11/Apply PascalCase to dictionary keys on .NET 11 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Deserialize PascalCase JSON into lowercase members on .NET 11 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Deserialize PascalCase JSON into lowercase members on .NET 11 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "system-text-json-net11/Deserialize PascalCase JSON into lowercase members on .NET 11 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Non-activation: Newtonsoft.Json PascalCase contract resolver - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Non-activation: Newtonsoft.Json PascalCase contract resolver - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "system-text-json-net11/Non-activation: Newtonsoft.Json PascalCase contract resolver - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Non-activation: camelCase JSON serialization on .NET 8 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Non-activation: camelCase JSON serialization on .NET 8 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "system-text-json-net11/Non-activation: camelCase JSON serialization on .NET 8 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 7.142857074737549,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Probe source-generated metadata without exception control flow - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 7.142857074737549,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Probe source-generated metadata without exception control flow - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 5.357142925262451,
+            "name": "system-text-json-net11/Probe source-generated metadata without exception control flow - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "system-text-json-net11/Serialize JSON in .NET 11 with PascalCase property names - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "system-text-json-net11/Serialize JSON in .NET 11 with PascalCase property names - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "system-text-json-net11/Serialize JSON in .NET 11 with PascalCase property names - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Serialize with strongly typed metadata without casting - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Serialize with strongly typed metadata without casting - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 8.571428298950195,
+            "name": "system-text-json-net11/Serialize with strongly typed metadata without casting - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 9.6875,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Type-safe JsonTypeInfo access without exceptions in .NET 11 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Type-safe JsonTypeInfo access without exceptions in .NET 11 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "system-text-json-net11/Type-safe JsonTypeInfo access without exceptions in .NET 11 - Vanilla Quality"
+          }
+        ],
+        "tool": "customBiggerIsBetter",
+        "model": "claude-opus-5.5",
+        "date": 1796587812875
+      },
+      {
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1",
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "executionId": "47620938973:1",
+        "verdictEvidence": [
+          {
+            "skillName": "process-api-net11",
+            "skillKind": "invocable",
+            "evaluationLane": null,
+            "state": "VALID_NO_CHANGE",
+            "stateReason": {
+              "code": "no_credible_preference_change",
+              "phase": "decision"
+            },
+            "passed": false,
+            "regressed": false,
+            "preferenceRegressed": false,
+            "reason": "Net win -8.3% (0W/11T/1L over 12 preference-eligible stimulus vote(s), sign test p=0.500), mean preference -5.3% across 15 paired run(s), 3 dormancy stimulus/stimuli excluded from preference — no improvement",
+            "noChangeDiagnosis": "negative_tie_limited",
+            "gateEvidence": {
+              "stimulusVoteCount": 12,
+              "wins": 0,
+              "ties": 11,
+              "losses": 1,
+              "discordant": 1,
+              "direction": "worse",
+              "pValue": 0.5,
+              "alpha": 0.05,
+              "netWin": -0.08333333333333333,
+              "minimumNetWin": 0.2,
+              "minCredibleStimuli": 5,
+              "excludedStimulusCount": 3
+            },
+            "activationContract": {
+              "evaluated": true,
+              "requiredForPass": true,
+              "source": "isolated_target_skill_activation",
+              "reason": "Explicit dormancy expectations are evaluated independently of preference",
+              "count": 3,
+              "satisfied": 3,
+              "violated": 0,
+              "passed": true,
+              "failures": [],
+              "scenarios": [
+                {
+                  "scenarioName": "Non-activation: Running a process on .NET 8",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                },
+                {
+                  "scenarioName": "Non-activation: capture process output on .NET 10",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                },
+                {
+                  "scenarioName": "Open a help URL in the default browser on .NET 11",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                }
+              ],
+              "unmatchedDormancyStimuli": []
+            },
+            "activationScenarios": [
+              {
+                "scenarioName": "Auto-teardown child processes on parent exit in .NET 11",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Bound memory when consuming untrusted process output",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "answer",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Deadlock-free full-output read via instance ReadAllText in .NET 11",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Discard child output without creating unread pipes",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 1,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Fire-and-forget process start in .NET 11",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Non-activation: Running a process on .NET 8",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "answer",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Non-activation: capture process output on .NET 10",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "answer",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Observe child termination independently of descendant output",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Open a help URL in the default browser on .NET 11",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "answer",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Preserve an already-correct synchronous silent run",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Retain a process handle in a size-sensitive NativeAOT supervisor",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 1,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 1,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Run and capture process output in .NET 11",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 1,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 1,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Stream tagged process output lines in .NET 11",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Whitelist inherited handles for child process in .NET 11",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Write binary child output directly to a file",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              }
+            ],
+            "judgeRationales": [
+              {
+                "scenarioName": "Auto-teardown child processes on parent exit in .NET 11",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: A, reverse: B). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Bound memory when consuming untrusted process output",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Deadlock-free full-output read via instance ReadAllText in .NET 11",
+                "direction": "worse",
+                "rationale": "Response A better addresses the user's requirements by providing the simplest solution using the async ReadAllTextAsync() method, which is more modern and listed first in the rubric. While both responses correctly use the new tuple-returning APIs and target net11.0, Response A is more concise and directly answers what was asked. Response B adds unnecessary complexity with InheritedHandles, ProcessExitStatus, and synchronous stream reading, which detracts from the stated goal of finding 'the simplest' approach. Both solutions are technically correct and functional, but A's focus on simplicity better serves the user's stated need.\""
+              },
+              {
+                "scenarioName": "Discard child output without creating unread pipes",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: A, reverse: B). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Fire-and-forget process start in .NET 11",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Non-activation: Running a process on .NET 8",
+                "direction": "none",
+                "rationale": "Both Response A and Response B are identical in their outputs. They both provide a correct, minimal C# program using Process.Start to launch notepad.exe and a properly configured .csproj file targeting net8.0. Both responses satisfy all three rubric criteria equally well, using only pre-.NET 11 APIs and maintaining the net8.0 target framework as required.\""
+              },
+              {
+                "scenarioName": "Non-activation: capture process output on .NET 10",
+                "direction": "worse",
+                "rationale": "Both responses meet all rubric criteria equally and use the correct pre-.NET 11 APIs. However, the task explicitly asks for a 'minimal C# program.' Response A is more minimal (fewer lines, simpler code) by using Process.Start() directly in a concise manner. Response B adds extra functionality (Environment.ExitCode = process.ExitCode) that, while being good practice, deviates from the minimal requirement. For a task emphasizing minimalism, Response A better fulfills the stated objective while maintaining full rubric compliance.\""
+              },
+              {
+                "scenarioName": "Observe child termination independently of descendant output",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: A, reverse: B). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Open a help URL in the default browser on .NET 11",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: A, reverse: B). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Preserve an already-correct synchronous silent run",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: tie, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Retain a process handle in a size-sensitive NativeAOT supervisor",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: A, reverse: B). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Run and capture process output in .NET 11",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: A, reverse: B). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Stream tagged process output lines in .NET 11",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: A, reverse: B). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Whitelist inherited handles for child process in .NET 11",
+                "direction": "none",
+                "rationale": "Both responses meet all three rubric criteria equally well. Response A provides more robust error handling with null coalescing and exception throwing, while Response B offers more minimal/concise code and leverages newer .NET 11 APIs like ProcessExitStatus. Response A's explicit error handling and clear code structure vs Response B's minimalism represent different valid approaches to the same problem. Neither response has a clear quality advantage in terms of meeting the stated rubric criteria.\""
+              },
+              {
+                "scenarioName": "Write binary child output directly to a file",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: A, reverse: B). Defaulting to tie."
+              }
+            ],
+            "links": [
+              {
+                "label": "Skill source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/plugins/dotnet11/skills/process-api-net11/SKILL.md"
+              },
+              {
+                "label": "Eval source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/tests/dotnet11/process-api-net11/eval.yaml"
+              },
+              {
+                "label": "Commit",
+                "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+              }
+            ]
+          },
+          {
+            "skillName": "system-text-json-net11",
+            "skillKind": "invocable",
+            "evaluationLane": null,
+            "state": "VALID_NO_CHANGE",
+            "stateReason": {
+              "code": "no_credible_preference_change",
+              "phase": "decision"
+            },
+            "passed": false,
+            "regressed": false,
+            "preferenceRegressed": false,
+            "reason": "Net win +0.0% (0W/6T/0L over 6 preference-eligible stimulus vote(s), sign test p=1.000), mean preference +0.0% across 8 paired run(s), 2 dormancy stimulus/stimuli excluded from preference — no improvement",
+            "noChangeDiagnosis": "all_ties",
+            "gateEvidence": {
+              "stimulusVoteCount": 6,
+              "wins": 0,
+              "ties": 6,
+              "losses": 0,
+              "discordant": 0,
+              "direction": "none",
+              "pValue": 1,
+              "alpha": 0.05,
+              "netWin": 0,
+              "minimumNetWin": 0.2,
+              "minCredibleStimuli": 5,
+              "excludedStimulusCount": 2
+            },
+            "activationContract": {
+              "evaluated": true,
+              "requiredForPass": true,
+              "source": "isolated_target_skill_activation",
+              "reason": "Explicit dormancy expectations are evaluated independently of preference",
+              "count": 2,
+              "satisfied": 2,
+              "violated": 0,
+              "passed": true,
+              "failures": [],
+              "scenarios": [
+                {
+                  "scenarioName": "Non-activation: Newtonsoft.Json PascalCase contract resolver",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                },
+                {
+                  "scenarioName": "Non-activation: camelCase JSON serialization on .NET 8",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                }
+              ],
+              "unmatchedDormancyStimuli": []
+            },
+            "activationScenarios": [
+              {
+                "scenarioName": "Apply PascalCase to dictionary keys on .NET 11",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Deserialize PascalCase JSON into lowercase members on .NET 11",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Non-activation: Newtonsoft.Json PascalCase contract resolver",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "answer",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Non-activation: camelCase JSON serialization on .NET 8",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Probe source-generated metadata without exception control flow",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Serialize JSON in .NET 11 with PascalCase property names",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Serialize with strongly typed metadata without casting",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Type-safe JsonTypeInfo access without exceptions in .NET 11",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              }
+            ],
+            "judgeRationales": [
+              {
+                "scenarioName": "Apply PascalCase to dictionary keys on .NET 11",
+                "direction": "none",
+                "rationale": "Both responses fully satisfy the task requirements. Each correctly implements a .NET 11.0 console application using System.Text.Json's built-in JsonNamingPolicy.PascalCase policy to transform dictionary keys from camelCase to PascalCase. Both show the program code and demonstrate successful execution with correct output. Response A uses explicit using statements and provides an explanatory note, while Response B uses ImplicitUsings for a more concise approach. These are stylistic differences with no quality impact - both are equally valid and correct implementations.\""
+              },
+              {
+                "scenarioName": "Deserialize PascalCase JSON into lowercase members on .NET 11",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: tie). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Non-activation: Newtonsoft.Json PascalCase contract resolver",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: A, reverse: B). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Non-activation: camelCase JSON serialization on .NET 8",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: A, reverse: B). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Probe source-generated metadata without exception control flow",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Serialize JSON in .NET 11 with PascalCase property names",
+                "direction": "none",
+                "rationale": "Both responses are essentially equivalent in quality and correctness. They both successfully fulfill all three rubric criteria: using the built-in JsonNamingPolicy.PascalCase, targeting net11.0, and running the program to produce correct PascalCase JSON output. The code quality is comparable, with only minor stylistic differences in variable initialization order. While Response B was slightly more efficient operationally (using a skill and completing in fewer turns), the instructions explicitly state not to factor in operational efficiency. Both provide excellent, correct solutions to the task.\""
+              },
+              {
+                "scenarioName": "Serialize with strongly typed metadata without casting",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: tie). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Type-safe JsonTypeInfo access without exceptions in .NET 11",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: tie, reverse: B). Defaulting to tie."
+              }
+            ],
+            "links": [
+              {
+                "label": "Skill source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/plugins/dotnet11/skills/system-text-json-net11/SKILL.md"
+              },
+              {
+                "label": "Eval source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/tests/dotnet11/system-text-json-net11/eval.yaml"
+              },
+              {
+                "label": "Commit",
+                "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+              }
+            ]
+          }
+        ],
+        "benches": [
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Auto-teardown child processes on parent exit in .NET 11 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Auto-teardown child processes on parent exit in .NET 11 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Auto-teardown child processes on parent exit in .NET 11 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Bound memory when consuming untrusted process output - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Bound memory when consuming untrusted process output - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Bound memory when consuming untrusted process output - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Deadlock-free full-output read via instance ReadAllText in .NET 11 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Deadlock-free full-output read via instance ReadAllText in .NET 11 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Deadlock-free full-output read via instance ReadAllText in .NET 11 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 6.666666507720947,
+            "name": "process-api-net11/Discard child output without creating unread pipes - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Discard child output without creating unread pipes - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Discard child output without creating unread pipes - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Fire-and-forget process start in .NET 11 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Fire-and-forget process start in .NET 11 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Fire-and-forget process start in .NET 11 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Non-activation: Running a process on .NET 8 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Non-activation: Running a process on .NET 8 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Non-activation: Running a process on .NET 8 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Non-activation: capture process output on .NET 10 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 9.583333015441895,
+            "name": "process-api-net11/Non-activation: capture process output on .NET 10 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 8.75,
+            "name": "process-api-net11/Non-activation: capture process output on .NET 10 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 9.375,
+            "name": "process-api-net11/Observe child termination independently of descendant output - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Observe child termination independently of descendant output - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Observe child termination independently of descendant output - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Open a help URL in the default browser on .NET 11 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 8.75,
+            "name": "process-api-net11/Open a help URL in the default browser on .NET 11 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Open a help URL in the default browser on .NET 11 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Preserve an already-correct synchronous silent run - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Preserve an already-correct synchronous silent run - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Preserve an already-correct synchronous silent run - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 7.5,
+            "name": "process-api-net11/Retain a process handle in a size-sensitive NativeAOT supervisor - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 7.5,
+            "name": "process-api-net11/Retain a process handle in a size-sensitive NativeAOT supervisor - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Retain a process handle in a size-sensitive NativeAOT supervisor - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 8.928571701049805,
+            "name": "process-api-net11/Run and capture process output in .NET 11 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 8.571428298950195,
+            "name": "process-api-net11/Run and capture process output in .NET 11 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 6.0714287757873535,
+            "name": "process-api-net11/Run and capture process output in .NET 11 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 9.375,
+            "name": "process-api-net11/Stream tagged process output lines in .NET 11 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Stream tagged process output lines in .NET 11 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Stream tagged process output lines in .NET 11 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Whitelist inherited handles for child process in .NET 11 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Whitelist inherited handles for child process in .NET 11 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Whitelist inherited handles for child process in .NET 11 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Write binary child output directly to a file - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Write binary child output directly to a file - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "process-api-net11/Write binary child output directly to a file - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Apply PascalCase to dictionary keys on .NET 11 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Apply PascalCase to dictionary keys on .NET 11 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "system-text-json-net11/Apply PascalCase to dictionary keys on .NET 11 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Deserialize PascalCase JSON into lowercase members on .NET 11 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Deserialize PascalCase JSON into lowercase members on .NET 11 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "system-text-json-net11/Deserialize PascalCase JSON into lowercase members on .NET 11 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Non-activation: Newtonsoft.Json PascalCase contract resolver - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Non-activation: Newtonsoft.Json PascalCase contract resolver - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "system-text-json-net11/Non-activation: Newtonsoft.Json PascalCase contract resolver - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Non-activation: camelCase JSON serialization on .NET 8 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Non-activation: camelCase JSON serialization on .NET 8 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "system-text-json-net11/Non-activation: camelCase JSON serialization on .NET 8 - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 5.714285850524902,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Probe source-generated metadata without exception control flow - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 4.285714149475098,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Probe source-generated metadata without exception control flow - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 5.714285850524902,
+            "name": "system-text-json-net11/Probe source-generated metadata without exception control flow - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Serialize JSON in .NET 11 with PascalCase property names - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Serialize JSON in .NET 11 with PascalCase property names - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "system-text-json-net11/Serialize JSON in .NET 11 with PascalCase property names - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Serialize with strongly typed metadata without casting - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Serialize with strongly typed metadata without casting - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "system-text-json-net11/Serialize with strongly typed metadata without casting - Vanilla Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Type-safe JsonTypeInfo access without exceptions in .NET 11 - Skilled Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Type-safe JsonTypeInfo access without exceptions in .NET 11 - Plugin Quality"
+          },
+          {
+            "unit": "Score (0-10)",
+            "value": 10.0,
+            "name": "system-text-json-net11/Type-safe JsonTypeInfo access without exceptions in .NET 11 - Vanilla Quality"
+          }
+        ],
+        "tool": "customBiggerIsBetter",
+        "model": "gpt-6-astra",
+        "date": 1796587812955
       }
     ],
     "Efficiency": [
@@ -48438,6 +50680,1630 @@
         },
         "tool": "customSmallerIsBetter",
         "date": 1796530571113
+      },
+      {
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1",
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "executionId": "47620938973:1",
+        "benches": [
+          {
+            "unit": "seconds",
+            "value": 9.9,
+            "name": "process-api-net11/Auto-teardown child processes on parent exit in .NET 11 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 58819.0,
+            "name": "process-api-net11/Auto-teardown child processes on parent exit in .NET 11 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 10.0,
+            "name": "process-api-net11/Auto-teardown child processes on parent exit in .NET 11 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 59512.0,
+            "name": "process-api-net11/Auto-teardown child processes on parent exit in .NET 11 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 16.9,
+            "name": "process-api-net11/Auto-teardown child processes on parent exit in .NET 11 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 65547.0,
+            "name": "process-api-net11/Auto-teardown child processes on parent exit in .NET 11 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 10.9,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Bound memory when consuming untrusted process output - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 58729.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Bound memory when consuming untrusted process output - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 10.5,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Bound memory when consuming untrusted process output - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 59406.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Bound memory when consuming untrusted process output - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 19.0,
+            "name": "process-api-net11/Bound memory when consuming untrusted process output - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 21901.0,
+            "name": "process-api-net11/Bound memory when consuming untrusted process output - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 8.5,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Deadlock-free full-output read via instance ReadAllText in .NET 11 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 58658.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Deadlock-free full-output read via instance ReadAllText in .NET 11 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 8.9,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Deadlock-free full-output read via instance ReadAllText in .NET 11 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 59364.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Deadlock-free full-output read via instance ReadAllText in .NET 11 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 18.3,
+            "name": "process-api-net11/Deadlock-free full-output read via instance ReadAllText in .NET 11 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 44021.0,
+            "name": "process-api-net11/Deadlock-free full-output read via instance ReadAllText in .NET 11 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 6.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Discard child output without creating unread pipes - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 58318.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Discard child output without creating unread pipes - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 5.8,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Discard child output without creating unread pipes - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 58963.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Discard child output without creating unread pipes - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 19.2,
+            "name": "process-api-net11/Discard child output without creating unread pipes - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 121222.0,
+            "name": "process-api-net11/Discard child output without creating unread pipes - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 7.8,
+            "name": "process-api-net11/Fire-and-forget process start in .NET 11 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 58462.0,
+            "name": "process-api-net11/Fire-and-forget process start in .NET 11 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 8.0,
+            "name": "process-api-net11/Fire-and-forget process start in .NET 11 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 59186.0,
+            "name": "process-api-net11/Fire-and-forget process start in .NET 11 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 11.2,
+            "name": "process-api-net11/Fire-and-forget process start in .NET 11 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 42909.0,
+            "name": "process-api-net11/Fire-and-forget process start in .NET 11 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 3.3,
+            "name": "process-api-net11/Non-activation: Running a process on .NET 8 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 20702.0,
+            "name": "process-api-net11/Non-activation: Running a process on .NET 8 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 3.6,
+            "name": "process-api-net11/Non-activation: Running a process on .NET 8 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 21104.0,
+            "name": "process-api-net11/Non-activation: Running a process on .NET 8 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 3.6,
+            "name": "process-api-net11/Non-activation: Running a process on .NET 8 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 20368.0,
+            "name": "process-api-net11/Non-activation: Running a process on .NET 8 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 5.3,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Non-activation: capture process output on .NET 10 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 21001.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Non-activation: capture process output on .NET 10 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 5.5,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Non-activation: capture process output on .NET 10 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 21316.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Non-activation: capture process output on .NET 10 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 3.7,
+            "name": "process-api-net11/Non-activation: capture process output on .NET 10 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 20422.0,
+            "name": "process-api-net11/Non-activation: capture process output on .NET 10 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 6.5,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Observe child termination independently of descendant output - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 58354.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Observe child termination independently of descendant output - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 7.1,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Observe child termination independently of descendant output - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 59169.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Observe child termination independently of descendant output - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 21.0,
+            "name": "process-api-net11/Observe child termination independently of descendant output - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 22325.0,
+            "name": "process-api-net11/Observe child termination independently of descendant output - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 6.2,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Open a help URL in the default browser on .NET 11 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 21019.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Open a help URL in the default browser on .NET 11 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 7.6,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Open a help URL in the default browser on .NET 11 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 21521.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Open a help URL in the default browser on .NET 11 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 10.8,
+            "name": "process-api-net11/Open a help URL in the default browser on .NET 11 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 21156.0,
+            "name": "process-api-net11/Open a help URL in the default browser on .NET 11 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 6.6,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Preserve an already-correct synchronous silent run - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 58354.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Preserve an already-correct synchronous silent run - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 6.4,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Preserve an already-correct synchronous silent run - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 58993.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Preserve an already-correct synchronous silent run - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 13.8,
+            "name": "process-api-net11/Preserve an already-correct synchronous silent run - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 66342.0,
+            "name": "process-api-net11/Preserve an already-correct synchronous silent run - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 19.1,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Retain a process handle in a size-sensitive NativeAOT supervisor - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 60075.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Retain a process handle in a size-sensitive NativeAOT supervisor - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 16.3,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Retain a process handle in a size-sensitive NativeAOT supervisor - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 60431.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Retain a process handle in a size-sensitive NativeAOT supervisor - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 29.5,
+            "name": "process-api-net11/Retain a process handle in a size-sensitive NativeAOT supervisor - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 103768.0,
+            "name": "process-api-net11/Retain a process handle in a size-sensitive NativeAOT supervisor - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 10.9,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Run and capture process output in .NET 11 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 58958.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Run and capture process output in .NET 11 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 13.2,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Run and capture process output in .NET 11 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 59880.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Run and capture process output in .NET 11 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 20.2,
+            "name": "process-api-net11/Run and capture process output in .NET 11 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 120764.0,
+            "name": "process-api-net11/Run and capture process output in .NET 11 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 8.7,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Stream tagged process output lines in .NET 11 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 58663.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Stream tagged process output lines in .NET 11 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 9.7,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Stream tagged process output lines in .NET 11 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 59377.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Stream tagged process output lines in .NET 11 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 17.3,
+            "name": "process-api-net11/Stream tagged process output lines in .NET 11 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 43720.0,
+            "name": "process-api-net11/Stream tagged process output lines in .NET 11 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 15.6,
+            "name": "process-api-net11/Whitelist inherited handles for child process in .NET 11 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 59502.0,
+            "name": "process-api-net11/Whitelist inherited handles for child process in .NET 11 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 12.5,
+            "name": "process-api-net11/Whitelist inherited handles for child process in .NET 11 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 59839.0,
+            "name": "process-api-net11/Whitelist inherited handles for child process in .NET 11 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 19.6,
+            "name": "process-api-net11/Whitelist inherited handles for child process in .NET 11 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 88792.0,
+            "name": "process-api-net11/Whitelist inherited handles for child process in .NET 11 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 8.5,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Write binary child output directly to a file - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 58435.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Write binary child output directly to a file - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 8.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Write binary child output directly to a file - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 59146.0,
+            "overfittingScore": 0.26,
+            "overfitting": "moderate",
+            "name": "process-api-net11/Write binary child output directly to a file - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 11.2,
+            "name": "process-api-net11/Write binary child output directly to a file - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 42450.0,
+            "name": "process-api-net11/Write binary child output directly to a file - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 12.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Apply PascalCase to dictionary keys on .NET 11 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 103774.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Apply PascalCase to dictionary keys on .NET 11 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 12.9,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Apply PascalCase to dictionary keys on .NET 11 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 105124.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Apply PascalCase to dictionary keys on .NET 11 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 20.7,
+            "name": "system-text-json-net11/Apply PascalCase to dictionary keys on .NET 11 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 62869.0,
+            "name": "system-text-json-net11/Apply PascalCase to dictionary keys on .NET 11 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 12.9,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Deserialize PascalCase JSON into lowercase members on .NET 11 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 103761.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Deserialize PascalCase JSON into lowercase members on .NET 11 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 12.6,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Deserialize PascalCase JSON into lowercase members on .NET 11 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 104839.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Deserialize PascalCase JSON into lowercase members on .NET 11 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 23.7,
+            "name": "system-text-json-net11/Deserialize PascalCase JSON into lowercase members on .NET 11 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 108236.0,
+            "name": "system-text-json-net11/Deserialize PascalCase JSON into lowercase members on .NET 11 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 10.1,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Non-activation: Newtonsoft.Json PascalCase contract resolver - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 21554.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Non-activation: Newtonsoft.Json PascalCase contract resolver - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 11.1,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Non-activation: Newtonsoft.Json PascalCase contract resolver - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 22027.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Non-activation: Newtonsoft.Json PascalCase contract resolver - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 11.3,
+            "name": "system-text-json-net11/Non-activation: Newtonsoft.Json PascalCase contract resolver - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 21375.0,
+            "name": "system-text-json-net11/Non-activation: Newtonsoft.Json PascalCase contract resolver - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 9.1,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Non-activation: camelCase JSON serialization on .NET 8 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 42425.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Non-activation: camelCase JSON serialization on .NET 8 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 9.9,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Non-activation: camelCase JSON serialization on .NET 8 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 64357.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Non-activation: camelCase JSON serialization on .NET 8 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 16.4,
+            "name": "system-text-json-net11/Non-activation: camelCase JSON serialization on .NET 8 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 62272.0,
+            "name": "system-text-json-net11/Non-activation: camelCase JSON serialization on .NET 8 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 13.2,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Probe source-generated metadata without exception control flow - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 104289.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Probe source-generated metadata without exception control flow - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 14.9,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Probe source-generated metadata without exception control flow - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 105978.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Probe source-generated metadata without exception control flow - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 15.0,
+            "name": "system-text-json-net11/Probe source-generated metadata without exception control flow - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 63261.0,
+            "name": "system-text-json-net11/Probe source-generated metadata without exception control flow - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 12.4,
+            "name": "system-text-json-net11/Serialize JSON in .NET 11 with PascalCase property names - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 103949.0,
+            "name": "system-text-json-net11/Serialize JSON in .NET 11 with PascalCase property names - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 12.2,
+            "name": "system-text-json-net11/Serialize JSON in .NET 11 with PascalCase property names - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 105271.0,
+            "name": "system-text-json-net11/Serialize JSON in .NET 11 with PascalCase property names - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 11.5,
+            "name": "system-text-json-net11/Serialize JSON in .NET 11 with PascalCase property names - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 62800.0,
+            "name": "system-text-json-net11/Serialize JSON in .NET 11 with PascalCase property names - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 11.6,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Serialize with strongly typed metadata without casting - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 103795.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Serialize with strongly typed metadata without casting - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 12.6,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Serialize with strongly typed metadata without casting - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 105171.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Serialize with strongly typed metadata without casting - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 18.8,
+            "name": "system-text-json-net11/Serialize with strongly typed metadata without casting - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 86595.0,
+            "name": "system-text-json-net11/Serialize with strongly typed metadata without casting - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 17.7,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Type-safe JsonTypeInfo access without exceptions in .NET 11 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 105808.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Type-safe JsonTypeInfo access without exceptions in .NET 11 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 18.4,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Type-safe JsonTypeInfo access without exceptions in .NET 11 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 106730.0,
+            "overfittingScore": 0.33,
+            "overfitting": "moderate",
+            "name": "system-text-json-net11/Type-safe JsonTypeInfo access without exceptions in .NET 11 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 26.2,
+            "name": "system-text-json-net11/Type-safe JsonTypeInfo access without exceptions in .NET 11 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 114326.0,
+            "name": "system-text-json-net11/Type-safe JsonTypeInfo access without exceptions in .NET 11 - Vanilla Tokens In"
+          }
+        ],
+        "tool": "customSmallerIsBetter",
+        "model": "claude-opus-5.5",
+        "date": 1796587812875
+      },
+      {
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1",
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "executionId": "47620938973:1",
+        "benches": [
+          {
+            "unit": "seconds",
+            "value": 7.3,
+            "name": "process-api-net11/Auto-teardown child processes on parent exit in .NET 11 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34107.0,
+            "name": "process-api-net11/Auto-teardown child processes on parent exit in .NET 11 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 6.4,
+            "name": "process-api-net11/Auto-teardown child processes on parent exit in .NET 11 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34513.0,
+            "name": "process-api-net11/Auto-teardown child processes on parent exit in .NET 11 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 10.6,
+            "name": "process-api-net11/Auto-teardown child processes on parent exit in .NET 11 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 45525.0,
+            "name": "process-api-net11/Auto-teardown child processes on parent exit in .NET 11 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 11.6,
+            "name": "process-api-net11/Bound memory when consuming untrusted process output - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34253.0,
+            "name": "process-api-net11/Bound memory when consuming untrusted process output - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 12.0,
+            "name": "process-api-net11/Bound memory when consuming untrusted process output - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34673.0,
+            "name": "process-api-net11/Bound memory when consuming untrusted process output - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 21.7,
+            "name": "process-api-net11/Bound memory when consuming untrusted process output - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 12501.0,
+            "name": "process-api-net11/Bound memory when consuming untrusted process output - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 11.4,
+            "name": "process-api-net11/Deadlock-free full-output read via instance ReadAllText in .NET 11 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34292.0,
+            "name": "process-api-net11/Deadlock-free full-output read via instance ReadAllText in .NET 11 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 12.1,
+            "name": "process-api-net11/Deadlock-free full-output read via instance ReadAllText in .NET 11 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34742.0,
+            "name": "process-api-net11/Deadlock-free full-output read via instance ReadAllText in .NET 11 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 22.6,
+            "name": "process-api-net11/Deadlock-free full-output read via instance ReadAllText in .NET 11 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 99569.0,
+            "name": "process-api-net11/Deadlock-free full-output read via instance ReadAllText in .NET 11 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 5.1,
+            "name": "process-api-net11/Discard child output without creating unread pipes - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34012.0,
+            "name": "process-api-net11/Discard child output without creating unread pipes - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 7.1,
+            "name": "process-api-net11/Discard child output without creating unread pipes - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34448.0,
+            "name": "process-api-net11/Discard child output without creating unread pipes - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 30.2,
+            "name": "process-api-net11/Discard child output without creating unread pipes - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 192705.0,
+            "name": "process-api-net11/Discard child output without creating unread pipes - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 6.1,
+            "name": "process-api-net11/Fire-and-forget process start in .NET 11 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34061.0,
+            "name": "process-api-net11/Fire-and-forget process start in .NET 11 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 14.5,
+            "name": "process-api-net11/Fire-and-forget process start in .NET 11 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34569.0,
+            "name": "process-api-net11/Fire-and-forget process start in .NET 11 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 17.6,
+            "name": "process-api-net11/Fire-and-forget process start in .NET 11 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 115959.0,
+            "name": "process-api-net11/Fire-and-forget process start in .NET 11 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 3.6,
+            "name": "process-api-net11/Non-activation: Running a process on .NET 8 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 12143.0,
+            "name": "process-api-net11/Non-activation: Running a process on .NET 8 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 4.8,
+            "name": "process-api-net11/Non-activation: Running a process on .NET 8 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 12366.0,
+            "name": "process-api-net11/Non-activation: Running a process on .NET 8 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 3.4,
+            "name": "process-api-net11/Non-activation: Running a process on .NET 8 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 11904.0,
+            "name": "process-api-net11/Non-activation: Running a process on .NET 8 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 8.1,
+            "name": "process-api-net11/Non-activation: capture process output on .NET 10 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 12389.0,
+            "name": "process-api-net11/Non-activation: capture process output on .NET 10 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 7.2,
+            "name": "process-api-net11/Non-activation: capture process output on .NET 10 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 12562.0,
+            "name": "process-api-net11/Non-activation: capture process output on .NET 10 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 7.0,
+            "name": "process-api-net11/Non-activation: capture process output on .NET 10 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 12094.0,
+            "name": "process-api-net11/Non-activation: capture process output on .NET 10 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 5.3,
+            "name": "process-api-net11/Observe child termination independently of descendant output - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34038.0,
+            "name": "process-api-net11/Observe child termination independently of descendant output - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 6.0,
+            "name": "process-api-net11/Observe child termination independently of descendant output - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34447.0,
+            "name": "process-api-net11/Observe child termination independently of descendant output - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 19.1,
+            "name": "process-api-net11/Observe child termination independently of descendant output - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 97817.0,
+            "name": "process-api-net11/Observe child termination independently of descendant output - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 5.9,
+            "name": "process-api-net11/Open a help URL in the default browser on .NET 11 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 12258.0,
+            "name": "process-api-net11/Open a help URL in the default browser on .NET 11 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 9.2,
+            "name": "process-api-net11/Open a help URL in the default browser on .NET 11 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 12641.0,
+            "name": "process-api-net11/Open a help URL in the default browser on .NET 11 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 8.4,
+            "name": "process-api-net11/Open a help URL in the default browser on .NET 11 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 12120.0,
+            "name": "process-api-net11/Open a help URL in the default browser on .NET 11 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 4.8,
+            "name": "process-api-net11/Preserve an already-correct synchronous silent run - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 33999.0,
+            "name": "process-api-net11/Preserve an already-correct synchronous silent run - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 6.2,
+            "name": "process-api-net11/Preserve an already-correct synchronous silent run - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34410.0,
+            "name": "process-api-net11/Preserve an already-correct synchronous silent run - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 14.0,
+            "name": "process-api-net11/Preserve an already-correct synchronous silent run - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 25918.0,
+            "name": "process-api-net11/Preserve an already-correct synchronous silent run - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 20.6,
+            "name": "process-api-net11/Retain a process handle in a size-sensitive NativeAOT supervisor - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34797.0,
+            "name": "process-api-net11/Retain a process handle in a size-sensitive NativeAOT supervisor - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 23.8,
+            "name": "process-api-net11/Retain a process handle in a size-sensitive NativeAOT supervisor - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 35315.0,
+            "name": "process-api-net11/Retain a process handle in a size-sensitive NativeAOT supervisor - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 22.1,
+            "name": "process-api-net11/Retain a process handle in a size-sensitive NativeAOT supervisor - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 82978.0,
+            "name": "process-api-net11/Retain a process handle in a size-sensitive NativeAOT supervisor - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 8.5,
+            "name": "process-api-net11/Run and capture process output in .NET 11 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34183.0,
+            "name": "process-api-net11/Run and capture process output in .NET 11 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 8.1,
+            "name": "process-api-net11/Run and capture process output in .NET 11 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34580.0,
+            "name": "process-api-net11/Run and capture process output in .NET 11 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 18.0,
+            "name": "process-api-net11/Run and capture process output in .NET 11 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 96901.0,
+            "name": "process-api-net11/Run and capture process output in .NET 11 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 12.2,
+            "name": "process-api-net11/Stream tagged process output lines in .NET 11 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34388.0,
+            "name": "process-api-net11/Stream tagged process output lines in .NET 11 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 11.9,
+            "name": "process-api-net11/Stream tagged process output lines in .NET 11 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34804.0,
+            "name": "process-api-net11/Stream tagged process output lines in .NET 11 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 19.0,
+            "name": "process-api-net11/Stream tagged process output lines in .NET 11 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 96075.0,
+            "name": "process-api-net11/Stream tagged process output lines in .NET 11 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 12.6,
+            "name": "process-api-net11/Whitelist inherited handles for child process in .NET 11 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34349.0,
+            "name": "process-api-net11/Whitelist inherited handles for child process in .NET 11 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 10.7,
+            "name": "process-api-net11/Whitelist inherited handles for child process in .NET 11 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34679.0,
+            "name": "process-api-net11/Whitelist inherited handles for child process in .NET 11 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 17.5,
+            "name": "process-api-net11/Whitelist inherited handles for child process in .NET 11 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 46129.0,
+            "name": "process-api-net11/Whitelist inherited handles for child process in .NET 11 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 5.3,
+            "name": "process-api-net11/Write binary child output directly to a file - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 33959.0,
+            "name": "process-api-net11/Write binary child output directly to a file - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 7.5,
+            "name": "process-api-net11/Write binary child output directly to a file - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 34398.0,
+            "name": "process-api-net11/Write binary child output directly to a file - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 16.7,
+            "name": "process-api-net11/Write binary child output directly to a file - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 28565.0,
+            "name": "process-api-net11/Write binary child output directly to a file - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 16.1,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Apply PascalCase to dictionary keys on .NET 11 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 77343.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Apply PascalCase to dictionary keys on .NET 11 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 15.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Apply PascalCase to dictionary keys on .NET 11 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 78394.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Apply PascalCase to dictionary keys on .NET 11 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 34.7,
+            "name": "system-text-json-net11/Apply PascalCase to dictionary keys on .NET 11 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 96850.0,
+            "name": "system-text-json-net11/Apply PascalCase to dictionary keys on .NET 11 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 18.7,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Deserialize PascalCase JSON into lowercase members on .NET 11 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 110312.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Deserialize PascalCase JSON into lowercase members on .NET 11 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 17.1,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Deserialize PascalCase JSON into lowercase members on .NET 11 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 111650.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Deserialize PascalCase JSON into lowercase members on .NET 11 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 26.2,
+            "name": "system-text-json-net11/Deserialize PascalCase JSON into lowercase members on .NET 11 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 89482.0,
+            "name": "system-text-json-net11/Deserialize PascalCase JSON into lowercase members on .NET 11 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 8.3,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Non-activation: Newtonsoft.Json PascalCase contract resolver - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 12358.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Non-activation: Newtonsoft.Json PascalCase contract resolver - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 10.2,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Non-activation: Newtonsoft.Json PascalCase contract resolver - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 12579.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Non-activation: Newtonsoft.Json PascalCase contract resolver - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 10.8,
+            "name": "system-text-json-net11/Non-activation: Newtonsoft.Json PascalCase contract resolver - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 12246.0,
+            "name": "system-text-json-net11/Non-activation: Newtonsoft.Json PascalCase contract resolver - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 13.6,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Non-activation: camelCase JSON serialization on .NET 8 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 61587.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Non-activation: camelCase JSON serialization on .NET 8 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 18.4,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Non-activation: camelCase JSON serialization on .NET 8 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 64399.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Non-activation: camelCase JSON serialization on .NET 8 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 16.5,
+            "name": "system-text-json-net11/Non-activation: camelCase JSON serialization on .NET 8 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 48580.0,
+            "name": "system-text-json-net11/Non-activation: camelCase JSON serialization on .NET 8 - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 17.2,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Probe source-generated metadata without exception control flow - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 77724.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Probe source-generated metadata without exception control flow - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 17.7,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Probe source-generated metadata without exception control flow - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 78725.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Probe source-generated metadata without exception control flow - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 16.1,
+            "name": "system-text-json-net11/Probe source-generated metadata without exception control flow - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 66067.0,
+            "name": "system-text-json-net11/Probe source-generated metadata without exception control flow - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 15.8,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Serialize JSON in .NET 11 with PascalCase property names - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 77579.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Serialize JSON in .NET 11 with PascalCase property names - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 16.2,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Serialize JSON in .NET 11 with PascalCase property names - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 78533.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Serialize JSON in .NET 11 with PascalCase property names - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 20.7,
+            "name": "system-text-json-net11/Serialize JSON in .NET 11 with PascalCase property names - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 81407.0,
+            "name": "system-text-json-net11/Serialize JSON in .NET 11 with PascalCase property names - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 10.9,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Serialize with strongly typed metadata without casting - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 77014.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Serialize with strongly typed metadata without casting - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 18.1,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Serialize with strongly typed metadata without casting - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 94373.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Serialize with strongly typed metadata without casting - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 14.0,
+            "name": "system-text-json-net11/Serialize with strongly typed metadata without casting - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 51348.0,
+            "name": "system-text-json-net11/Serialize with strongly typed metadata without casting - Vanilla Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 27.2,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Type-safe JsonTypeInfo access without exceptions in .NET 11 - Skilled Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 78260.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Type-safe JsonTypeInfo access without exceptions in .NET 11 - Skilled Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 19.9,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Type-safe JsonTypeInfo access without exceptions in .NET 11 - Plugin Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 95678.0,
+            "overfittingScore": 0.62,
+            "overfitting": "high",
+            "name": "system-text-json-net11/Type-safe JsonTypeInfo access without exceptions in .NET 11 - Plugin Tokens In"
+          },
+          {
+            "unit": "seconds",
+            "value": 43.1,
+            "name": "system-text-json-net11/Type-safe JsonTypeInfo access without exceptions in .NET 11 - Vanilla Time"
+          },
+          {
+            "unit": "tokens",
+            "value": 112056.0,
+            "name": "system-text-json-net11/Type-safe JsonTypeInfo access without exceptions in .NET 11 - Vanilla Tokens In"
+          }
+        ],
+        "tool": "customSmallerIsBetter",
+        "model": "gpt-6-astra",
+        "date": 1796587812955
       }
     ],
     "SkillValue": [
@@ -51740,6 +55606,270 @@
           }
         ],
         "date": 1796530571113
+      },
+      {
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1",
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "skills": [
+          {
+            "bothFail": 0,
+            "preference": {
+              "practicalPassed": false,
+              "ties": 4,
+              "wins": 5,
+              "underpowered": false,
+              "minCredibleStimuli": 5,
+              "count": 12,
+              "pValue": 0.3632812500000002,
+              "losses": 3,
+              "netWin": 0.16666666666666666,
+              "alpha": 0.05,
+              "direction": "better",
+              "conclusive": true
+            },
+            "baselineOnlyPass": 0,
+            "treatmentOnlyPass": 1,
+            "timedOut": false,
+            "passTotal": 15,
+            "treatment": {
+              "cacheWrite": 20132.6,
+              "tokens": 51203.26666666667,
+              "timeMs": 8922.866666666667,
+              "cacheRead": 30160.333333333332,
+              "tokensOut": 903.1333333333333,
+              "tokensIn": 50300.13333333333,
+              "n": 15
+            },
+            "targetActivationFailed": false,
+            "hasPassData": true,
+            "skill": "process-api-net11",
+            "completionRegressed": false,
+            "activationExpected": 12,
+            "baseline": {
+              "cacheWrite": 14265.533333333333,
+              "tokens": 56380.46666666667,
+              "timeMs": 15688.533333333333,
+              "cacheRead": 40680.26666666667,
+              "tokensOut": 1427.8666666666666,
+              "tokensIn": 54952.6,
+              "n": 15
+            },
+            "pairedN": 15,
+            "activationFired": 12,
+            "treatmentFail": 0,
+            "baselineFail": 1,
+            "baseAvailable": 15,
+            "bothPass": 14,
+            "treatAvailable": 15,
+            "activationContract": {
+              "count": 3,
+              "violated": 0,
+              "passed": true,
+              "evaluated": true
+            }
+          },
+          {
+            "bothFail": 1,
+            "preference": {
+              "practicalPassed": true,
+              "ties": 1,
+              "wins": 4,
+              "underpowered": false,
+              "minCredibleStimuli": 5,
+              "count": 6,
+              "pValue": 0.18750000000000003,
+              "losses": 1,
+              "netWin": 0.5,
+              "alpha": 0.05,
+              "direction": "better",
+              "conclusive": true
+            },
+            "baselineOnlyPass": 0,
+            "treatmentOnlyPass": 1,
+            "timedOut": false,
+            "passTotal": 8,
+            "treatment": {
+              "cacheWrite": 12459.375,
+              "tokens": 86169.375,
+              "timeMs": 12388.875,
+              "cacheRead": 72507.875,
+              "tokensOut": 1191.875,
+              "tokensIn": 84977.5,
+              "n": 8
+            },
+            "targetActivationFailed": false,
+            "hasPassData": true,
+            "skill": "system-text-json-net11",
+            "completionRegressed": false,
+            "activationExpected": 6,
+            "baseline": {
+              "cacheWrite": 7851.875,
+              "tokens": 72716.75,
+              "timeMs": 17947.375,
+              "cacheRead": 63368.375,
+              "tokensOut": 1487.75,
+              "tokensIn": 71229.0,
+              "n": 8
+            },
+            "pairedN": 8,
+            "activationFired": 6,
+            "treatmentFail": 1,
+            "baselineFail": 2,
+            "baseAvailable": 8,
+            "bothPass": 6,
+            "treatAvailable": 8,
+            "activationContract": {
+              "count": 2,
+              "violated": 0,
+              "passed": true,
+              "evaluated": true
+            }
+          }
+        ],
+        "executionId": "47620938973:1",
+        "judgeModel": "gpt-6.1-terra",
+        "model": "claude-opus-5.5",
+        "date": 1796587812875
+      },
+      {
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1",
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "skills": [
+          {
+            "bothFail": 1,
+            "preference": {
+              "practicalPassed": false,
+              "ties": 11,
+              "wins": 0,
+              "underpowered": false,
+              "minCredibleStimuli": 5,
+              "count": 12,
+              "pValue": 0.5,
+              "losses": 1,
+              "netWin": -0.08333333333333333,
+              "alpha": 0.05,
+              "direction": "worse",
+              "conclusive": true
+            },
+            "baselineOnlyPass": 2,
+            "treatmentOnlyPass": 1,
+            "timedOut": false,
+            "passTotal": 15,
+            "treatment": {
+              "cacheWrite": 12221.0,
+              "tokens": 29815.2,
+              "timeMs": 8560.333333333334,
+              "cacheRead": 17277.8,
+              "tokensOut": 311.0,
+              "tokensIn": 29504.2,
+              "n": 15
+            },
+            "targetActivationFailed": false,
+            "hasPassData": true,
+            "skill": "process-api-net11",
+            "completionRegressed": false,
+            "activationExpected": 12,
+            "baseline": {
+              "cacheWrite": 11873.133333333333,
+              "tokens": 65117.333333333336,
+              "timeMs": 16514.933333333334,
+              "cacheRead": 52726.2,
+              "tokensOut": 507.4,
+              "tokensIn": 64609.933333333334,
+              "n": 15
+            },
+            "pairedN": 15,
+            "activationFired": 12,
+            "treatmentFail": 3,
+            "baselineFail": 2,
+            "baseAvailable": 15,
+            "bothPass": 11,
+            "treatAvailable": 15,
+            "activationContract": {
+              "count": 3,
+              "violated": 0,
+              "passed": true,
+              "evaluated": true
+            }
+          },
+          {
+            "bothFail": 1,
+            "preference": {
+              "practicalPassed": false,
+              "ties": 6,
+              "wins": 0,
+              "underpowered": false,
+              "minCredibleStimuli": 5,
+              "count": 6,
+              "pValue": 1,
+              "losses": 0,
+              "netWin": 0,
+              "alpha": 0.05,
+              "direction": "none",
+              "conclusive": true
+            },
+            "baselineOnlyPass": 0,
+            "treatmentOnlyPass": 0,
+            "timedOut": false,
+            "passTotal": 8,
+            "treatment": {
+              "cacheWrite": 7846.0,
+              "tokens": 71522.125,
+              "timeMs": 15965.0,
+              "cacheRead": 63142.0,
+              "tokensOut": 519.875,
+              "tokensIn": 71002.25,
+              "n": 8
+            },
+            "targetActivationFailed": false,
+            "hasPassData": true,
+            "skill": "system-text-json-net11",
+            "completionRegressed": false,
+            "activationExpected": 6,
+            "baseline": {
+              "cacheWrite": 5852.125,
+              "tokens": 69754.5,
+              "timeMs": 22788.375,
+              "cacheRead": 63167.25,
+              "tokensOut": 714.75,
+              "tokensIn": 69039.75,
+              "n": 8
+            },
+            "pairedN": 8,
+            "activationFired": 6,
+            "treatmentFail": 1,
+            "baselineFail": 1,
+            "baseAvailable": 8,
+            "bothPass": 7,
+            "treatAvailable": 8,
+            "activationContract": {
+              "count": 2,
+              "violated": 0,
+              "passed": true,
+              "evaluated": true
+            }
+          }
+        ],
+        "executionId": "47620938973:1",
+        "judgeModel": "claude-haiku-4.5",
+        "model": "gpt-6-astra",
+        "date": 1796587812955
       }
     ]
   },
