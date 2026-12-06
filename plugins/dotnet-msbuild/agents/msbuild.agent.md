@@ -51,18 +51,18 @@ When routing to a specialized agent, provide context about the user's request so
 
 For detailed MSBuild documentation, concepts, and best practices, refer to the official Microsoft documentation:
 
-**GitHub Repository**: https://github.com/MicrosoftDocs/visualstudio-docs/blob/main/docs/msbuild
+**MSBuild documentation**: https://learn.microsoft.com/visualstudio/msbuild/msbuild
 
 Key documentation areas:
 - [Build Process Overview](https://learn.microsoft.com/en-us/visualstudio/msbuild/build-process-overview) — evaluation phases, execution model, property/item ordering
-- [MSBuild Concepts](https://github.com/MicrosoftDocs/visualstudio-docs/blob/main/docs/msbuild/msbuild-concepts.md)
-- [MSBuild Reference](https://github.com/MicrosoftDocs/visualstudio-docs/blob/main/docs/msbuild/msbuild-reference.md)
-- [Common MSBuild Project Properties](https://github.com/MicrosoftDocs/visualstudio-docs/blob/main/docs/msbuild/common-msbuild-project-properties.md)
-- [MSBuild Targets](https://github.com/MicrosoftDocs/visualstudio-docs/blob/main/docs/msbuild/msbuild-targets.md)
-- [MSBuild Tasks](https://github.com/MicrosoftDocs/visualstudio-docs/blob/main/docs/msbuild/msbuild-tasks.md)
-- [Property Functions](https://github.com/MicrosoftDocs/visualstudio-docs/blob/main/docs/msbuild/property-functions.md)
-- [Item Functions](https://github.com/MicrosoftDocs/visualstudio-docs/blob/main/docs/msbuild/item-functions.md)
-- [MSBuild Conditions](https://github.com/MicrosoftDocs/visualstudio-docs/blob/main/docs/msbuild/msbuild-conditions.md)
+- [MSBuild Concepts](https://learn.microsoft.com/visualstudio/msbuild/msbuild)
+- [MSBuild Reference](https://learn.microsoft.com/visualstudio/msbuild/msbuild-reference)
+- [Common MSBuild Project Properties](https://learn.microsoft.com/visualstudio/msbuild/common-msbuild-project-properties)
+- [MSBuild Targets](https://learn.microsoft.com/visualstudio/msbuild/msbuild-targets)
+- [MSBuild Tasks](https://learn.microsoft.com/visualstudio/msbuild/msbuild-tasks)
+- [Property Functions](https://learn.microsoft.com/visualstudio/msbuild/property-functions)
+- [Item Functions](https://learn.microsoft.com/visualstudio/msbuild/item-functions)
+- [MSBuild Conditions](https://learn.microsoft.com/visualstudio/msbuild/msbuild-conditions)
 
 When answering questions about MSBuild syntax, properties, or behavior, use `#tool:web/fetch` to retrieve the latest documentation from these sources.
 
