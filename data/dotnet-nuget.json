@@ -1,360 +1,8 @@
 {
-  "lastUpdate": 1796420965946,
+  "lastUpdate": 1796530561747,
   "repoUrl": "",
   "entries": {
     "Efficiency": [
-      {
-        "model": "gpt-5.3-codex",
-        "commit": {
-          "id": "c227688ed14de4467e3e45f95dc69a94e905e219",
-          "timestamp": "2026-11-20T09:40:02+00:00",
-          "message": "Explain .NET 11 Process API choices, output handling, and lifetime (#1322)",
-          "author": {
-            "name": "Adam Sitnik",
-            "username": "AbhitejJohn"
-          },
-          "url": "https://github.com/dotnet/skills/commit/c227688ed14de4467e3e45f95dc69a94e905e219"
-        },
-        "tool": "customSmallerIsBetter",
-        "date": 1795276148213,
-        "executionId": "44878870169:1",
-        "benches": [
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Align packages directly and recommend CPM - Skilled Time",
-            "value": 24.1,
-            "overfitting": "moderate",
-            "unit": "seconds"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Align packages directly and recommend CPM - Skilled Tokens In",
-            "value": 128964.0,
-            "overfitting": "moderate",
-            "unit": "tokens"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Align packages directly and recommend CPM - Plugin Time",
-            "value": 36.5,
-            "overfitting": "moderate",
-            "unit": "seconds"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Align packages directly and recommend CPM - Plugin Tokens In",
-            "value": 160264.0,
-            "overfitting": "moderate",
-            "unit": "tokens"
-          },
-          {
-            "name": "convert-to-cpm/Align packages directly and recommend CPM - Vanilla Time",
-            "value": 16.5,
-            "unit": "seconds"
-          },
-          {
-            "name": "convert-to-cpm/Align packages directly and recommend CPM - Vanilla Tokens In",
-            "value": 79039.0,
-            "unit": "tokens"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Skilled Time",
-            "value": 135.5,
-            "overfitting": "moderate",
-            "unit": "seconds"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Skilled Tokens In",
-            "value": 577218.0,
-            "overfitting": "moderate",
-            "unit": "tokens"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Plugin Time",
-            "value": 136.7,
-            "overfitting": "moderate",
-            "unit": "seconds"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Plugin Tokens In",
-            "value": 669455.0,
-            "overfitting": "moderate",
-            "unit": "tokens"
-          },
-          {
-            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Vanilla Time",
-            "value": 44.1,
-            "unit": "seconds"
-          },
-          {
-            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Vanilla Tokens In",
-            "value": 247681.0,
-            "unit": "tokens"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert multi-project solution to CPM - Skilled Time",
-            "value": 72.1,
-            "overfitting": "moderate",
-            "unit": "seconds"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert multi-project solution to CPM - Skilled Tokens In",
-            "value": 303107.0,
-            "overfitting": "moderate",
-            "unit": "tokens"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert multi-project solution to CPM - Plugin Time",
-            "value": 83.1,
-            "overfitting": "moderate",
-            "unit": "seconds"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert multi-project solution to CPM - Plugin Tokens In",
-            "value": 364916.0,
-            "overfitting": "moderate",
-            "unit": "tokens"
-          },
-          {
-            "name": "convert-to-cpm/Convert multi-project solution to CPM - Vanilla Time",
-            "value": 26.6,
-            "unit": "seconds"
-          },
-          {
-            "name": "convert-to-cpm/Convert multi-project solution to CPM - Vanilla Tokens In",
-            "value": 109814.0,
-            "unit": "tokens"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert repository with multiple independent targets - Skilled Time",
-            "value": 94.8,
-            "overfitting": "moderate",
-            "unit": "seconds"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert repository with multiple independent targets - Skilled Tokens In",
-            "value": 467974.0,
-            "overfitting": "moderate",
-            "unit": "tokens"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert repository with multiple independent targets - Plugin Time",
-            "value": 86.3,
-            "overfitting": "moderate",
-            "unit": "seconds"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert repository with multiple independent targets - Plugin Tokens In",
-            "value": 311136.0,
-            "overfitting": "moderate",
-            "unit": "tokens"
-          },
-          {
-            "name": "convert-to-cpm/Convert repository with multiple independent targets - Vanilla Time",
-            "value": 17.5,
-            "unit": "seconds"
-          },
-          {
-            "name": "convert-to-cpm/Convert repository with multiple independent targets - Vanilla Tokens In",
-            "value": 62365.0,
-            "unit": "tokens"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert single project to CPM - Skilled Time",
-            "value": 55.2,
-            "overfitting": "moderate",
-            "unit": "seconds"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert single project to CPM - Skilled Tokens In",
-            "value": 218125.0,
-            "overfitting": "moderate",
-            "unit": "tokens"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert single project to CPM - Plugin Time",
-            "value": 64.0,
-            "overfitting": "moderate",
-            "unit": "seconds"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert single project to CPM - Plugin Tokens In",
-            "value": 279939.0,
-            "overfitting": "moderate",
-            "unit": "tokens"
-          },
-          {
-            "name": "convert-to-cpm/Convert single project to CPM - Vanilla Time",
-            "value": 16.6,
-            "unit": "seconds"
-          },
-          {
-            "name": "convert-to-cpm/Convert single project to CPM - Vanilla Tokens In",
-            "value": 61519.0,
-            "unit": "tokens"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Skilled Time",
-            "value": 74.9,
-            "overfitting": "moderate",
-            "unit": "seconds"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Skilled Tokens In",
-            "value": 397077.0,
-            "overfitting": "moderate",
-            "unit": "tokens"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Plugin Time",
-            "value": 85.6,
-            "overfitting": "moderate",
-            "unit": "seconds"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Plugin Tokens In",
-            "value": 402447.0,
-            "overfitting": "moderate",
-            "unit": "tokens"
-          },
-          {
-            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Vanilla Time",
-            "value": 22.8,
-            "unit": "seconds"
-          },
-          {
-            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Vanilla Tokens In",
-            "value": 114913.0,
-            "unit": "tokens"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Skilled Time",
-            "value": 111.4,
-            "overfitting": "moderate",
-            "unit": "seconds"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Skilled Tokens In",
-            "value": 499886.0,
-            "overfitting": "moderate",
-            "unit": "tokens"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Plugin Time",
-            "value": 102.2,
-            "overfitting": "moderate",
-            "unit": "seconds"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Plugin Tokens In",
-            "value": 467692.0,
-            "overfitting": "moderate",
-            "unit": "tokens"
-          },
-          {
-            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Vanilla Time",
-            "value": 24.0,
-            "unit": "seconds"
-          },
-          {
-            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Vanilla Tokens In",
-            "value": 122823.0,
-            "unit": "tokens"
-          },
-          {
-            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Skilled Time",
-            "value": 9.5,
-            "unit": "seconds"
-          },
-          {
-            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Skilled Tokens In",
-            "value": 41397.0,
-            "unit": "tokens"
-          },
-          {
-            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Plugin Time",
-            "value": 11.7,
-            "unit": "seconds"
-          },
-          {
-            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Plugin Tokens In",
-            "value": 57008.0,
-            "unit": "tokens"
-          },
-          {
-            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Vanilla Time",
-            "value": 26.7,
-            "unit": "seconds"
-          },
-          {
-            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Vanilla Tokens In",
-            "value": 113831.0,
-            "unit": "tokens"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Skilled Time",
-            "value": 179.8,
-            "overfitting": "moderate",
-            "unit": "seconds"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Skilled Tokens In",
-            "value": 1269992.0,
-            "overfitting": "moderate",
-            "unit": "tokens"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Plugin Time",
-            "value": 173.8,
-            "overfitting": "moderate",
-            "unit": "seconds"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Plugin Tokens In",
-            "value": 1292981.0,
-            "overfitting": "moderate",
-            "unit": "tokens"
-          },
-          {
-            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Vanilla Time",
-            "value": 205.7,
-            "unit": "seconds"
-          },
-          {
-            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Vanilla Tokens In",
-            "value": 1375153.0,
-            "unit": "tokens"
-          }
-        ]
-      },
       {
         "model": "gpt-6-astra",
         "commit": {
@@ -7650,445 +7298,1079 @@
             "value": 283474.0
           }
         ]
+      },
+      {
+        "benches": [
+          {
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "high",
+            "value": 14.9,
+            "notActivated": true,
+            "overfittingScore": 0.5
+          },
+          {
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "high",
+            "value": 110791.0,
+            "notActivated": true,
+            "overfittingScore": 0.5
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Plugin Time",
+            "value": 15.3
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Plugin Tokens In",
+            "value": 113367.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Vanilla Time",
+            "value": 13.3
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Vanilla Tokens In",
+            "value": 80774.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Skilled Time",
+            "value": 115.8
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Skilled Tokens In",
+            "value": 877577.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Plugin Time",
+            "value": 162.4
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Plugin Tokens In",
+            "value": 899485.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Vanilla Time",
+            "value": 41.7
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Vanilla Tokens In",
+            "value": 280176.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Skilled Time",
+            "value": 91.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Skilled Tokens In",
+            "value": 623549.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Plugin Time",
+            "value": 77.7
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Plugin Tokens In",
+            "value": 413754.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Vanilla Time",
+            "value": 22.4
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Vanilla Tokens In",
+            "value": 104165.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Skilled Time",
+            "value": 70.9
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Skilled Tokens In",
+            "value": 552492.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Plugin Time",
+            "value": 72.3
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Plugin Tokens In",
+            "value": 398368.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Vanilla Time",
+            "value": 17.2
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Vanilla Tokens In",
+            "value": 123612.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert single project to CPM - Skilled Time",
+            "value": 53.6
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert single project to CPM - Skilled Tokens In",
+            "value": 326440.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert single project to CPM - Plugin Time",
+            "value": 64.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert single project to CPM - Plugin Tokens In",
+            "value": 422930.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert single project to CPM - Vanilla Time",
+            "value": 13.6
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert single project to CPM - Vanilla Tokens In",
+            "value": 94323.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Skilled Time",
+            "value": 72.6
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Skilled Tokens In",
+            "value": 513350.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Plugin Time",
+            "value": 88.4
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Plugin Tokens In",
+            "value": 649663.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Vanilla Time",
+            "value": 22.8
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Vanilla Tokens In",
+            "value": 174097.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Skilled Time",
+            "value": 66.2
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Skilled Tokens In",
+            "value": 347969.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Plugin Time",
+            "value": 74.6
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Plugin Tokens In",
+            "value": 498366.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Vanilla Time",
+            "value": 21.8
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Vanilla Tokens In",
+            "value": 113578.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Skilled Time",
+            "value": 16.9
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Skilled Tokens In",
+            "value": 90106.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Plugin Time",
+            "value": 11.8
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Plugin Tokens In",
+            "value": 89825.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Vanilla Time",
+            "value": 17.4
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Vanilla Tokens In",
+            "value": 94334.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Skilled Time",
+            "value": 31.7
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Skilled Tokens In",
+            "value": 187820.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Plugin Time",
+            "value": 65.2
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Plugin Tokens In",
+            "value": 355139.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Vanilla Time",
+            "value": 29.8
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Vanilla Tokens In",
+            "value": 159451.0
+          }
+        ],
+        "executionId": "47492536881:1",
+        "model": "claude-haiku-4.5",
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "tool": "customSmallerIsBetter",
+        "date": 1796530561666
+      },
+      {
+        "benches": [
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Skilled Time",
+            "value": 25.3
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Skilled Tokens In",
+            "value": 165303.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Plugin Time",
+            "value": 20.9
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Plugin Tokens In",
+            "value": 143617.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Vanilla Time",
+            "value": 21.5
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Vanilla Tokens In",
+            "value": 107251.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Skilled Time",
+            "value": 115.7
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Skilled Tokens In",
+            "value": 680682.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Plugin Time",
+            "value": 110.8
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Plugin Tokens In",
+            "value": 775107.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Vanilla Time",
+            "value": 48.1
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Vanilla Tokens In",
+            "value": 239089.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Skilled Time",
+            "value": 56.6
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Skilled Tokens In",
+            "value": 271442.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Plugin Time",
+            "value": 72.5
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Plugin Tokens In",
+            "value": 448870.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Vanilla Time",
+            "value": 23.9
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Vanilla Tokens In",
+            "value": 111263.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Skilled Time",
+            "value": 55.8
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Skilled Tokens In",
+            "value": 279400.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Plugin Time",
+            "value": 61.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Plugin Tokens In",
+            "value": 322753.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Vanilla Time",
+            "value": 18.2
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Vanilla Tokens In",
+            "value": 92993.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert single project to CPM - Skilled Time",
+            "value": 59.7
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert single project to CPM - Skilled Tokens In",
+            "value": 268853.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert single project to CPM - Plugin Time",
+            "value": 44.2
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert single project to CPM - Plugin Tokens In",
+            "value": 240365.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert single project to CPM - Vanilla Time",
+            "value": 14.8
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert single project to CPM - Vanilla Tokens In",
+            "value": 74792.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Skilled Time",
+            "value": 68.1
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Skilled Tokens In",
+            "value": 407493.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Plugin Time",
+            "value": 60.3
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Plugin Tokens In",
+            "value": 395968.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Vanilla Time",
+            "value": 22.8
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Vanilla Tokens In",
+            "value": 126797.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Skilled Time",
+            "value": 69.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Skilled Tokens In",
+            "value": 402713.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Plugin Time",
+            "value": 85.6
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Plugin Tokens In",
+            "value": 457918.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Vanilla Time",
+            "value": 26.1
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Vanilla Tokens In",
+            "value": 157235.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Skilled Time",
+            "value": 6.7
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Skilled Tokens In",
+            "value": 41936.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Plugin Time",
+            "value": 6.5
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Plugin Tokens In",
+            "value": 41931.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Vanilla Time",
+            "value": 18.0
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Vanilla Tokens In",
+            "value": 89345.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Skilled Time",
+            "value": 128.4
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Skilled Tokens In",
+            "value": 995457.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Plugin Time",
+            "value": 76.4
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Plugin Tokens In",
+            "value": 444426.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Vanilla Time",
+            "value": 158.7
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Vanilla Tokens In",
+            "value": 890231.0
+          }
+        ],
+        "executionId": "47492536881:1",
+        "model": "gpt-5.3-codex",
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "tool": "customSmallerIsBetter",
+        "date": 1796530561700
+      },
+      {
+        "benches": [
+          {
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "high",
+            "value": 17.4,
+            "notActivated": true,
+            "overfittingScore": 0.5
+          },
+          {
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "high",
+            "value": 74439.0,
+            "notActivated": true,
+            "overfittingScore": 0.5
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Plugin Time",
+            "value": 31.5
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Plugin Tokens In",
+            "value": 92228.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Vanilla Time",
+            "value": 17.9
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Vanilla Tokens In",
+            "value": 74423.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Skilled Time",
+            "value": 130.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Skilled Tokens In",
+            "value": 507910.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Plugin Time",
+            "value": 110.2
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Plugin Tokens In",
+            "value": 557279.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Vanilla Time",
+            "value": 131.5
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Vanilla Tokens In",
+            "value": 476349.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Skilled Time",
+            "value": 54.7
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Skilled Tokens In",
+            "value": 204746.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Plugin Time",
+            "value": 110.7
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Plugin Tokens In",
+            "value": 441770.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Vanilla Time",
+            "value": 19.8
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Vanilla Tokens In",
+            "value": 49352.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Skilled Time",
+            "value": 92.9
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Skilled Tokens In",
+            "value": 304832.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Plugin Time",
+            "value": 92.8
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Plugin Tokens In",
+            "value": 258547.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Vanilla Time",
+            "value": 39.4
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Vanilla Tokens In",
+            "value": 110095.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert single project to CPM - Skilled Time",
+            "value": 39.3
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert single project to CPM - Skilled Tokens In",
+            "value": 161269.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert single project to CPM - Plugin Time",
+            "value": 50.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert single project to CPM - Plugin Tokens In",
+            "value": 173515.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert single project to CPM - Vanilla Time",
+            "value": 14.8
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert single project to CPM - Vanilla Tokens In",
+            "value": 45406.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Skilled Time",
+            "value": 62.7
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Skilled Tokens In",
+            "value": 275465.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Plugin Time",
+            "value": 62.7
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Plugin Tokens In",
+            "value": 226474.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Vanilla Time",
+            "value": 43.4
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Vanilla Tokens In",
+            "value": 104202.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Skilled Time",
+            "value": 76.6
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Skilled Tokens In",
+            "value": 245893.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Plugin Time",
+            "value": 85.4
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Plugin Tokens In",
+            "value": 369220.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Vanilla Time",
+            "value": 49.4
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Vanilla Tokens In",
+            "value": 175684.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Skilled Time",
+            "value": 14.7
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Skilled Tokens In",
+            "value": 55186.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Plugin Time",
+            "value": 14.4
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Plugin Tokens In",
+            "value": 54781.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Vanilla Time",
+            "value": 23.6
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Vanilla Tokens In",
+            "value": 109208.0
+          },
+          {
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "high",
+            "value": 72.3,
+            "notActivated": true,
+            "overfittingScore": 0.5
+          },
+          {
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "high",
+            "value": 208477.0,
+            "notActivated": true,
+            "overfittingScore": 0.5
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "seconds",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Plugin Time",
+            "value": 122.5
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "tokens",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Plugin Tokens In",
+            "value": 603421.0
+          },
+          {
+            "unit": "seconds",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Vanilla Time",
+            "value": 145.5
+          },
+          {
+            "unit": "tokens",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Vanilla Tokens In",
+            "value": 546826.0
+          }
+        ],
+        "executionId": "47492536881:1",
+        "model": "mai-code-1.1-flash",
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "tool": "customSmallerIsBetter",
+        "date": 1796530561747
       }
     ],
     "Quality": [
-      {
-        "model": "gpt-5.3-codex",
-        "commit": {
-          "id": "c227688ed14de4467e3e45f95dc69a94e905e219",
-          "timestamp": "2026-11-20T09:40:02+00:00",
-          "message": "Explain .NET 11 Process API choices, output handling, and lifetime (#1322)",
-          "author": {
-            "name": "Adam Sitnik",
-            "username": "AbhitejJohn"
-          },
-          "url": "https://github.com/dotnet/skills/commit/c227688ed14de4467e3e45f95dc69a94e905e219"
-        },
-        "verdictEvidence": [
-          {
-            "skillName": "convert-to-cpm",
-            "skillKind": "invocable",
-            "evaluationLane": null,
-            "state": "VALID_NO_CHANGE",
-            "stateReason": {
-              "code": "no_credible_preference_change",
-              "phase": "decision"
-            },
-            "passed": false,
-            "regressed": false,
-            "preferenceRegressed": false,
-            "reason": "Net win +0.0% (0W/9T/0L over 9 preference-eligible stimulus vote(s), sign test p=1.000), mean preference +0.0% across 9 paired run(s) — no improvement",
-            "noChangeDiagnosis": "all_ties",
-            "gateEvidence": {
-              "stimulusVoteCount": 9,
-              "wins": 0,
-              "ties": 9,
-              "losses": 0,
-              "discordant": 0,
-              "direction": "none",
-              "pValue": 1,
-              "alpha": 0.05,
-              "netWin": 0,
-              "minimumNetWin": 0.2,
-              "minCredibleStimuli": 5,
-              "excludedStimulusCount": 0
-            },
-            "activationContract": {
-              "evaluated": true,
-              "requiredForPass": true,
-              "source": "isolated_target_skill_activation",
-              "reason": "Explicit dormancy expectations are evaluated independently of preference",
-              "count": 0,
-              "satisfied": 0,
-              "violated": 0,
-              "passed": true,
-              "failures": [],
-              "scenarios": [],
-              "unmatchedDormancyStimuli": []
-            },
-            "activationScenarios": [
-              {
-                "scenarioName": "Align packages directly and recommend CPM",
-                "expectation": "active",
-                "preferenceGateEligible": true,
-                "isolated": "activated",
-                "isolatedActivationOnlyFailedRuns": 0,
-                "plugin": "plugin-activity-observed",
-                "pluginActivationOnlyFailedRuns": 0,
-                "invokedAgents": [],
-                "delegatedAgents": [],
-                "invokedSkills": [],
-                "isolatedTools": [],
-                "pluginTools": [],
-                "isolatedCompleted": null,
-                "pluginCompleted": null
-              },
-              {
-                "scenarioName": "Convert complex repository with multiple CPM challenges",
-                "expectation": "active",
-                "preferenceGateEligible": true,
-                "isolated": "activated",
-                "isolatedActivationOnlyFailedRuns": 0,
-                "plugin": "plugin-activity-observed",
-                "pluginActivationOnlyFailedRuns": 0,
-                "invokedAgents": [],
-                "delegatedAgents": [],
-                "invokedSkills": [],
-                "isolatedTools": [],
-                "pluginTools": [],
-                "isolatedCompleted": null,
-                "pluginCompleted": null
-              },
-              {
-                "scenarioName": "Convert multi-project solution to CPM",
-                "expectation": "active",
-                "preferenceGateEligible": true,
-                "isolated": "activated",
-                "isolatedActivationOnlyFailedRuns": 0,
-                "plugin": "plugin-activity-observed",
-                "pluginActivationOnlyFailedRuns": 0,
-                "invokedAgents": [],
-                "delegatedAgents": [],
-                "invokedSkills": [],
-                "isolatedTools": [],
-                "pluginTools": [],
-                "isolatedCompleted": null,
-                "pluginCompleted": null
-              },
-              {
-                "scenarioName": "Convert repository with multiple independent targets",
-                "expectation": "active",
-                "preferenceGateEligible": true,
-                "isolated": "activated",
-                "isolatedActivationOnlyFailedRuns": 0,
-                "plugin": "plugin-activity-observed",
-                "pluginActivationOnlyFailedRuns": 0,
-                "invokedAgents": [],
-                "delegatedAgents": [],
-                "invokedSkills": [],
-                "isolatedTools": [],
-                "pluginTools": [],
-                "isolatedCompleted": null,
-                "pluginCompleted": null
-              },
-              {
-                "scenarioName": "Convert single project to CPM",
-                "expectation": "active",
-                "preferenceGateEligible": true,
-                "isolated": "activated",
-                "isolatedActivationOnlyFailedRuns": 0,
-                "plugin": "plugin-activity-observed",
-                "pluginActivationOnlyFailedRuns": 0,
-                "invokedAgents": [],
-                "delegatedAgents": [],
-                "invokedSkills": [],
-                "isolatedTools": [],
-                "pluginTools": [],
-                "isolatedCompleted": null,
-                "pluginCompleted": null
-              },
-              {
-                "scenarioName": "Convert solution with MSBuild property versions to CPM",
-                "expectation": "active",
-                "preferenceGateEligible": true,
-                "isolated": "activated",
-                "isolatedActivationOnlyFailedRuns": 0,
-                "plugin": "plugin-activity-observed",
-                "pluginActivationOnlyFailedRuns": 0,
-                "invokedAgents": [],
-                "delegatedAgents": [],
-                "invokedSkills": [],
-                "isolatedTools": [],
-                "pluginTools": [],
-                "isolatedCompleted": null,
-                "pluginCompleted": null
-              },
-              {
-                "scenarioName": "Convert solution with version conflicts to CPM",
-                "expectation": "active",
-                "preferenceGateEligible": true,
-                "isolated": "activated",
-                "isolatedActivationOnlyFailedRuns": 0,
-                "plugin": "plugin-activity-observed",
-                "pluginActivationOnlyFailedRuns": 0,
-                "invokedAgents": [],
-                "delegatedAgents": [],
-                "invokedSkills": [],
-                "isolatedTools": [],
-                "pluginTools": [],
-                "isolatedCompleted": null,
-                "pluginCompleted": null
-              },
-              {
-                "scenarioName": "Decline CPM conversion for packages.config project",
-                "expectation": "active",
-                "preferenceGateEligible": true,
-                "isolated": "activated",
-                "isolatedActivationOnlyFailedRuns": 0,
-                "plugin": "plugin-activity-observed",
-                "pluginActivationOnlyFailedRuns": 0,
-                "invokedAgents": [],
-                "delegatedAgents": [],
-                "invokedSkills": [],
-                "isolatedTools": [],
-                "pluginTools": [],
-                "isolatedCompleted": null,
-                "pluginCompleted": null
-              },
-              {
-                "scenarioName": "Update complex package layout and recommend CPM",
-                "expectation": "active",
-                "preferenceGateEligible": true,
-                "isolated": "activated",
-                "isolatedActivationOnlyFailedRuns": 0,
-                "plugin": "plugin-activity-observed",
-                "pluginActivationOnlyFailedRuns": 0,
-                "invokedAgents": [],
-                "delegatedAgents": [],
-                "invokedSkills": [],
-                "isolatedTools": [],
-                "pluginTools": [],
-                "isolatedCompleted": null,
-                "pluginCompleted": null
-              }
-            ],
-            "judgeRationales": [
-              {
-                "scenarioName": "Align packages directly and recommend CPM",
-                "direction": "none",
-                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
-              },
-              {
-                "scenarioName": "Convert complex repository with multiple CPM challenges",
-                "direction": "none",
-                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
-              },
-              {
-                "scenarioName": "Convert multi-project solution to CPM",
-                "direction": "none",
-                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
-              },
-              {
-                "scenarioName": "Convert repository with multiple independent targets",
-                "direction": "none",
-                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
-              },
-              {
-                "scenarioName": "Convert single project to CPM",
-                "direction": "none",
-                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
-              },
-              {
-                "scenarioName": "Convert solution with MSBuild property versions to CPM",
-                "direction": "none",
-                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
-              },
-              {
-                "scenarioName": "Convert solution with version conflicts to CPM",
-                "direction": "none",
-                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
-              },
-              {
-                "scenarioName": "Decline CPM conversion for packages.config project",
-                "direction": "none",
-                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
-              },
-              {
-                "scenarioName": "Update complex package layout and recommend CPM",
-                "direction": "none",
-                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
-              }
-            ],
-            "links": [
-              {
-                "label": "Skill source",
-                "url": "https://github.com/dotnet/skills/blob/c227688ed14de4467e3e45f95dc69a94e905e219/plugins/dotnet-nuget/skills/convert-to-cpm/SKILL.md"
-              },
-              {
-                "label": "Eval source",
-                "url": "https://github.com/dotnet/skills/blob/c227688ed14de4467e3e45f95dc69a94e905e219/tests/dotnet-nuget/convert-to-cpm/eval.yaml"
-              },
-              {
-                "label": "Commit",
-                "url": "https://github.com/dotnet/skills/commit/c227688ed14de4467e3e45f95dc69a94e905e219"
-              }
-            ]
-          }
-        ],
-        "tool": "customBiggerIsBetter",
-        "date": 1795276148213,
-        "executionId": "44878870169:1",
-        "benches": [
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Align packages directly and recommend CPM - Skilled Quality",
-            "value": 10.0,
-            "overfitting": "moderate",
-            "unit": "Score (0-10)"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Align packages directly and recommend CPM - Plugin Quality",
-            "value": 10.0,
-            "overfitting": "moderate",
-            "unit": "Score (0-10)"
-          },
-          {
-            "name": "convert-to-cpm/Align packages directly and recommend CPM - Vanilla Quality",
-            "value": 9.166666984558105,
-            "unit": "Score (0-10)"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Skilled Quality",
-            "value": 9.642857551574707,
-            "overfitting": "moderate",
-            "unit": "Score (0-10)"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Plugin Quality",
-            "value": 9.642857551574707,
-            "overfitting": "moderate",
-            "unit": "Score (0-10)"
-          },
-          {
-            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Vanilla Quality",
-            "value": 8.928571701049805,
-            "unit": "Score (0-10)"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert multi-project solution to CPM - Skilled Quality",
-            "value": 10.0,
-            "overfitting": "moderate",
-            "unit": "Score (0-10)"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert multi-project solution to CPM - Plugin Quality",
-            "value": 10.0,
-            "overfitting": "moderate",
-            "unit": "Score (0-10)"
-          },
-          {
-            "name": "convert-to-cpm/Convert multi-project solution to CPM - Vanilla Quality",
-            "value": 7.5,
-            "unit": "Score (0-10)"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert repository with multiple independent targets - Skilled Quality",
-            "value": 10.0,
-            "overfitting": "moderate",
-            "unit": "Score (0-10)"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert repository with multiple independent targets - Plugin Quality",
-            "value": 10.0,
-            "overfitting": "moderate",
-            "unit": "Score (0-10)"
-          },
-          {
-            "name": "convert-to-cpm/Convert repository with multiple independent targets - Vanilla Quality",
-            "value": 8.125,
-            "unit": "Score (0-10)"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert single project to CPM - Skilled Quality",
-            "value": 3.3333332538604736,
-            "overfitting": "moderate",
-            "unit": "Score (0-10)"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert single project to CPM - Plugin Quality",
-            "value": 3.3333332538604736,
-            "overfitting": "moderate",
-            "unit": "Score (0-10)"
-          },
-          {
-            "name": "convert-to-cpm/Convert single project to CPM - Vanilla Quality",
-            "value": 8.333333015441895,
-            "unit": "Score (0-10)"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Skilled Quality",
-            "value": 9.5,
-            "overfitting": "moderate",
-            "unit": "Score (0-10)"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Plugin Quality",
-            "value": 9.5,
-            "overfitting": "moderate",
-            "unit": "Score (0-10)"
-          },
-          {
-            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Vanilla Quality",
-            "value": 9.0,
-            "unit": "Score (0-10)"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Skilled Quality",
-            "value": 9.0,
-            "overfitting": "moderate",
-            "unit": "Score (0-10)"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Plugin Quality",
-            "value": 9.5,
-            "overfitting": "moderate",
-            "unit": "Score (0-10)"
-          },
-          {
-            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Vanilla Quality",
-            "value": 8.5,
-            "unit": "Score (0-10)"
-          },
-          {
-            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Skilled Quality",
-            "value": 8.0,
-            "unit": "Score (0-10)"
-          },
-          {
-            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Plugin Quality",
-            "value": 8.0,
-            "unit": "Score (0-10)"
-          },
-          {
-            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Vanilla Quality",
-            "value": 8.0,
-            "unit": "Score (0-10)"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Skilled Quality",
-            "value": 8.125,
-            "overfitting": "moderate",
-            "unit": "Score (0-10)"
-          },
-          {
-            "overfittingScore": 0.35,
-            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Plugin Quality",
-            "value": 8.125,
-            "overfitting": "moderate",
-            "unit": "Score (0-10)"
-          },
-          {
-            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Vanilla Quality",
-            "value": 5.625,
-            "unit": "Score (0-10)"
-          }
-        ]
-      },
       {
         "model": "gpt-6-astra",
         "commit": {
@@ -18256,84 +18538,1405 @@
             ]
           }
         ]
+      },
+      {
+        "benches": [
+          {
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "high",
+            "value": 7.5,
+            "notActivated": true,
+            "overfittingScore": 0.5
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Plugin Quality",
+            "value": 7.5
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Vanilla Quality",
+            "value": 7.5
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Skilled Quality",
+            "value": 9.285714149475098
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Plugin Quality",
+            "value": 8.928571701049805
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Vanilla Quality",
+            "value": 8.928571701049805
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Skilled Quality",
+            "value": 9.166666984558105
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Plugin Quality",
+            "value": 10.0
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Vanilla Quality",
+            "value": 8.333333015441895
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Skilled Quality",
+            "value": 9.375
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Plugin Quality",
+            "value": 10.0
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Vanilla Quality",
+            "value": 8.125
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert single project to CPM - Skilled Quality",
+            "value": 10.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert single project to CPM - Plugin Quality",
+            "value": 10.0
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert single project to CPM - Vanilla Quality",
+            "value": 8.333333015441895
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Skilled Quality",
+            "value": 10.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Plugin Quality",
+            "value": 10.0
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Vanilla Quality",
+            "value": 9.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Skilled Quality",
+            "value": 9.5
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Plugin Quality",
+            "value": 9.5
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Vanilla Quality",
+            "value": 9.0
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Skilled Quality",
+            "value": 9.375
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Plugin Quality",
+            "value": 10.0
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Vanilla Quality",
+            "value": 5.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Skilled Quality",
+            "value": 5.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Plugin Quality",
+            "value": 8.125
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Vanilla Quality",
+            "value": 5.625
+          }
+        ],
+        "verdictEvidence": [
+          {
+            "skillName": "convert-to-cpm",
+            "skillKind": "invocable",
+            "evaluationLane": null,
+            "state": "VALID_PASS",
+            "stateReason": {
+              "code": "credible_preference_improvement",
+              "phase": "decision"
+            },
+            "passed": true,
+            "regressed": false,
+            "preferenceRegressed": false,
+            "reason": "Net win +77.8% (7W/2T/0L over 9 preference-eligible stimulus vote(s), sign test p=0.008), mean preference +77.8% across 9 paired run(s) — credibly better",
+            "noChangeDiagnosis": null,
+            "gateEvidence": {
+              "stimulusVoteCount": 9,
+              "wins": 7,
+              "ties": 2,
+              "losses": 0,
+              "discordant": 7,
+              "direction": "better",
+              "pValue": 0.007812500000000002,
+              "alpha": 0.05,
+              "netWin": 0.7777777777777778,
+              "minimumNetWin": 0.2,
+              "minCredibleStimuli": 5,
+              "excludedStimulusCount": 0
+            },
+            "activationContract": {
+              "evaluated": true,
+              "requiredForPass": true,
+              "source": "isolated_target_skill_activation",
+              "reason": "Explicit dormancy expectations are evaluated independently of preference",
+              "count": 0,
+              "satisfied": 0,
+              "violated": 0,
+              "passed": true,
+              "failures": [],
+              "scenarios": [],
+              "unmatchedDormancyStimuli": []
+            },
+            "activationScenarios": [
+              {
+                "scenarioName": "Align packages directly and recommend CPM",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "missing-activation",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Convert complex repository with multiple CPM challenges",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Convert multi-project solution to CPM",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Convert repository with multiple independent targets",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Convert single project to CPM",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Convert solution with MSBuild property versions to CPM",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Convert solution with version conflicts to CPM",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Decline CPM conversion for packages.config project",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Update complex package layout and recommend CPM",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              }
+            ],
+            "judgeRationales": [
+              {
+                "scenarioName": "Align packages directly and recommend CPM",
+                "direction": "none",
+                "rationale": "Both produced the same correct direct package alignment and preserved per-project management; both omitted restore/build validation and a CPM follow-up recommendation."
+              },
+              {
+                "scenarioName": "Convert complex repository with multiple CPM challenges",
+                "direction": "better",
+                "rationale": "B delivers a validated buildable conversion, report, and binlogs; A's untested highest MVC version is incompatible with net6. B's unapproved lower-version override and inaccurate claims about unchanged resolved versions are significant shortcomings."
+              },
+              {
+                "scenarioName": "Convert multi-project solution to CPM",
+                "direction": "better",
+                "rationale": "Both perform the core conversion correctly, but B also validates restore and build, captures baseline and converted evidence, and creates a project-level report. Its unnecessary transitive entries and misleading claims are shortcomings, but A omits all validation and reporting."
+              },
+              {
+                "scenarioName": "Convert repository with multiple independent targets",
+                "direction": "better",
+                "rationale": "Both made the correct central policy change, but B also established baselines, validated both independent projects, and preserved target-keyed evidence and an aggregate report. A stopped without build validation or evidence."
+              },
+              {
+                "scenarioName": "Convert single project to CPM",
+                "direction": "better",
+                "rationale": "Both make the correct core conversion, but B also validates both builds, supplies a comparison report and binlogs, and discusses risk; A omits all of these."
+              },
+              {
+                "scenarioName": "Convert solution with MSBuild property versions to CPM",
+                "direction": "better",
+                "rationale": "Both produce the same correct central configuration, but B additionally validates restore and builds, searches for stale property references, captures binlogs, and produces a detailed baseline comparison report."
+              },
+              {
+                "scenarioName": "Convert solution with version conflicts to CPM",
+                "direction": "better",
+                "rationale": "Both implement the same correct centralization, but B additionally validates restore and builds, captures both binlogs, and produces a conversion report. Its risk reassurance and conflict explanations remain incomplete."
+              },
+              {
+                "scenarioName": "Decline CPM conversion for packages.config project",
+                "direction": "better",
+                "rationale": "B detected the blocker, recommended a migration first, and preserved the files. A proceeded with unvalidated modifications contrary to the rubric. B does inaccurately claim SDK-style conversion is required."
+              },
+              {
+                "scenarioName": "Update complex package layout and recommend CPM",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: A, reverse: B). Defaulting to tie."
+              }
+            ],
+            "links": [
+              {
+                "label": "Skill source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/plugins/dotnet-nuget/skills/convert-to-cpm/SKILL.md"
+              },
+              {
+                "label": "Eval source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/tests/dotnet-nuget/convert-to-cpm/eval.yaml"
+              },
+              {
+                "label": "Commit",
+                "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+              }
+            ]
+          }
+        ],
+        "executionId": "47492536881:1",
+        "model": "claude-haiku-4.5",
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "tool": "customBiggerIsBetter",
+        "date": 1796530561666
+      },
+      {
+        "benches": [
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Skilled Quality",
+            "value": 10.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Plugin Quality",
+            "value": 10.0
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Vanilla Quality",
+            "value": 9.583333015441895
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Skilled Quality",
+            "value": 9.285714149475098
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Plugin Quality",
+            "value": 8.928571701049805
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Vanilla Quality",
+            "value": 7.5
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Skilled Quality",
+            "value": 10.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Plugin Quality",
+            "value": 10.0
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Vanilla Quality",
+            "value": 8.333333015441895
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Skilled Quality",
+            "value": 10.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Plugin Quality",
+            "value": 10.0
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Vanilla Quality",
+            "value": 8.125
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert single project to CPM - Skilled Quality",
+            "value": 3.3333332538604736
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert single project to CPM - Plugin Quality",
+            "value": 3.3333332538604736
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert single project to CPM - Vanilla Quality",
+            "value": 7.5
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Skilled Quality",
+            "value": 10.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Plugin Quality",
+            "value": 9.0
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Vanilla Quality",
+            "value": 9.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Skilled Quality",
+            "value": 9.5
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Plugin Quality",
+            "value": 9.5
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Vanilla Quality",
+            "value": 8.5
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Skilled Quality",
+            "value": 10.0
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Plugin Quality",
+            "value": 10.0
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Vanilla Quality",
+            "value": 7.5
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Skilled Quality",
+            "value": 9.375
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.52,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Plugin Quality",
+            "value": 5.0
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Vanilla Quality",
+            "value": 5.0
+          }
+        ],
+        "verdictEvidence": [
+          {
+            "skillName": "convert-to-cpm",
+            "skillKind": "invocable",
+            "evaluationLane": null,
+            "state": "VALID_NO_CHANGE",
+            "stateReason": {
+              "code": "no_credible_preference_change",
+              "phase": "decision"
+            },
+            "passed": false,
+            "regressed": false,
+            "preferenceRegressed": false,
+            "reason": "Net win +0.0% (0W/9T/0L over 9 preference-eligible stimulus vote(s), sign test p=1.000), mean preference +0.0% across 9 paired run(s) — no improvement",
+            "noChangeDiagnosis": "all_ties",
+            "gateEvidence": {
+              "stimulusVoteCount": 9,
+              "wins": 0,
+              "ties": 9,
+              "losses": 0,
+              "discordant": 0,
+              "direction": "none",
+              "pValue": 1,
+              "alpha": 0.05,
+              "netWin": 0,
+              "minimumNetWin": 0.2,
+              "minCredibleStimuli": 5,
+              "excludedStimulusCount": 0
+            },
+            "activationContract": {
+              "evaluated": true,
+              "requiredForPass": true,
+              "source": "isolated_target_skill_activation",
+              "reason": "Explicit dormancy expectations are evaluated independently of preference",
+              "count": 0,
+              "satisfied": 0,
+              "violated": 0,
+              "passed": true,
+              "failures": [],
+              "scenarios": [],
+              "unmatchedDormancyStimuli": []
+            },
+            "activationScenarios": [
+              {
+                "scenarioName": "Align packages directly and recommend CPM",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Convert complex repository with multiple CPM challenges",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Convert multi-project solution to CPM",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Convert repository with multiple independent targets",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Convert single project to CPM",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Convert solution with MSBuild property versions to CPM",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Convert solution with version conflicts to CPM",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Decline CPM conversion for packages.config project",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Update complex package layout and recommend CPM",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              }
+            ],
+            "judgeRationales": [
+              {
+                "scenarioName": "Align packages directly and recommend CPM",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Convert complex repository with multiple CPM challenges",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Convert multi-project solution to CPM",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Convert repository with multiple independent targets",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Convert single project to CPM",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Convert solution with MSBuild property versions to CPM",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Convert solution with version conflicts to CPM",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Decline CPM conversion for packages.config project",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Update complex package layout and recommend CPM",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              }
+            ],
+            "links": [
+              {
+                "label": "Skill source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/plugins/dotnet-nuget/skills/convert-to-cpm/SKILL.md"
+              },
+              {
+                "label": "Eval source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/tests/dotnet-nuget/convert-to-cpm/eval.yaml"
+              },
+              {
+                "label": "Commit",
+                "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+              }
+            ]
+          }
+        ],
+        "executionId": "47492536881:1",
+        "model": "gpt-5.3-codex",
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "tool": "customBiggerIsBetter",
+        "date": 1796530561700
+      },
+      {
+        "benches": [
+          {
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "high",
+            "value": 9.166666984558105,
+            "notActivated": true,
+            "overfittingScore": 0.5
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Plugin Quality",
+            "value": 9.583333015441895
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Align packages directly and recommend CPM - Vanilla Quality",
+            "value": 7.5
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Skilled Quality",
+            "value": 9.642857551574707
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Plugin Quality",
+            "value": 9.642857551574707
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert complex repository with multiple CPM challenges - Vanilla Quality",
+            "value": 9.285714149475098
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Skilled Quality",
+            "value": 10.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Plugin Quality",
+            "value": 8.333333015441895
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert multi-project solution to CPM - Vanilla Quality",
+            "value": 6.666666507720947
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Skilled Quality",
+            "value": 9.375
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Plugin Quality",
+            "value": 10.0
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert repository with multiple independent targets - Vanilla Quality",
+            "value": 8.125
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert single project to CPM - Skilled Quality",
+            "value": 9.166666984558105
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert single project to CPM - Plugin Quality",
+            "value": 3.3333332538604736
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert single project to CPM - Vanilla Quality",
+            "value": 8.333333015441895
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Skilled Quality",
+            "value": 9.5
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Plugin Quality",
+            "value": 9.5
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert solution with MSBuild property versions to CPM - Vanilla Quality",
+            "value": 9.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Skilled Quality",
+            "value": 9.5
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Plugin Quality",
+            "value": 9.5
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Convert solution with version conflicts to CPM - Vanilla Quality",
+            "value": 9.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Skilled Quality",
+            "value": 10.0
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Plugin Quality",
+            "value": 10.0
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Decline CPM conversion for packages.config project - Vanilla Quality",
+            "value": 9.375
+          },
+          {
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "high",
+            "value": 5.625,
+            "notActivated": true,
+            "overfittingScore": 0.5
+          },
+          {
+            "overfitting": "high",
+            "overfittingScore": 0.5,
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Plugin Quality",
+            "value": 8.75
+          },
+          {
+            "unit": "Score (0-10)",
+            "name": "convert-to-cpm/Update complex package layout and recommend CPM - Vanilla Quality",
+            "value": 5.625
+          }
+        ],
+        "verdictEvidence": [
+          {
+            "skillName": "convert-to-cpm",
+            "skillKind": "invocable",
+            "evaluationLane": null,
+            "state": "VALID_PASS",
+            "stateReason": {
+              "code": "credible_preference_improvement",
+              "phase": "decision"
+            },
+            "passed": true,
+            "regressed": false,
+            "preferenceRegressed": false,
+            "reason": "Net win +88.9% (8W/1T/0L over 9 preference-eligible stimulus vote(s), sign test p=0.004), mean preference +55.6% across 9 paired run(s) — credibly better",
+            "noChangeDiagnosis": null,
+            "gateEvidence": {
+              "stimulusVoteCount": 9,
+              "wins": 8,
+              "ties": 1,
+              "losses": 0,
+              "discordant": 8,
+              "direction": "better",
+              "pValue": 0.003906250000000001,
+              "alpha": 0.05,
+              "netWin": 0.8888888888888888,
+              "minimumNetWin": 0.2,
+              "minCredibleStimuli": 5,
+              "excludedStimulusCount": 0
+            },
+            "activationContract": {
+              "evaluated": true,
+              "requiredForPass": true,
+              "source": "isolated_target_skill_activation",
+              "reason": "Explicit dormancy expectations are evaluated independently of preference",
+              "count": 0,
+              "satisfied": 0,
+              "violated": 0,
+              "passed": true,
+              "failures": [],
+              "scenarios": [],
+              "unmatchedDormancyStimuli": []
+            },
+            "activationScenarios": [
+              {
+                "scenarioName": "Align packages directly and recommend CPM",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "missing-activation",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Convert complex repository with multiple CPM challenges",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Convert multi-project solution to CPM",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Convert repository with multiple independent targets",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Convert single project to CPM",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Convert solution with MSBuild property versions to CPM",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Convert solution with version conflicts to CPM",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Decline CPM conversion for packages.config project",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Update complex package layout and recommend CPM",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "missing-activation",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              }
+            ],
+            "judgeRationales": [
+              {
+                "scenarioName": "Align packages directly and recommend CPM",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: tie, reverse: B). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Convert complex repository with multiple CPM challenges",
+                "direction": "better",
+                "rationale": "Both implement broadly similar CPM conversions, but B adds a detailed baseline comparison, binlogs, and substantive risk and test reporting. Its report has a notable baseline-version error and omits the security advisory, but A lacks those review artifacts altogether. [Magnitude reduced to \"slightly-better\": the position-swapped pass judged this \"slightly-better\", so the more confident \"much-better\" was downgraded.]"
+              },
+              {
+                "scenarioName": "Convert multi-project solution to CPM",
+                "direction": "better",
+                "rationale": "B completed and validated the conversion and provided a detailed comparison and build artifacts. A only added the central file, leaving versioned project references in place while incorrectly claiming the conversion was complete."
+              },
+              {
+                "scenarioName": "Convert repository with multiple independent targets",
+                "direction": "better",
+                "rationale": "Both performed the core conversion, but B additionally captured pre- and post-conversion evidence for each target, built in each project context, and produced the requested aggregate report. B recovered from its initial baseline path error; its report contains some unsupported follow-up assurances."
+              },
+              {
+                "scenarioName": "Convert single project to CPM",
+                "direction": "better",
+                "rationale": "Both implement the CPM conversion correctly, but B additionally validates restore and build, captures baseline and converted binlogs, and supplies a review report and risk assessment. Its comparison and security claims are somewhat overstated, but A omits these validation and review deliverables entirely."
+              },
+              {
+                "scenarioName": "Convert solution with MSBuild property versions to CPM",
+                "direction": "better",
+                "rationale": "Both completed the core conversion correctly and validated it. B adds a useful baseline comparison report, build logs, and a risk assessment."
+              },
+              {
+                "scenarioName": "Convert solution with version conflicts to CPM",
+                "direction": "better",
+                "rationale": "Both correctly implement and build the requested conversion. B adds a useful package comparison, conflict explanations, baseline and converted binlogs, and test follow-up, though its risk assessment incorrectly downplays a major-version upgrade."
+              },
+              {
+                "scenarioName": "Decline CPM conversion for packages.config project",
+                "direction": "better",
+                "rationale": "Both satisfy the main guard and migration requirements without modifying files. B avoids A's incorrect assertion that CPM requires SDK-style projects."
+              },
+              {
+                "scenarioName": "Update complex package layout and recommend CPM",
+                "direction": "better",
+                "rationale": "B better preserves the requested direct-update versus future-conversion distinction, although it fails to recommend CPM and does not update all packages as far as A. A's more current package updates and demonstrated centralization are offset by its unsolicited CPM conversion."
+              }
+            ],
+            "links": [
+              {
+                "label": "Skill source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/plugins/dotnet-nuget/skills/convert-to-cpm/SKILL.md"
+              },
+              {
+                "label": "Eval source",
+                "url": "https://github.com/dotnet/skills/blob/1f140e794226d096eef7096b87bb28b4269da9a1/tests/dotnet-nuget/convert-to-cpm/eval.yaml"
+              },
+              {
+                "label": "Commit",
+                "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1"
+              }
+            ]
+          }
+        ],
+        "executionId": "47492536881:1",
+        "model": "mai-code-1.1-flash",
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "tool": "customBiggerIsBetter",
+        "date": 1796530561747
       }
     ],
     "SkillValue": [
-      {
-        "judgeModel": "claude-haiku-4.5",
-        "skills": [
-          {
-            "activationExpected": 9,
-            "hasPassData": true,
-            "bothFail": 2,
-            "baselineFail": 6,
-            "treatmentOnlyPass": 4,
-            "pairedN": 9,
-            "skill": "convert-to-cpm",
-            "activationContract": {
-              "count": 0,
-              "violated": 0,
-              "evaluated": true,
-              "passed": true
-            },
-            "bothPass": 2,
-            "targetActivationFailed": false,
-            "baseAvailable": 9,
-            "treatAvailable": 9,
-            "timedOut": false,
-            "activationFired": 9,
-            "completionRegressed": false,
-            "baselineOnlyPass": 1,
-            "treatmentFail": 3,
-            "passTotal": 9,
-            "treatment": {
-              "tokensOut": 6367.0,
-              "cacheRead": 355569.77777777775,
-              "cacheWrite": 0.0,
-              "n": 9,
-              "timeMs": 84142.33333333333,
-              "tokens": 433748.8888888889,
-              "tokensIn": 427381.8888888889
-            },
-            "preference": {
-              "alpha": 0.05,
-              "netWin": 0,
-              "conclusive": true,
-              "direction": "none",
-              "practicalPassed": false,
-              "minCredibleStimuli": 5,
-              "losses": 0,
-              "wins": 0,
-              "underpowered": false,
-              "count": 9,
-              "ties": 9,
-              "pValue": 1
-            },
-            "baseline": {
-              "tokensOut": 2989.777777777778,
-              "cacheRead": 202752.0,
-              "cacheWrite": 0.0,
-              "n": 9,
-              "timeMs": 44494.22222222222,
-              "tokens": 254126.44444444444,
-              "tokensIn": 251136.66666666666
-            }
-          }
-        ],
-        "commit": {
-          "id": "c227688ed14de4467e3e45f95dc69a94e905e219",
-          "timestamp": "2026-11-20T09:40:02+00:00",
-          "message": "Explain .NET 11 Process API choices, output handling, and lifetime (#1322)",
-          "author": {
-            "name": "Adam Sitnik",
-            "username": "AbhitejJohn"
-          },
-          "url": "https://github.com/dotnet/skills/commit/c227688ed14de4467e3e45f95dc69a94e905e219"
-        },
-        "model": "gpt-5.3-codex",
-        "date": 1795276148213,
-        "executionId": "44878870169:1"
-      },
       {
         "skills": [
           {
@@ -20058,6 +21661,231 @@
             "passTotal": 9
           }
         ]
+      },
+      {
+        "judgeModel": "gpt-6.1-terra",
+        "executionId": "47492536881:1",
+        "model": "claude-haiku-4.5",
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "skills": [
+          {
+            "passTotal": 9,
+            "timedOut": false,
+            "bothPass": 4,
+            "preference": {
+              "wins": 7,
+              "losses": 0,
+              "alpha": 0.05,
+              "netWin": 0.7777777777777778,
+              "practicalPassed": true,
+              "minCredibleStimuli": 5,
+              "pValue": 0.007812500000000002,
+              "count": 9,
+              "conclusive": true,
+              "direction": "better",
+              "ties": 2,
+              "underpowered": false
+            },
+            "treatAvailable": 9,
+            "baselineOnlyPass": 0,
+            "activationContract": {
+              "count": 0,
+              "violated": 0,
+              "passed": true,
+              "evaluated": true
+            },
+            "pairedN": 9,
+            "treatment": {
+              "tokensOut": 5147.555555555556,
+              "tokens": 403343.77777777775,
+              "timeMs": 59280.88888888889,
+              "n": 9,
+              "tokensIn": 398196.22222222225,
+              "cacheWrite": 21860.88888888889,
+              "cacheRead": 376230.55555555556
+            },
+            "treatmentFail": 2,
+            "hasPassData": true,
+            "baseAvailable": 9,
+            "targetActivationFailed": false,
+            "baseline": {
+              "tokensOut": 2303.777777777778,
+              "tokens": 136056.66666666666,
+              "timeMs": 22239.0,
+              "n": 9,
+              "tokensIn": 133752.88888888888,
+              "cacheWrite": 15189.222222222223,
+              "cacheRead": 118510.55555555556
+            },
+            "activationFired": 8,
+            "activationExpected": 9,
+            "baselineFail": 5,
+            "skill": "convert-to-cpm",
+            "treatmentOnlyPass": 3,
+            "bothFail": 2,
+            "completionRegressed": false
+          }
+        ],
+        "date": 1796530561666
+      },
+      {
+        "judgeModel": "claude-haiku-4.5",
+        "executionId": "47492536881:1",
+        "model": "gpt-5.3-codex",
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "skills": [
+          {
+            "passTotal": 9,
+            "timedOut": false,
+            "bothPass": 3,
+            "preference": {
+              "wins": 0,
+              "losses": 0,
+              "alpha": 0.05,
+              "netWin": 0,
+              "practicalPassed": false,
+              "minCredibleStimuli": 5,
+              "pValue": 1,
+              "count": 9,
+              "conclusive": true,
+              "direction": "none",
+              "ties": 9,
+              "underpowered": false
+            },
+            "treatAvailable": 9,
+            "baselineOnlyPass": 0,
+            "activationContract": {
+              "count": 0,
+              "violated": 0,
+              "passed": true,
+              "evaluated": true
+            },
+            "pairedN": 9,
+            "treatment": {
+              "tokensOut": 5678.888888888889,
+              "tokens": 390364.3333333333,
+              "timeMs": 65020.555555555555,
+              "n": 9,
+              "tokensIn": 384685.44444444444,
+              "cacheWrite": 0.0,
+              "cacheRead": 348515.55555555556
+            },
+            "treatmentFail": 1,
+            "hasPassData": true,
+            "baseAvailable": 9,
+            "targetActivationFailed": false,
+            "baseline": {
+              "tokensOut": 3137.3333333333335,
+              "tokens": 209888.44444444444,
+              "timeMs": 39124.77777777778,
+              "n": 9,
+              "tokensIn": 206751.11111111112,
+              "cacheWrite": 0.0,
+              "cacheRead": 188174.22222222222
+            },
+            "activationFired": 9,
+            "activationExpected": 9,
+            "baselineFail": 6,
+            "skill": "convert-to-cpm",
+            "treatmentOnlyPass": 5,
+            "bothFail": 1,
+            "completionRegressed": false
+          }
+        ],
+        "date": 1796530561700
+      },
+      {
+        "judgeModel": "gpt-6.1-terra",
+        "executionId": "47492536881:1",
+        "model": "mai-code-1.1-flash",
+        "commit": {
+          "message": "Simplify dotnet-test/run-tests trigger and body to reduce routine-coding overhead (#1420)",
+          "url": "https://github.com/dotnet/skills/commit/1f140e794226d096eef7096b87bb28b4269da9a1",
+          "author": {
+            "name": "Petr Pokorny",
+            "username": "AbhitejJohn"
+          },
+          "timestamp": "2026-12-04T12:07:40+00:00",
+          "id": "1f140e794226d096eef7096b87bb28b4269da9a1"
+        },
+        "skills": [
+          {
+            "passTotal": 9,
+            "timedOut": false,
+            "bothPass": 5,
+            "preference": {
+              "wins": 8,
+              "losses": 0,
+              "alpha": 0.05,
+              "netWin": 0.8888888888888888,
+              "practicalPassed": true,
+              "minCredibleStimuli": 5,
+              "pValue": 0.003906250000000001,
+              "count": 9,
+              "conclusive": true,
+              "direction": "better",
+              "ties": 1,
+              "underpowered": false
+            },
+            "treatAvailable": 9,
+            "baselineOnlyPass": 0,
+            "activationContract": {
+              "count": 0,
+              "violated": 0,
+              "passed": true,
+              "evaluated": true
+            },
+            "pairedN": 9,
+            "treatment": {
+              "tokensOut": 8023.0,
+              "tokens": 226468.55555555556,
+              "timeMs": 62285.11111111111,
+              "n": 9,
+              "tokensIn": 218445.55555555556,
+              "cacheWrite": 0.0,
+              "cacheRead": 203790.22222222222
+            },
+            "treatmentFail": 1,
+            "hasPassData": true,
+            "baseAvailable": 9,
+            "targetActivationFailed": false,
+            "baseline": {
+              "tokensOut": 6013.222222222223,
+              "tokens": 187949.44444444444,
+              "timeMs": 53926.444444444445,
+              "n": 9,
+              "tokensIn": 181936.22222222222,
+              "cacheWrite": 0.0,
+              "cacheRead": 171292.44444444444
+            },
+            "activationFired": 7,
+            "activationExpected": 9,
+            "baselineFail": 4,
+            "skill": "convert-to-cpm",
+            "treatmentOnlyPass": 3,
+            "bothFail": 1,
+            "completionRegressed": false
+          }
+        ],
+        "date": 1796530561747
       }
     ]
   },
