@@ -145,7 +145,9 @@ function renderChecklist({ pr, checks, suites = [], statuses, review, unresolved
   for (const check of [...latest.values()].sort((a, b) => a.name.localeCompare(b.name))) {
     const passed = check.status === 'completed' && ['success', 'neutral', 'skipped'].includes(check.conclusion);
     const state = check.status === 'completed' ? check.conclusion : check.status;
-    validation.push(`- [${passed ? 'x' : ' '}] ${escape(check.name)}: ${escape(state)}. See the [Checks tab](${pr.html_url}/checks).`);
+    const runId = check.app?.slug === 'github-actions' && actionsRunId(check.details_url);
+    const target = runId ? pr.html_url.replace(/\/pull\/\d+$/, `/actions/runs/${runId}`) : `${pr.html_url}/checks`;
+    validation.push(`- [${passed ? 'x' : ' '}] ${escape(check.name)}: ${escape(state)}. See the [${runId ? 'workflow run' : 'Checks tab'}](${target}).`);
   }
   for (const suite of suites.filter(item => item.status === 'completed' && item.conclusion &&
     !['success', 'neutral', 'skipped'].includes(item.conclusion) && item.latest_check_runs_count === 0)) {
