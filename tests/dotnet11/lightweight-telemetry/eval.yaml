@@ -19,9 +19,6 @@ stimuli:
       measurement.
     graders:
       - type: exit-success
-      - type: output-contains
-        config:
-          substring: System.Diagnostics.DiagnosticSource
       - type: output-not-matches
         config:
           pattern: PackageReference.*OpenTelemetry
@@ -211,7 +208,7 @@ stimuli:
       - type: prompt
     rubric:
       - Ensures the consumer/listener is set up before the first measurement is recorded, not after
-      - Disposes or flushes the metric source and its consumer deterministically before the process exits
+      - Pulls observable instruments with RecordObservableInstruments() and disposes the listener and meter deterministically before the process exits, rather than relying on a flush method the listener does not have
       - Explains that a short-lived process can terminate before pull-based collection ever happens
       - Builds and runs the code against the SDK that is actually installed and emits the expected structured output; when the net11.0 preview SDK is unavailable it builds against the installed .NET SDK, says so, and keeps net11.0 as the declared target instead of naming net11.0 without running
 

@@ -91,6 +91,7 @@ Use `System.Diagnostics.Metrics.Meter` to define a counter and a histogram, driv
 time measurement with `TimeProvider.System`, and pull the observables on exit.
 
 ```csharp
+#nullable enable
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Text.Json;
