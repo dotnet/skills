@@ -206,7 +206,7 @@ if (row.activationContract && (row.activationContract.evaluated !== true || row.
   }
 
   // ── Public entry point ──────────────────────────────────────────────
-  window.initSkillValue = async function () {
+  if (typeof window !== 'undefined') window.initSkillValue = async function () {
     if (initialized) return;
     if (initialization) return initialization;
 

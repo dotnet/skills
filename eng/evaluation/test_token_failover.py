@@ -3887,10 +3887,12 @@ esac
             "retry-executor-timeouts.mjs",
             run_script,
         )
-        self.assertIn(
-            '--max-groups 3',
-            run_script,
-        )
+        for argument in (
+            '--max-groups 6',
+            '--systemic-slot-ratio 0.5',
+            '--time-budget-minutes 40',
+        ):
+            self.assertIn(argument, run_script)
         self.assertIn(
             '--max-attempts-per-group 2',
             run_script,
@@ -5467,7 +5469,7 @@ jq() { printf '{"schemaVersion":1}\\n'; }
                         {"value": "old"},
                     )
 
-    def test_successful_fallback_reports_the_replay_outage_as_failure(self) -> None:
+    def test_successful_fallback_reports_the_replay_outage_as_warning(self) -> None:
         step = self.steps["Report unavailable replay source"]
         self.assertEqual(
             step["if"], "steps.check-replay.outputs.source_unavailable == 'true'"
@@ -5490,8 +5492,9 @@ jq() { printf '{"schemaVersion":1}\\n'; }
                 text=True,
                 timeout=30,
             )
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("::error title=Replay viewer update unavailable::", result.stdout)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("::warning title=Replay viewer update unavailable::", result.stdout)
+            self.assertNotIn("::error", result.stdout)
             self.assertIn(
                 "Dashboard deployment completed with the existing viewer.",
                 summary.read_text(encoding="utf-8"),

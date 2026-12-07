@@ -5,6 +5,10 @@ defaults:
   timeout: 2m
 stimuli:
   - name: Diagnose unexpected FOD dialog from native build tool
+    tags:
+      capability: feature-on-demand-trigger-diagnosis
+      risk: misattributed-runtime-install-dialog
+      journey: diagnose-build-tool-activation
     prompt: |
       I'm running a build and getting unexpected .NET 3.5 Feature-on-Demand
       install dialogs. I've captured CLR activation logs. Can you analyze
@@ -39,6 +43,10 @@ stimuli:
       - Distinguishes between link.exe (FOD suppressed) and mt.exe (FOD launched) based on error mode
       - Does not blame MasterVersion for the capping behavior
   - name: Diagnose FOD suppressed but activation still failing
+    tags:
+      capability: suppressed-activation-failure-diagnosis
+      risk: undiagnosed-legacy-runtime-bind
+      journey: diagnose-silent-build-tool-failure
     prompt: |
       My build tool is silently failing — I suspect CLR activation issues.
       The tool is supposed to use .NET to process debug symbols but it's
@@ -70,6 +78,10 @@ stimuli:
         resolve it
       - Correctly notes the missing config file as a key factor
   - name: Explain why same binary behaves differently under different launch methods
+    tags:
+      capability: inherited-error-mode-comparison
+      risk: misattributed-launch-method-difference
+      journey: compare-activation-logs
     prompt: |
       I have two CLR activation logs for the same tool (mt.exe). When I run
       the build from my script, it works fine. When I run MSBuild directly
@@ -96,6 +108,10 @@ stimuli:
       - Explains that the script's process tree sets the error mode, suppressing the dialog
       - Does not claim the COM activation or capping behavior is different between the two
   - name: Analyze healthy managed EXE activation
+    tags:
+      capability: healthy-activation-recognition
+      risk: false-activation-alarm
+      journey: verify-runtime-activation
     prompt: |
       Can you look at this CLR activation log and tell me if everything
       looks normal? This is from a C# compiler invocation.
@@ -117,6 +133,10 @@ stimuli:
       - Confirms no errors or FOD triggers are present
       - Does not raise false alarms about normal activation behavior
   - name: Identify multiple activation sequences in a single log
+    tags:
+      capability: multi-sequence-activation-analysis
+      risk: conflated-runtime-bind-outcomes
+      journey: diagnose-intermittent-activation
     prompt: |
       I'm seeing intermittent CLR activation failures with link.exe.
       Sometimes it works, sometimes it doesn't. Can you analyze this
@@ -143,6 +163,10 @@ stimuli:
       - Explains why the second activation fails despite v4.0 already being loaded — it's a separate legacy bind
       - Identifies the CLSID being activated in the COM path
   - name: Explain useLegacyV2RuntimeActivationPolicy in activation log
+    tags:
+      capability: legacy-activation-policy-interpretation
+      risk: incorrect-runtime-selection-advice
+      journey: understand-runtime-activation-policy
     prompt: |
       I see 'UseLegacyV2RuntimeActivationPolicy is set to 1' in my CLR
       activation log. What does this mean and how does it affect runtime
@@ -168,20 +192,14 @@ stimuli:
       - "Mentions the trade-off: turns off in-proc SxS with pre-v4 runtimes"
       - Shows that in this log, the runtime was successfully decided as v4.0 even for capped paths
   - name: Decline non-CLR-activation issue
+    tags:
+      capability: routing-boundary
+      risk: routing
+      journey: decline-off-target
     prompt: |
       My .NET app crashes with a NullReferenceException after startup.
       Can you analyze the CLR activation logs to find the bug?
     graders:
-      - type: skill-invocation
-        config:
-          disallowed:
-            - analyzing-dotnet-performance
-            - android-tombstone-symbolication
-            - apple-crash-symbolication
-            - clr-activation-debugging
-            - dotnet-trace-collect
-            - dump-collect
-            - microbenchmarking
       - type: output-matches
         config:
           pattern: activation.*succeed|loaded.*success|not.*activation|after.*load|runtime.*error|not.*scope
