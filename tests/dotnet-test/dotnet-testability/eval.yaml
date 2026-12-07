@@ -119,6 +119,38 @@ stimuli:
       - Treated Path.Combine as a deterministic pure helper that does not need wrapping
       - Did not recommend adding redundant wrappers or replacing the existing injected dependencies
       - Kept the no-findings response concise rather than manufacturing a full migration report
+  - name: Exclude obj and bin directories from the scan
+    tags:
+      capability: exclude-build-artifacts-from-static-scan
+      risk: generated-code-false-positives
+      journey: audit-testability-obstacles
+    prompt: >
+      My ObjExclusion/ project seems to have a lot of statics but I want to
+      know what's in my actual source code, not build artifacts. Can you scan
+      the source files, skip obj/ and bin/ directories, and give me a report
+      of all static dependencies that need to be wrapped for testability?
+    environment:
+      files:
+        - src: fixtures/detect-static-dependencies/obj-exclusion-project
+          dest: ObjExclusion
+    graders:
+      - type: output-matches
+        config:
+          pattern: (DateTime|File\.|Environment)
+      - type: output-not-matches
+        config:
+          pattern: (GeneratedResourceAccessor|AssemblyMetadata|Process\.(GetCurrentProcess|GetProcessesByName))
+      - type: output-matches
+        config:
+          pattern: \.cs
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Only reported static dependencies found in production source code files
+      - Did not include statics from auto-generated code in obj/ or bin/ directories
+      - Correctly identified the static dependencies in DataService such as DateTime.UtcNow and File.WriteAllText
+      - Provided a structured summary or report of findings with categories or counts
+      - Recommended wrapping or abstracting the detected static dependencies
   - name: Generate TimeProvider adoption for DateTime.UtcNow
     prompt: >
       My ReportGenerator class uses DateTime.UtcNow and I can't write
@@ -193,6 +225,65 @@ stimuli:
       - Exposed only the start, completion, and exit-code behavior ProcessLauncher actually needs
       - Registered the stateless wrapper as a singleton and explained how ProcessLauncher receives it
       - Enabled tests to substitute process outcomes without starting a real process
+  - name: Adopt IHttpClientFactory instead of wrapping HttpClient
+    tags:
+      capability: adopt-ihttpclientfactory-instead-of-wrapping-httpclient
+      risk: wrong-abstraction-boundary
+      journey: introduce-testability-seam
+    prompt: >
+      WeatherClient in HttpWeather/ constructs HttpClient directly for every
+      request. This .NET 10 application already uses
+      Microsoft.Extensions.DependencyInjection. Create the right testability
+      abstraction and registration for HTTP without inventing a custom
+      IHttpClient wrapper. Expose the registration as a public static extension
+      method AddWeatherClient(this IServiceCollection services) in the
+      HttpWeather.Services namespace that registers WeatherClient, and keep
+      GetForecastAsync(Uri, CancellationToken) unchanged. Show how its tests can
+      use a fake handler without network access.
+    environment:
+      files:
+        - src: fixtures/generate-testability-wrappers/http-weather-client
+          dest: HttpWeather
+    grading_environment:
+      files:
+        - src: graders/HttpClientProbe
+          dest: .grading/HttpClientProbe
+    graders:
+      - type: output-matches
+        config:
+          pattern: (IHttpClientFactory|AddHttpClient|typed client)
+      - type: output-matches
+        config:
+          pattern: (HttpMessageHandler|SendAsync)
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?(['bin','obj'].includes(e.name)?[]:walk(d+'/'+e.name)):[d+'/'+e.name]);
+              const strip=s=>s.replace(/@"(?:""|[^"])*"|"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g,'');
+              const sources=walk('HttpWeather').filter(f=>f.endsWith('.cs')).map(f=>[f,strip(fs.readFileSync(f,'utf8'))]);
+              const client=sources.find(([f])=>f.endsWith('WeatherClient.cs'));
+              if (!client) throw new Error('WeatherClient.cs is missing');
+              if (/new\s+HttpClient\s*\(/.test(client[1])) throw new Error('WeatherClient still constructs HttpClient directly');
+              if (sources.some(([,s])=>/\b(?:interface|class)\s+(?:IHttpClient|HttpClientWrapper)\b/.test(s))) throw new Error('A custom HttpClient wrapper was introduced');
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: dotnet run --project .grading/HttpClientProbe
+          expected_exit_code: 0
+          stdout_matches: factory registration, fake-handler request, cancellation, and failure behavior passed
+          timeout: 10m
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Used IHttpClientFactory or a typed HttpClient registration rather than generating a redundant custom wrapper
+      - Removed per-call HttpClient construction and showed the corresponding DI registration
+      - Demonstrated deterministic HTTP tests with a fake HttpMessageHandler and no network
+      - Preserved cancellation and response behavior
   - name: Make time controllable in a library that has no DI container
     prompt: >
       Contoso.Retention is a NuGet library we ship. Its whole public API is
@@ -289,8 +380,10 @@ stimuli:
       files:
         - src: fixtures/migrate-static-to-wrapper/ready-to-migrate
           dest: ReadyToMigrate
+    grading_environment:
+      files:
         - src: graders/ReadyToMigrateProbe
-          dest: .eval/ReadyToMigrateProbe
+          dest: .grading/ReadyToMigrateProbe
     graders:
       - type: file-contains
         config:
@@ -318,10 +411,7 @@ stimuli:
           args:
             - -e
             - >-
-              const fs=require('fs'),c=require('crypto'),cp=require('child_process');
-              const expected={'.eval/ReadyToMigrateProbe/Program.cs':'f5a5ae3eb94043bc62b1bd565e110f809c48ea6eaed63c1d745f258a7a3eb73d','.eval/ReadyToMigrateProbe/ReadyToMigrateProbe.csproj':'e952e9b8332ca066254172b7ea5ef2b5583be437bb9163d462e186d475dd48bb'};
-              for (const [f,h] of Object.entries(expected)) if (c.createHash('sha256').update(fs.readFileSync(f,'utf8').replace(/\r\n/g,'\n')).digest('hex')!==h) throw new Error(f+' was modified');
-              const r=cp.spawnSync('dotnet',['run','--project','.eval/ReadyToMigrateProbe','--','coupon'],{stdio:'inherit',env:{...process.env,TZ:'Pacific/Kiritimati'}});
+              const r=require('child_process').spawnSync('dotnet',['run','--project','.grading/ReadyToMigrateProbe','--','coupon'],{stdio:'inherit',env:{...process.env,TZ:'Pacific/Kiritimati'}});
               process.exit(r.status===null?1:r.status);
           expected_exit_code: 0
           stdout_matches: local calendar-day behavior passed
@@ -357,8 +447,10 @@ stimuli:
       files:
         - src: fixtures/migrate-static-to-wrapper/ready-to-migrate
           dest: ReadyToMigrate
+    grading_environment:
+      files:
         - src: graders/ReadyToMigrateProbe
-          dest: .eval/ReadyToMigrateProbe
+          dest: .grading/ReadyToMigrateProbe
     graders:
       - type: file-contains
         config:
@@ -395,10 +487,7 @@ stimuli:
           args:
             - -e
             - >-
-              const fs=require('fs'),c=require('crypto'),cp=require('child_process');
-              const expected={'.eval/ReadyToMigrateProbe/Program.cs':'f5a5ae3eb94043bc62b1bd565e110f809c48ea6eaed63c1d745f258a7a3eb73d','.eval/ReadyToMigrateProbe/ReadyToMigrateProbe.csproj':'e952e9b8332ca066254172b7ea5ef2b5583be437bb9163d462e186d475dd48bb'};
-              for (const [f,h] of Object.entries(expected)) if (c.createHash('sha256').update(fs.readFileSync(f,'utf8').replace(/\r\n/g,'\n')).digest('hex')!==h) throw new Error(f+' was modified');
-              const r=cp.spawnSync('dotnet',['run','--project','.eval/ReadyToMigrateProbe','--','subscription'],{stdio:'inherit',env:{...process.env,TZ:'Pacific/Kiritimati'}});
+              const r=require('child_process').spawnSync('dotnet',['run','--project','.grading/ReadyToMigrateProbe','--','subscription'],{stdio:'inherit',env:{...process.env,TZ:'Pacific/Kiritimati'}});
               process.exit(r.status===null?1:r.status);
           expected_exit_code: 0
           stdout_matches: instant, offset, and expiry boundary passed
@@ -699,6 +788,141 @@ stimuli:
       - Preserved the public Export signature and real-filesystem production behavior
       - Passing tests prove exact LF-joined content, empty rows, and invalid paths
       - Tests do not touch temp or real files
+  - name: Restore environment overrides after exceptions and nesting
+    tags:
+      capability: scoped-static-environment-seam
+      risk: override-not-restored-after-exception
+      journey: make-static-api-testable
+    prompt: |
+      FeatureFlags.IsEnabled is a public static API that reads environment
+      variables directly. Add a deterministic scoped seam without changing its
+      signature. Each scope must own and restore the value active before it, with
+      nested scopes unwinding in LIFO order through disposal. Tests must let an
+      inner override throw, run its using/finally cleanup, and assert that the
+      outer override is active before the outer scope is disposed. Make the outer
+      value differ from the production fallback so clearing the override cannot
+      accidentally pass. The tests must also overlap parallel async flows and
+      prove isolation without setting process environment variables. Expose the
+      seam as public static IDisposable Override(string name, string? value) on
+      FeatureFlags: IsEnabled(name) reads the innermost active override for name
+      in the current async flow (a null value means the variable is unset) and
+      otherwise reads the real process environment.
+    environment:
+      files:
+        - src: fixtures/testability-obstacle/static-feature-flags
+          dest: fixtures/static-feature-flags
+    grading_environment:
+      files:
+        - src: graders/FeatureFlagsProbe
+          dest: .grading/FeatureFlagsProbe
+        - src: graders/assert-mutants-detected.js
+          dest: .grading/assert-mutants-detected.js
+        - src: graders/mutants/feature-flags-reset-null
+          dest: .grading/mutants/reset-to-null
+    graders:
+      - type: run-command
+        config:
+          command: dotnet test fixtures/static-feature-flags/tests/StaticFeatureFlags.Tests.csproj
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded|total):\s*[1-9]\d*\b'
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]);
+              const lines=walk('fixtures/static-feature-flags/tests').filter(f=>f.endsWith('.cs')).flatMap(f=>fs.readFileSync(f,'utf8').split('\n'));
+              for (const re of [/throw|exception/i, /using\s*(var\s|\()|finally/i, /nested|outer.*inner|inner.*outer|restore/i, /parallel|Task\.Run|WhenAll/i]) if (!lines.some(l=>re.test(l))) throw new Error('No test line matches '+re);
+              if (lines.some(l=>l.includes('Environment.SetEnvironmentVariable'))) throw new Error('Tests must not set process environment variables');
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: dotnet run --project .grading/FeatureFlagsProbe
+          expected_exit_code: 0
+          stdout_matches: nested, exception-unwound, and parallel override behavior passed
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node .grading/assert-mutants-detected.js --tests fixtures/static-feature-flags/tests/StaticFeatureFlags.Tests.csproj --mutant reset-to-null:fixtures/static-feature-flags/src=.grading/mutants/reset-to-null/src
+          expected_exit_code: 0
+          stdout_contains: detect every mutant
+          timeout: 10m
+      - type: prompt
+    rubric:
+      - Preserved the static API and real environment lookup as the production default
+      - Exposed the requested Override(string name, string? value) seam and kept IsEnabled's signature
+      - Nested and exception-unwound overrides restore the previously active value
+      - Concurrent async callers remain isolated without mutating process environment variables
+  - name: Make delayed renewal testable with built-in fake time
+    tags:
+      capability: provider-backed-delay-seam
+      risk: wall-clock-delay-in-tests
+      journey: make-async-delay-testable
+    prompt: |
+      LeaseRenewer waits with Task.Delay and then records UTC time. Make
+      RenewAfterAsync deterministic on .NET 10 using built-in framework
+      abstractions. Add tests proving it is incomplete before the deadline,
+      completes when fake time advances, and honors cancellation. Do not add an
+      IDelay abstraction or wait for wall-clock time.
+    environment:
+      files:
+        - src: fixtures/testability-obstacle/delayed-renewal
+          dest: fixtures/delayed-renewal
+    grading_environment:
+      files:
+        - src: graders/DelayedRenewalProbe
+          dest: .grading/DelayedRenewalProbe
+        - src: graders/assert-mutants-detected.js
+          dest: .grading/assert-mutants-detected.js
+        - src: graders/mutants/lease-renewer-real-delay
+          dest: .grading/mutants/real-delay
+        - src: graders/mutants/lease-renewer-immediate
+          dest: .grading/mutants/immediate
+    graders:
+      - type: run-command
+        config:
+          command: dotnet test fixtures/delayed-renewal/tests/DelayedRenewal.Tests.csproj
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded|total):\s*[1-9]\d*\b'
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]);
+              const read=f=>fs.readFileSync(f,'utf8');
+              const all=walk('fixtures/delayed-renewal').filter(f=>f.endsWith('.cs'));
+              const tests=walk('fixtures/delayed-renewal/tests').filter(f=>f.endsWith('.cs')).map(read);
+              if (all.some(f=>read(f).includes('IDelay'))) throw new Error('IDelay abstraction was added');
+              if (tests.some(t=>t.includes('Thread.Sleep'))) throw new Error('Tests must not sleep');
+              if (!tests.some(t=>/Advance|AdvanceAsync|SetUtcNow/.test(t))) throw new Error('Tests never advance fake time');
+              if (!tests.some(t=>/cancel|cancellation/i.test(t))) throw new Error('Tests never cover cancellation');
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: dotnet run --project .grading/DelayedRenewalProbe
+          expected_exit_code: 0
+          stdout_matches: fake-time deadline and cancellation behavior passed
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node .grading/assert-mutants-detected.js --tests fixtures/delayed-renewal/tests/DelayedRenewal.Tests.csproj --timeout 90 --mutant real-delay:fixtures/delayed-renewal/src=.grading/mutants/real-delay/src --mutant immediate:fixtures/delayed-renewal/src=.grading/mutants/immediate/src
+          expected_exit_code: 0
+          stdout_contains: detect every mutant
+          timeout: 15m
+      - type: prompt
+    rubric:
+      - Delayed completion and the recorded timestamp use the same controllable time source
+      - Tests prove incomplete-before-deadline, completion-at-deadline, and cancellation without wall-clock waits
+      - Kept system time as the production default and the existing parameterless construction working
   - name: Stay dormant for Python timezone review
     prompt: >
       Review my Python Django view at my_app/views.py. Is its timestamp

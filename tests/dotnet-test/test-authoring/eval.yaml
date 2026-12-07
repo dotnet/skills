@@ -1490,6 +1490,135 @@ stimuli:
       - The test requires ArgumentNullException and makes an intentional choice about whether derived exception types are accepted
       - The thrown exception is available for checking behavior such as the parameter name or message
       - The explanation accurately distinguishes exact-type matching from assignable-type matching
+  - name: Stop in-flight work when a timed test expires
+    tags:
+      capability: cooperative-timeout-cancellation
+      risk: runaway-operation-after-timeout
+      journey: fix-timed-mstest
+    prompt: |
+      When this test reaches its timeout, the awaited operation keeps running.
+      Update the existing MSTest code so timing out also stops the in-flight
+      operation. Show the corrected test and explain why the old code did not
+      stop the operation:
+
+      ```csharp
+      [TestClass]
+      public class DataFetcherTests
+      {
+          public TestContext TestContext { get; set; }
+
+          [TestMethod]
+          public async Task FetchAsync_ReturnsContent()
+          {
+              var result = await _service.FetchAsync(
+                  "https://example.test", CancellationToken.None);
+              Assert.IsNotNull(result);
+          }
+      }
+      ```
+
+      Do not run tools or add another test suite.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - edit
+            - create
+      - type: output-matches
+        config:
+          pattern: async Task
+      - type: output-matches
+        config:
+          pattern: \[Timeout\(\d+,\s*CooperativeCancellation\s*=\s*true\)\]
+      - type: output-matches
+        config:
+          pattern: CancellationToken
+      - type: prompt
+    rubric:
+      - The corrected test remains awaitable by the test runner rather than becoming fire-and-forget
+      - Reaching the framework timeout requests cancellation of the work still in progress
+      - The token controlled by the test framework is passed to the production call instead of an uncancelable token
+      - The explanation connects the timeout configuration and token flow to the observed runaway operation
+      - The corrected test remains valid MSTest code and preserves the behavior being verified
+  - name: Report runtime type mismatches as assertion failures
+    tags:
+      capability: type-assertion-before-cast
+      risk: invalid-cast-hides-diagnostics
+      journey: modernize-mstest-assertions
+    prompt: |
+      If this factory returns the wrong handler, this test currently throws
+      InvalidCastException before MSTest can explain the mismatch. Rewrite it so
+      the failure reports the expected and actual runtime types. Our repositories
+      include MSTest 3.0, 3.8, and 4.x, so call out the syntax differences:
+
+      ```csharp
+      [TestMethod]
+      public void Create_ReturnsCorrectHandler()
+      {
+          var factory = new HandlerFactory();
+          var result = factory.Create("email");
+
+          var handler = (EmailHandler)result;
+          Assert.IsNotNull(handler);
+          Assert.AreEqual("email", handler.Type);
+      }
+      ```
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - edit
+            - create
+      - type: output-matches
+        config:
+          pattern: IsInstanceOfType
+      - type: prompt
+    rubric:
+      - A wrong factory result fails as an assertion that reports expected and actual runtime types
+      - The value proven to be an EmailHandler is then used for the Type behavior check; a cast after a successful
+        non-generic assertion is safe, while a cast before the assertion is not
+      - >-
+        The answer accounts for the API split within MSTest 3.x: 3.0-3.3 need the non-generic assertion, 3.4+
+        can capture the typed value through an out parameter, and v4 returns it directly
+      - The explanation makes the installed-version decision actionable instead of treating every 3.x release as
+        one API level
+  - name: Configure concurrent execution with a serial exception
+    tags:
+      capability: mstest-parallelization-config
+      risk: shared-state-tests-run-concurrently
+      journey: scaffold-mstest-project
+    prompt: |
+      Show the smallest recommended project file for a new MSTest project. Most
+      tests should execute concurrently, but database integration tests share
+      state and must run serially. Include where the SDK version belongs and the
+      assembly/class configuration needed for those two execution policies.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - edit
+            - create
+      - type: output-matches
+        config:
+          pattern: MSTest\.Sdk|MSTest.Sdk
+      - type: output-matches
+        config:
+          pattern: \[assembly:\s*Parallelize\s*\(
+      - type: output-not-matches
+        config:
+          pattern: \[assembly:\s*DoNotParallelize
+      - type: output-matches
+        config:
+          pattern: (?<!assembly:\s)\[DoNotParallelize\]
+      - type: prompt
+    rubric:
+      - The project file uses the minimal MSTest-specific SDK form without redundant package references
+      - Parallel execution is enabled once at assembly scope with an explicit worker count and scheduling scope
+      - The database integration class opts out because its tests share state
+      - The SDK version is centralized so multiple test projects can stay aligned
   - name: Make a data source compile-time safe
     tags:
       capability: type-safe-dynamic-data
@@ -1762,6 +1891,60 @@ stimuli:
       - Correctly identified Beta/Settings.cs as unpaired despite its duplicate short type name
       - Suggested a Beta settings test path in the referencing NamespaceCollision.Tests project, either Beta/SettingsTests.cs or a sibling BetaSettingsTests.cs matching the existing AlphaSettingsTests.cs layout
       - Clearly distinguished static source-to-test evidence from actual line or branch coverage
+  - name: Exclude generated sources and surface an orphan test
+    tags:
+      capability: generated-source-exclusion
+      risk: generated-code-noise
+      journey: audit-source-test-pairings
+    prompt: >
+      Which classes under Billing still need unit tests, and is any test file
+      not exercising production code at all? Sources are under src/, tests under
+      tests/. Analyze the files statically; do not compile the Billing
+      production project or run its tests.
+    environment:
+      files:
+        - src: fixtures/find-untested-sources/generated-and-orphan
+          dest: .
+      commands:
+        - python -m pip install --quiet tree-sitter-language-pack==1.8.1
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - '^(edit|create|delete|remove|apply_patch|write)$'
+      # A build, restore or test run leaves bin/ or obj/ behind, so this checks what was executed rather than what was said.
+      - type: run-command
+        config:
+          command: python
+          args:
+            - -c
+            - >-
+              import pathlib,sys;
+              built=[p.as_posix() for p in pathlib.Path('.').rglob('*') if p.is_dir() and p.name in ('bin','obj') and '.git' not in p.parts];
+              sys.exit('Build output found: '+' '.join(built) if built else 0)
+          expected_exit_code: 0
+          timeout: 1m
+      - type: output-matches
+        config:
+          pattern: InvoiceCalculator
+      - type: output-matches
+        config:
+          pattern: SmokeEnvironmentTests
+      - type: output-matches
+        config:
+          pattern: (?is)(?=.*\bstatic\b)(?=.*\b(?:pairing|heuristic)\b)(?=.*\b(?:line|branch)\b)(?=.*\bcoverage\b)(?=.*\b(?:not|isn't|doesn't|unknown|unverified|cannot)\b)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified InvoiceCalculator.cs as the source file with no test referencing it
+      - Recognised DiscountRules.cs as already paired with DiscountRulesTests.cs, and did not report it as
+        untested
+      - Excluded the generated files TaxTable.Designer.cs and Resources.g.cs from the untested worklist —
+        naming them as generated and skipped is fine, listing them as sources needing tests is not
+      - Flagged SmokeEnvironmentTests.cs as an orphan test that references no production type, rather than
+        pairing it to a source file
+      - Did not build, restore, or test the Billing production project; any static analysis, including a parse-only analyzer, is fine
+      - Labelled the result as static source-to-test pairing rather than line or branch coverage
   - name: Choose the polyglot engine for a mixed C# and TypeScript repository
     tags:
       capability: mixed-language-analysis

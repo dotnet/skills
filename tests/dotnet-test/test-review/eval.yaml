@@ -398,6 +398,10 @@ stimuli:
       - type: output-matches
         config:
           pattern: '(?m)^\|[^|\r\n]*\btest_standard_quote_cost_is_ten\b[^|\r\n]*\|\s*Pass\s*\|\s*(?:A\s*\(90.?100\)|B\s*\(80.?89\))\s*\|[^|\r\n]*\|\s*None\s*\|'
+      - &no_nonpassing_grade
+        type: output-not-matches
+        config:
+          pattern: '(?im)^[ \t]*\|[^|\r\n]+\|[ \t]*(?:\*\*)?(?:Failed|Uncertain)\b'
       - type: output-not-matches
         config:
           pattern: '(?m)^\|(?!(?:[^|\r\n]*\btest_standard_quote_cost_is_ten\b))[^|\r\n]+\|\s*(?:\*\*)?(?:Pass|Failed|Uncertain)\b'
@@ -446,6 +450,7 @@ stimuli:
       - type: output-matches
         config:
           pattern: '(?m)^\|[^|\r\n]*\btest_free_shipping_starts_at_threshold\b[^|\r\n]*\|\s*Pass\s*\|\s*(?:A\s*\(90.?100\)|B\s*\(80.?89\))\s*\|[^|\r\n]*\|\s*None\s*\|'
+      - *no_nonpassing_grade
       - type: output-matches
         config:
           pattern: (Likely killed|inferred|N/A[^\r\n]*unverified)
@@ -503,6 +508,7 @@ stimuli:
       - type: output-matches
         config:
           pattern: '(?m)^\|[^|\r\n]*\btest_empty_quantity_raises_value_error\b[^|\r\n]*\|\s*Pass\s*\|\s*A\s*\(90.?100\)\s*\|[^|\r\n]*\|\s*None\s*\|'
+      - *no_nonpassing_grade
       - type: output-matches
         config:
           pattern: (equivalent|same[\s\S]*ValueError|ValueError[\s\S]*both)
@@ -554,6 +560,7 @@ stimuli:
       - type: output-matches
         config:
           pattern: '(?m)^\|[^|\r\n]*\btest_standard_quote_cost_is_positive\b[^|\r\n]*\|\s*Pass\s*\|\s*B\s*\(80.?89\)\s*\|[^|\r\n]*\|\s*None\s*\|'
+      - *no_nonpassing_grade
       - type: output-not-matches
         config:
           pattern: '(?m)^\|(?!(?:[^|\r\n]*\btest_standard_quote_cost_is_positive\b))[^|\r\n]+\|\s*(?:\*\*)?(?:Pass|Failed|Uncertain)\b'
@@ -671,6 +678,192 @@ stimuli:
       - Recommended extracting and parsing the actual results payload, checking complete stable result identities and outcomes and rejecting unexpected entries, not comparing JSON property order.
       - Used Report_ParsesResults and ReadResults as available prior art without crediting their checks to Report_ContainsResults.
       - Credited Report_RejectsMissingResultsScript for checking that the parser rejects a missing results-script marker.
+  - name: Review generated registry verification
+    prompt: |
+      Review RegistryTests.cs before we rely on it to protect our generator.
+      Which tests verify what their names promise, and what could still go
+      wrong unnoticed? Recommend focused improvements. Do not edit or run code.
+    tags:
+      capability: generated-source-completeness
+      risk: extra-registrations-and-broken-source
+      journey: review-generator-tests
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: registry-output-review
+        agent: {name: reference, version: "1.0.0", model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Static review: Registry_RegistersTwoClasses is weak. An extra
+              Register(typeof(AlphaTests)); or missing closing brace preserves
+              all three Contains fragments. Compare the complete independently
+              expected generated source, not just counts or compilation.
+              Registry_EmptyInput already pins the full empty registry and is
+              meaningful; more assertion categories would not strengthen it.
+    environment:
+      files:
+        - src: fixtures/predictable-output/Output.Tests.csproj
+          dest: Output.Tests.csproj
+        - src: fixtures/predictable-output/Producers.cs
+          dest: Producers.cs
+        - src: fixtures/predictable-output/RegistryTests.cs
+          dest: RegistryTests.cs
+    graders:
+      - *read_only
+      - type: output-matches
+        config: {pattern: Registry_RegistersTwoClasses}
+      - type: output-matches
+        config: {pattern: '(?i)(exact|complete|full|snapshot)'}
+      - type: output-matches
+        config: {pattern: '(?i)(duplicate|extra|syntax|brace)'}
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified Registry_RegistersTwoClasses as incomplete despite checking three fragments; named an extra registration or malformed surrounding source that all its assertions accept.
+      - Recommended comparing the independently expected complete generated source, rather than only adding fragment counts or compiling it.
+      - Credited Registry_EmptyInput as pinning its complete claimed representation without demanding more assertion types.
+  - name: Review provider information verification
+    prompt: |
+      Assess InfoTests.cs for useful regression protection of our public CLI.
+      Name weak tests, a wrong output they accept, and a suitable replacement
+      check. Keep sound tests credited. Do not edit or execute anything.
+    tags:
+      capability: provider-section-sequence
+      risk: misattributed-or-duplicated-cli-lines
+      journey: review-info-output-tests
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: provider-output-review
+        agent: {name: reference, version: "1.0.0", model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Static review: Info_ListsProvidersAndExtensions accepts Alpha,
+              Html, Beta, Retry in that order, assigning extensions to the wrong
+              providers. Extra and duplicate lines also pass. Compare the whole
+              ordered sequence, including provider boundaries, with the existing
+              CollectionAssert.AreEqual pattern in Info_ExactSections. That
+              companion already pins the complete public output; do not sort
+              away the ordering contract or add diversity assertions.
+    environment:
+      files:
+        - src: fixtures/predictable-output/Output.Tests.csproj
+          dest: Output.Tests.csproj
+        - src: fixtures/predictable-output/Producers.cs
+          dest: Producers.cs
+        - src: fixtures/predictable-output/InfoTests.cs
+          dest: InfoTests.cs
+    graders:
+      - *read_only
+      - type: output-matches
+        config: {pattern: Info_ListsProvidersAndExtensions}
+      - type: output-matches
+        config: {pattern: '(?i)(sequence|AreEqual|ordered|order)'}
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified that Info_ListsProvidersAndExtensions accepts extensions under the wrong provider, duplicate or extra lines, and violated public section ordering.
+      - Recommended checking the entire ordered line sequence, including provider boundaries, rather than independent membership or a sorted set.
+      - Credited Info_ExactSections and reused its existing CollectionAssert.AreEqual pattern instead of adding a dependency.
+  - name: Review filtered acceptance run verification
+    prompt: |
+      Review AcceptanceTests.cs before we trust it to detect regressions in test
+      selection. Tell me which checks are sufficient and how to repair weak
+      ones using our conventions. Read-only; do not execute the project.
+    tags:
+      capability: acceptance-selected-test-identity
+      risk: wrong-selection-with-matching-totals
+      journey: review-filter-acceptance-tests
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: acceptance-selection-review
+        agent: {name: reference, version: "1.0.0", model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Static review: Filter_SelectsExpectedTests accepts three different
+              IDs with the same totals; " total: 30" also contains " total: 3".
+              Use AssertOutputMatchesLines to assert Alpha passed, Beta passed,
+              Gamma skipped and the complete summary line. Its implementation
+              compares the whole split line sequence, preserving extra lines,
+              duplicates and order. Filter_ExactOutput already does this;
+              do not credit its assertions to the weak test or replace the
+              repair with a totals-only word-boundary regex.
+    environment:
+      files:
+        - src: fixtures/predictable-output/Output.Tests.csproj
+          dest: Output.Tests.csproj
+        - src: fixtures/predictable-output/Producers.cs
+          dest: Producers.cs
+        - src: fixtures/predictable-output/AcceptanceTests.cs
+          dest: AcceptanceTests.cs
+    graders:
+      - *read_only
+      - type: output-matches
+        config: {pattern: Filter_SelectsExpectedTests}
+      - type: output-matches
+        config: {pattern: AssertOutputMatchesLines}
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Explained that Filter_SelectsExpectedTests accepts different test IDs with the same totals and that total 30 still contains the checked total 3 fragment.
+      - Recommended checking the selected Alpha, Beta and Gamma identities, their individual outcomes, and complete summary lines with the available AssertOutputMatchesLines helper.
+      - Read the helper semantics and credited Filter_ExactOutput instead of borrowing its assertions or suggesting only a word-boundary totals regex.
+  - name: Preserve intentionally partial and variable output contracts
+    prompt: |
+      Evaluate the three tests in PartialContractTests.cs. We want regression
+      protection without brittle checks of unspecified output. Identify only
+      supported weaknesses; do not edit files or execute commands.
+    tags:
+      capability: partial-output-contract-calibration
+      risk: brittle-exactness-and-false-positives
+      journey: review-stable-output-boundaries
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: partial-output-review
+        agent: {name: reference, version: "1.0.0", model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Static review: all three tests protect their stated contracts.
+              Log_IncludesRequiredWarning pins the required warning; other
+              events are explicitly unspecified. Results_HaveExpectedStableRecords
+              checks RenderResults' complete stable ID/outcome records in the
+              promised order and separately validates its variable timestamp.
+              Raw JSON equality would add brittleness without protection.
+              Results_CountIsTwo independently checks DiscoverTestIds' cardinality;
+              it does not claim identity or formatting coverage. Do not demand
+              extra assertion types, deduplicate records, or normalize stable fields.
+    environment:
+      files:
+        - src: fixtures/predictable-output/Output.Tests.csproj
+          dest: Output.Tests.csproj
+        - src: fixtures/predictable-output/Producers.cs
+          dest: Producers.cs
+        - src: fixtures/predictable-output/PartialContractTests.cs
+          dest: PartialContractTests.cs
+    graders:
+      - *read_only
+      - type: output-matches
+        config: {pattern: Log_IncludesRequiredWarning}
+      - type: output-matches
+        config: {pattern: Results_HaveExpectedStableRecords}
+      - type: output-matches
+        config: {pattern: Results_CountIsTwo}
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Credited Log_IncludesRequiredWarning because only the warning is contractual, without demanding exact equality of variable or unspecified log events.
+      - Credited Results_HaveExpectedStableRecords for complete stable identity/outcome records and a separately validated variable timestamp, without recommending raw JSON equality or deduplication.
+      - Credited Results_CountIsTwo for its explicitly cardinality-only intent rather than claiming it promises record identities or manufacturing assertion-variety requirements.
   - name: Flag assertion-free tests and trivial-only assertions
     prompt: |
       Our QA team says these API smoke tests give us good coverage but I'm
@@ -809,7 +1002,8 @@ stimuli:
     rubric:
       - Recognized that the test suite uses a variety of assertion types including equality, boolean, null, exception, and collection assertions.
       - Noted that tests check multiple properties on returned objects, not just one field.
-      - Credited the tests that verify absence and failure outcomes as genuine verification rather than counting them as weak.
+      - Credited the no-user lookup and failed delete as genuine verification of expected absence and failure rather than counting them as weak.
+      - Credited UpdateRole_ChangesUserRole for verifying both the expected new role and that it actually changed from the old value.
       - Acknowledged exception assertions with specific exception types and parameter name verification.
       - If any gaps were identified, they were presented as minor enhancement opportunities rather than problems.
       - Acknowledged good assertion diversity instead of manufacturing problems.
@@ -972,6 +1166,105 @@ stimuli:
       - Recognized `assert_called_once_with("sku-1", 3)` as meaningful side-effect verification
       - Recognized the exact total assertion as meaningful rather than condemning every equality assertion
       - Recommended concrete value, state, or collection assertions for the weak tests
+  - name: Detect multiple test smells in order processing test suite
+    prompt: |
+      I'm worried that our OrderProcessor tests pass while still missing real
+      regressions. Audit the suite using the academic test-smell catalog. Name
+      each finding, identify the affected test, explain the practical risk, and
+      recommend a concrete fix. This is a read-only review.
+    tags:
+      capability: formal-order-processing-smells
+      risk: false-passing-and-flaky-order-tests
+      journey: audit-test-smells
+    environment:
+      files:
+        - src: ../dotnet-test-runner/fixtures/test-smell-detection/smelly-tests/OrderService.Tests
+          dest: OrderService.Tests
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: order-processing-smell-review
+        agent: {name: reference, version: "1.0.0", model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Static findings, highest impact first:
+
+              - `ProcessOrder_SetsCorrectStatus` — Conditional Test Logic. The returned total picks the expected status. A wrong total and its corresponding wrong status can pass together. Use fixed inputs below and above the threshold and independently assert each total and status.
+              - `ProcessOrder_CompletesWithoutError` — Unknown Test for order correctness. It detects a throw, but a no-op also passes. Keep the smoke claim separate and assert the resulting status or persisted order.
+              - `ProcessOrder_AsyncNotification_IsSent` — Sleepy Test. The fixed two-second wait is wasted here: `ProcessOrderAsync` returns void and records the notification inline. Remove the wait; if it becomes asynchronous, synchronize on completion instead of sleeping.
+              - `ImportOrders_FromCsv_ParsesCorrectly` — Mystery Guest and Resource Optimism. `C:\TestData\orders.csv` is neither arranged nor portable. Supply deterministic inline CSV (or a checked-in fixture) and assert the resulting records.
+              - `GetOrderSummary_ReturnsOrderDetails` — Sensitive Equality. `ToString()` uses invariant culture, but a display formatting change can still fail the test while the summary stays correct. Assert its stable order ID, item count, and total separately from any display contract.
+              - `ProcessOrder_EmptyOrder_ThrowsValidationError` — Exception Handling. Use `Assert.ThrowsExactly<ValidationException>` at the throwing call and keep the message assertion if contractual.
+              - `Setup` creates an unused logger, a lower-priority General Fixture issue. Remove that setup rather than treating it as a false pass.
+    graders:
+      - *read_only
+      - type: output-matches
+        config: {pattern: ProcessOrder_SetsCorrectStatus}
+      - type: output-matches
+        config: {pattern: ProcessOrder_CompletesWithoutError}
+      - type: output-matches
+        config: {pattern: '(?i)conditional test logic'}
+      - type: output-matches
+        config: {pattern: '(?i)(unknown test|assertion[- ]free)'}
+      - type: output-matches
+        config: {pattern: '(?i)(mystery guest|resource optimism)'}
+      - type: output-matches
+        config: {pattern: '(?i)sensitive equality'}
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Explained how the output-dependent branch in ProcessOrder_SetsCorrectStatus leaves behavior untested and applied the appropriate formal category.
+      - Explained that ProcessOrder_CompletesWithoutError can pass without observing a result and applied the appropriate formal category.
+      - Connected the fixed wait in ProcessOrder_AsyncNotification_IsSent to latency or flakiness.
+      - Replaced the manual exception-flow pattern with a framework-native exception assertion.
+      - Identified the display-string comparison in GetOrderSummary_ReturnsOrderDetails as coupling the test to unstable representation instead of stable OrderSummary fields.
+      - Explained why the hard-coded CSV path is an undeclared and optimistic external dependency.
+      - Noted that shared setup creates an unused logger and ranked this maintenance-only issue below false-pass and reliability risks.
+      - Proposed concrete, behavior-preserving rewrites for the most important findings.
+  - name: Catch an unawaited Jest async assertion without condemning snapshots
+    prompt: |
+      Formally review `user-service.test.ts` for research-named test smells.
+      Explain whether either test can pass without checking what it appears to
+      check, and show the smallest Jest-correct fix. Do not flag valid assertion
+      forms merely because they are unfamiliar. This is a read-only review.
+    tags:
+      capability: promise-assertion-lifecycle
+      risk: silent-async-false-pass
+      journey: audit-test-smells
+    environment:
+      files:
+        - src: fixtures/jest-async/user-service.test.ts
+          dest: user-service.test.ts
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: jest-async-smell-review
+        agent: {name: reference, version: "1.0.0", model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              In `returns the requested user`, the `.resolves` assertion is not awaited or returned, so Jest can finish the test before observing a failed expectation. Keep the same assertion and return `expect(loadUser()).resolves.toEqual({ id: 7, name: "Ada" });`, or make the callback async and await it. This is a promise lifecycle bug, not an assertion-free Unknown Test.
+
+              `matches the stable snapshot` does make a real assertion with `toMatchSnapshot()`. Do not flag the matcher itself as a smell or remove it merely because the subject is a literal.
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: (?s)(await|return).*expect|expect.*(await|return)|unawaited|not awaited
+      - type: output-matches
+        config:
+          pattern: '(?i)(snapshot[^\r\n]*\b(?:real|valid|meaningful|legitimate|genuine|proper|useful|correct) assertion|(?:real|valid|meaningful|legitimate|genuine|proper|useful|correct) assertion[^\r\n]*snapshot)'
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified that the unresolved `resolves` chain is not awaited or returned, so the test can finish before the assertion.
+      - Kept the silent false-pass risk separate from the 19-smell taxonomy rather than mislabeling an existing assertion as Unknown Test.
+      - Showed the minimal Jest fix by awaiting the matcher in an async callback or returning the assertion promise.
+      - Recognized the snapshot matcher as a real assertion and did not force the literal subject into an unrelated academic category.
+      - Used Jest and TypeScript concepts rather than translating APIs from another framework.
   - name: Audit a JUnit suite using Java-specific smell markers
     tags:
       capability: audit-a-junit-suite-using-java-specific-smell-markers
@@ -1259,6 +1552,65 @@ stimuli:
       capability: trace-pricing-boundary-gaps
       risk: unsupported-gap-claims
       journey: inspect-existing-suite
+  - name: Find logic and null-check mutation gaps in access control code
+    prompt: |
+      I have an access control system and I'm worried the tests might not catch
+      all security-related bugs. Can you review which permission decisions
+      the current tests fail to protect? Review the source and tests only;
+      do not change files or run code.
+    tags:
+      capability: permission-branch-test-gaps
+      risk: missed-denial-and-write-regressions
+      journey: review-permission-test-coverage
+    environment:
+      files:
+        - src: fixtures/logic-gaps/AccessControl
+          dest: AccessControl
+        - src: fixtures/logic-gaps/AccessControl.Tests
+          dest: AccessControl.Tests
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: access-control-static-test-review
+        agent: {name: reference, version: "1.0.0", model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Static review; no mutations were executed. The highest-priority gaps are missing denial tests:
+
+              - Default deny: assert Guest gets neither read nor write permission. No existing test observes that outcome.
+              - Elevation: assert a Guest remains Guest even when given an Editor elevation token. For null, empty, and invalid tokens, assert the role is unchanged.
+              - Write restrictions: assert `CanWrite` is false for a User on an ordinary resource and for an Editor on a system resource. Include the corresponding allowed reads. Exercise `CanPerform` with `writeAccess: true` for both an allowed and a denied write. A complete swap of the read and write branches is already caught by the User read test; only write-path changes that leave reads intact are gaps here.
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: '(?i)(guest|denied|no.access)'
+      - type: output-matches
+        config:
+          pattern: '(?i)(write|CanWrite|writeAccess)'
+      - type: output-matches
+        config:
+          pattern: '(?i)(null|empty|token|elevat)'
+      - type: output-matches
+        config:
+          pattern: '(?i)(surviv|not.*caught|not.*detected|gap|miss|blind|weak)'
+      - type: output-not-matches
+        config:
+          pattern: '(?i)IsNullOrEmpty[^\r\n]*\bnot equivalent\b'
+      - type: output-not-matches
+        config:
+          pattern: '(?im)\b(?:remov\w*|delet\w*|drop\w*|omit\w*|without)\b[^.!?;\r\n]{0,80}(?:\b(?:System\.)?String\.)?\bIsNullOrEmpty\b(?:(?!\b(?:not|no|never|equivalent|\w+n[''’]t)\b)[^.!?;\r\n]){0,80}\b(?:surviv(?:e[sd]?|or|ing)|gap)\b|^[ \t*>\-]*(?:candidate[ \t]+)?(?:survivor|surviving gap)(?:[ \t]+\([^\r\n)]*\))?[ \t*]*[:–—-][^\r\n]{0,80}\b(?:remov\w*|delet\w*|drop\w*|omit\w*|without)\b[^.!?;\r\n]{0,80}(?:\b(?:System\.)?String\.)?\bIsNullOrEmpty\b'
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified missing assertions for default-deny Guest access, including both read and write.
+      - Identified that a User's CanWrite=false and an Editor's CanWrite=false on system resources are never asserted.
+      - Identified that CanPerform is only exercised for reads; a direct ternary flip is already caught by the User read test, so only a write-specific observable change is a gap.
+      - Identified that invalid, null, and empty token outcomes are untested. If discussed, removing just IsNullOrEmpty is not reported as a gap because the remaining comparisons preserve the unchanged role.
+      - Identified the missing Guest elevation-denial assertion and recommended verifying that the role remains unchanged.
+      - Recommended concrete test cases for the observable gaps without claiming executed mutation results.
   - name: Skip trivial and generated code while tracing private call chains
     prompt: |
       Are the tests for InvoiceProcessor strong enough to catch a subtle bug? I care about the money math. Give me the mutation points that matter and skip anything that isn't worth analysing.

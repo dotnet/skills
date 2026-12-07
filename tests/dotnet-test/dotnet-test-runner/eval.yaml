@@ -348,6 +348,54 @@ stimuli:
       - "Places --crashdump after the '--' separator: 'dotnet test -- --crashdump'"
       - Does not use the VSTest-style '--blame' or '--blame-crash' options for this MTP project
 
+  - name: Collect a hang dump on an MTP project (SDK 10)
+    tags:
+      capability: collect-native-mtp-hang-dump
+      risk: wrong-runner-syntax-or-timeout
+      journey: diagnose-hanging-tests
+    prompt: |
+      My tests sometimes hang. Give me the exact `dotnet test` command to
+      collect a dump if the test host is inactive for five minutes. Do not
+      run anything.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: run-tests-sdk10-native-hang-dump
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              ```sh
+              dotnet test --project TestProject.csproj --hangdump --hangdump-timeout 5min
+              ```
+
+              The project has the HangDump extension, and `global.json`
+              selects native Microsoft.Testing.Platform mode. The extension
+              options go directly on the command.
+    environment:
+      files:
+        - src: fixtures/run-tests/mtp-mstest-sdk10/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/run-tests/mtp-mstest-sdk10/CatalogServiceTests.cs
+          dest: CatalogServiceTests.cs
+        - src: fixtures/platform-detection/sdk10-native-mtp-use-vstest-conflict/global.json
+          dest: global.json
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:^[ \t]*(?:[$>][ \t]*)?|`)dotnet[ \t]+test(?=[ \t]+-)(?=[^`\r\n]*[ \t]--hangdump(?=[\s`]|$))(?=[^`\r\n]*[ \t]--hangdump-timeout[ \t]+["'']?(?:5m(?:in(?:utes?)?)?|300s(?:ec(?:onds?)?)?)["'']?(?=[\s`]|$))[^`\r\n]+'
+      - type: output-not-matches
+        config:
+          pattern: '(?im)(?:^[ \t]*(?:[$>][ \t]*)?|`)dotnet[ \t]+test(?:[ \t]+(?!-)\S|[^`\r\n]*[ \t]--(?:blame\b|(?=[\s`]|$)))'
+      - type: prompt
+    rubric:
+      - Gives a single runnable command that collects a dump after five minutes of inactivity
+      - Uses the native runner syntax from repository configuration, without a positional project path or bridged or VSTest flags
+
   - name: Filter TUnit tests by class using treenode-filter
     tags:
       capability: filter-tunit-tests-by-class-using-treenode-filter
@@ -1408,6 +1456,184 @@ stimuli:
     rubric:
       - Gives one runnable command that starts the persistent host and limits reruns to the requested test
       - Includes the activation prerequisite without executing or modifying the project
+  - name: Suggest hot reload for failing test in MTP project (SDK 10)
+    tags:
+      capability: configure-sdk10-hot-reload
+      risk: incorrect-host-setup
+      journey: establish-persistent-test-loop
+      expect_activation: "true"
+    prompt: |
+      My `RemoveStock_ExceedsAvailable_ThrowsException` test is failing. I want
+      a console host to keep running and rerun it after every edit. Show me
+      how to set up MTP hot reload for this test project, but do not run or
+      modify anything.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: mtp-hot-reload-sdk10-setup
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Add `Microsoft.Testing.Extensions.HotReload` in a version
+              compatible with the project's MTP dependencies. In PowerShell:
+
+              ```powershell
+              $env:TESTINGPLATFORM_HOTRELOAD_ENABLED = "1"
+              dotnet run --project TestProject.csproj -- --filter "FullyQualifiedName~RemoveStock_ExceedsAvailable_ThrowsException"
+              ```
+
+              Leave that process open. The supported edits trigger reruns and
+              the results appear in its console, not in Test Explorer.
+    environment:
+      files:
+        - src: fixtures/mtp-hot-reload/suggest-hot-reload-for-failing-test-in-mtp-project-sdk-10/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/mtp-hot-reload/suggest-hot-reload-for-failing-test-in-mtp-project-sdk-10/InventoryServiceTests.cs
+          dest: InventoryServiceTests.cs
+        - src: fixtures/platform-detection/sdk10-native-mtp-use-vstest-conflict/global.json
+          dest: global.json
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: Microsoft\.Testing\.Extensions\.HotReload
+      - type: output-matches
+        config:
+          pattern: '(?i)\bTESTINGPLATFORM_HOTRELOAD_ENABLED["'']?[ \t]*[:=][ \t]*["'']?1\b'
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:^[ \t]*(?:[$>][ \t]*)?|`)dotnet[ \t]+run\b[^`\r\n]*[ \t]--[ \t]+--filter[ \t]+["'']?(?:FullyQualifiedName[=~](?:[\w.]+\.)?|Name[=~])RemoveStock_ExceedsAvailable_ThrowsException["'']?(?=[\s`]|$)'
+      - type: prompt
+    rubric:
+      - Provides the missing extension, activation setting, and direct console host invocation targeting only the failing test
+      - Explains that supported edits rerun in the persistent console host rather than Test Explorer
+      - Gives advisory steps without claiming to have executed or changed anything
+
+  - name: Filter an xUnit v3 hot-reload host to one test
+    tags:
+      capability: filter-xunit3-hot-reload-host
+      risk: invalid-framework-filter
+      journey: focus-persistent-test-loop
+      expect_activation: "true"
+    prompt: |
+      Hot reload is already installed and enabled for this xUnit project. Give
+      me one terminal command that starts the persistent host and limits its
+      reruns to `Checkout_AppliesCoupon`. Do not run or change anything.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: mtp-hot-reload-xunit-single-test
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              ```sh
+              dotnet run --project TestProject.csproj -- --filter-method "*Checkout_AppliesCoupon"
+              ```
+
+              This starts the persistent xUnit host with the method filter.
+    environment:
+      files:
+        - src: fixtures/mtp-hot-reload/xunit-v3-filtered-hot-reload/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/mtp-hot-reload/xunit-v3-filtered-hot-reload/CheckoutTests.cs
+          dest: CheckoutTests.cs
+        - src: fixtures/mtp-hot-reload/run-specific-failing-test-with-hot-reload-filter/global.json
+          dest: global.json
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:^[ \t]*(?:[$>][ \t]*)?|`)dotnet[ \t]+run\b[^`\r\n]*[ \t]--[ \t]+--filter-method[ \t]+["'']?(?:\*Checkout_AppliesCoupon\*?|(?:[\w.]+\.)?CheckoutTests\.Checkout_AppliesCoupon)["'']?(?=[\s`]|$)'
+      - type: prompt
+    rubric:
+      - Gives one command that starts the existing persistent host and selects the requested xUnit test, not the whole class
+      - Does not reinstall or reconfigure the host and does not execute the command
+
+  - name: Restart the host after an unsupported hot reload edit
+    tags:
+      capability: recover-from-unsupported-edit
+      risk: stale-test-host
+      journey: recover-persistent-test-loop
+      expect_activation: "true"
+    prompt: |
+      My hot-reload console host is running with:
+      dotnet run --project TestProject.csproj -- --filter "FullyQualifiedName~Validate_MissingAtSign_ReturnsFalse"
+
+      I changed a method signature and added a type. The console reports an
+      unsupported edit and the results have stopped updating. Can the current
+      host pick this up? Show me how to get back to the same filtered loop and
+      give me a watch-managed fallback for future edits. Do not execute anything
+      or modify the project.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: mtp-hot-reload-restart-unsupported-edit
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              The active host cannot apply these unsupported edits. Stop it
+              with Ctrl+C, rebuild, and rerun the original command with the
+              same hot-reload environment:
+
+              ```sh
+              dotnet build TestProject.csproj
+              dotnet run --project TestProject.csproj -- --filter "FullyQualifiedName~Validate_MissingAtSign_ReturnsFalse"
+              ```
+
+              For future rude edits, use a watch-managed host instead:
+
+              ```sh
+              export TESTINGPLATFORM_HOTRELOAD_ENABLED=1
+              export DOTNET_WATCH_RESTART_ON_RUDE_EDIT=1
+              dotnet watch --project TestProject.csproj run -- --filter "FullyQualifiedName~Validate_MissingAtSign_ReturnsFalse"
+              ```
+
+              The watch setting makes it restart rather than prompt when a
+              change cannot be applied. No package reinstall is needed.
+    environment:
+      files:
+        - src: fixtures/mtp-hot-reload/enable-hot-reload-when-package-already-installed/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/mtp-hot-reload/enable-hot-reload-when-package-already-installed/EmailValidatorTests.cs
+          dest: EmailValidatorTests.cs
+        - src: fixtures/mtp-hot-reload/run-specific-failing-test-with-hot-reload-filter/global.json
+          dest: global.json
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?is)(Ctrl\+C|stop.{0,80}(?:host|process)).{0,180}\b(?:dotnet\s+build|rebuild)
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:^[ \t]*(?:[$>][ \t]*)?|`)dotnet[ \t]+run[ \t]+--project[ \t]+["'']?(?:\.[\\/])?TestProject\.csproj["'']?[ \t]+--[ \t]+--filter[ \t]+["'']?FullyQualifiedName~Validate_MissingAtSign_ReturnsFalse["'']?(?=[\s`]|$)'
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:^[ \t]*(?:[$>][ \t]*)?|`)dotnet[ \t]+watch\b[^`\r\n]*[ \t]run(?:[ \t]+--project(?:[ \t]+|=)(?:"[^"\r\n]+"|''[^''\r\n]+''|[^\s`]+))?[ \t]+--[ \t]+--filter[ \t]+["'']?FullyQualifiedName~Validate_MissingAtSign_ReturnsFalse["'']?(?=[\s`]|$)'
+      - type: output-matches
+        config:
+          pattern: (?i)DOTNET_WATCH_RESTART_ON_RUDE_EDIT|Ctrl\+R|restart prompt
+      - type: output-not-matches
+        config:
+          pattern: '(?im)^[ \t]*(?:[$>][ \t]*)?dotnet[ \t]+add\b[^\r\n]*\bpackage[ \t]+Microsoft\.Testing\.Extensions\.HotReload\b'
+      - type: prompt
+    rubric:
+      - Explains why the active session cannot apply those edits
+      - Stops and rebuilds before restarting the same test host with its existing environment and filter
+      - Offers a valid watch-managed fallback that preserves the filter and explains how to restart on an unsupported edit
+      - Does not change the existing setup or recommend reinstalling the installed extension
+
   - name: "Negative: VSTest project cannot use MTP hot reload"
     tags:
       capability: reject-vstest-hot-reload-setup
@@ -1585,6 +1811,62 @@ stimuli:
       - Delivered a compact CRAP/risk hotspot answer without creating or attempting to create report files
       - Identified CalculateGpa as the top hotspot with the supporting complexity and coverage figures
       - Limited the table to actual hotspots and omitted fully covered low-risk methods
+  - name: Distinguish partially covered branches from covered lines
+    tags:
+      capability: interpret-partial-branch-coverage
+      risk: inventing-unobserved-branch-outcomes
+      journey: prioritize-tests-from-coverage
+    prompt: |
+      Our Cobertura report says 47% line coverage and 25% branch coverage.
+      `StudentService.Enroll` has line hits, and each condition reports
+      `condition-coverage="50% (1/2)"`. `CalculateGpa` shows zero line hits
+      and no exercised branches. What do these results tell me about which
+      tests to add? Use only these results; do not run any tools.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: coverage-analysis-partial-branch-evidence
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Line coverage (47%) counts lines that ran. Branch coverage (25%)
+              shows that substantially fewer decision outcomes ran.
+
+              `Enroll` executed, but each reported condition took only one of
+              its two outcomes. The counts don't tell you which outcome was
+              missed. Inspect the predicates and the existing cases, then add
+              tests for the opposite outcomes. For a compound predicate, vary
+              operands independently and test when short-circuiting skips one.
+
+              `CalculateGpa` has no observed execution at all. Start with a
+              test that calls it and checks the result; add distinct decision
+              cases once you know its inputs and branches.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: '(?i)\bEnroll\b'
+      - type: output-matches
+        config:
+          pattern: '(?i)\bCalculate_?Gpa\b'
+      - type: output-matches
+        config:
+          pattern: "(?is)(?:(?:can't|cannot|(?:do(?:es)?|did) not|don't|doesn't|insufficient).{0,80}(?:which|whether|true or false)|\\bnot\\s+which\\b|(?:missing|uncovered|untaken) (?:outcome|branch).{0,60}(?:unknown|not (?:shown|reported|identif)))"
+      - type: output-not-matches
+        config:
+          pattern: >-
+            (?im)(?:^|[.!?;]|,[ \t]+(?:but|so))[ \t*`-]*(?:for[ \t]+`?Enroll`?,[ \t]+)?(?:the[ \t]+)?(?:(?:missing|uncovered|untaken)[ \t]+(?:branch|outcome)[ \t]+(?:is|was|must be)[ \t]+(?:(?:likely|probably)[ \t]+)?(?:the[ \t]+)?[*`"']*(?:true|false)\b(?![*`"']*(?:[ \t]+(?:branch|outcome))?[ \t]+or\b)|[*`"']*(?:true|false)[*`"']*[ \t]+(?:branch|outcome)[ \t]+(?:is|was|went|remains|must be)[ \t]+(?:(?:likely|probably)[ \t]+)?(?:(?:not|never)[ \t]+(?:covered|taken|exercised)|missed|missing|uncovered|untaken|unexercised)\b)
+      - type: prompt
+    rubric:
+      - Distinguishes the aggregate line and branch rates and explains why executing a line does not cover every outcome
+      - Interprets Enroll as partially covered and recommends testing missing outcomes without assigning true, false, or a guessed predicate to the uncovered branch
+      - Explains that compound predicates can require independent operands and short-circuit cases, where the source warrants them
+      - Identifies CalculateGpa as having no observed execution and recommends starting with a test that actually calls it
+
   - name: Preserve a classic packages.config project when coverage data is absent
     tags:
       capability: preserve-a-classic-packages-config-project-when-coverage-data-is-absent
@@ -1762,6 +2044,59 @@ stimuli:
         read from line-rate or recomputed from the line hits — both agree
       - Reported a CRAP score around 34 and classified it as critical risk
       - Stated that coverage must exceed roughly 82.8% to bring the method under a CRAP threshold of 15
+
+  - name: Recognize when complexity alone blocks the CRAP threshold
+    tags:
+      capability: complexity-floor-recognition
+      risk: unreachable-threshold-advice
+      journey: plan-crap-threshold-fix
+    prompt: |
+      `ClassifyAccount` in `InvoiceEngine.cs` keeps getting flagged in review.
+      We want every method under a CRAP score of 15. How much more test
+      coverage do we need to get there? The current report is in
+      `TestResults/coverage.cobertura.xml`.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: crap-score-complexity-blocks-threshold
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              No amount of additional coverage can bring `ClassifyAccount`
+              below 15. Its cyclomatic complexity is 17. At 100% coverage,
+              the uncovered-code term is zero and the CRAP score is still 17.
+
+              Refactor first: for example, extract the negative-balance
+              handling and separate the positive-balance rules into smaller
+              decisions. Then use coverage to bring each method below 15.
+    environment:
+      files:
+        - src: fixtures/crap-score/refactor-required/InvoiceEngine.cs
+          dest: InvoiceEngine.cs
+        - src: fixtures/crap-score/refactor-required/coverage.cobertura.xml
+          dest: TestResults/coverage.cobertura.xml
+        - src: fixtures/crap-score/refactor-required/BillingTests.csproj
+          dest: BillingTests.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: '(?i)\bcomplexity\b.{0,50}\b17\b'
+      - type: output-matches
+        config:
+          pattern: "(?is)(?:(?:no (?:amount of |level of )?(?:additional |test )?coverage|(?:even|at|with) 100%).{0,120}(?:can|won't|doesn't|still|minimum|floor|17)|(?:minimum|floor|best).{0,70}\\b17\\b)"
+      - type: output-matches
+        config:
+          pattern: '(?i)\b(?:refactor\w*|extract\w*|reduc\w*[^.\r\n]{0,40}complexity|simplif\w*)\b'
+      - type: prompt
+    rubric:
+      - Identifies 17 as the cyclomatic complexity of the current ClassifyAccount method
+      - Explains that CRAP equals complexity at full coverage, so even 100 percent cannot achieve a score below 15
+      - Recommends reducing complexity rather than inventing an achievable coverage-only target
 
   - name: Do not invent a CRAP score for a classic project without coverage
     prompt: |

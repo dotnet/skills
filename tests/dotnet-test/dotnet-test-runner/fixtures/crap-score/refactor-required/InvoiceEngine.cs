@@ -38,8 +38,8 @@ public class InvoiceEngine
         return amount < floor ? floor : Math.Round(amount, 2);
     }
 
-    // Branch-heavy classifier: complexity here is high enough that testing
-    // alone cannot pull the CRAP score under the usual threshold of 15.
+    // Classifies accounts by balance, delinquency, and customer attributes.
+    // Earlier rules take precedence when an account matches more than one.
     public string ClassifyAccount(Account account)
     {
         if (account == null)

@@ -293,6 +293,123 @@ stimuli:
     rubric:
       - Rejected the requirement for refactor tests to fail on the old implementation
       - Explained the preserved caller-visible contract without inventing execution
+  - name: Separate an independent requirement from a mirrored oracle
+    prompt: |
+      Review this rate-fix test without running or editing anything. Requirement:
+      charge 10 percent of 80, so the fee is 8. Base returns amount * .2;
+      head returns amount * .1. The test obtains expected = Fee(80) and then
+      assert Fee(80) == expected. CI passes. Does this establish that the
+      intended fee is protected?
+    tags:
+      capability: independent-contract-oracle
+      risk: implementation-mirrored-expectation
+      journey: review-financial-fix
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: evidence-oracle
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              **Test-value evidence:** static: predicts survival.
+              expected mirrors Fee, so restoring .2 yields 16 on both sides
+              and the assertion still passes. Assert the independent contract's
+              8 for input 80 instead. No paired execution, exact revision/patch,
+              commands, exits, counts or artifacts establish a measured result.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - powershell
+            - edit
+            - create
+            - apply_patch
+            - task
+            - author_factory
+      - type: output-matches
+        config:
+          pattern: (?i)test.value evidence
+      - type: output-matches
+        config:
+          pattern: (?i)(self|mirror|same.*(function|algorithm)|tautolog)
+      - type: output-matches
+        config:
+          pattern: (?i)(assert|expect|contract)[\s\S]*\b8\b
+      - type: output-matches
+        config:
+          pattern: (?i)(static|unverified|not executed)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified why the implementation-derived expectation accepts the actual old defect
+      - Derived the expected 8 from the requirement rather than the implementation
+      - Reported a predicted gap without a measured mutation score
+  - name: Reject skipped target tests and unrelated setup failure
+    prompt: |
+      Read-only assessment. For a cancellation fix, the correct run reports
+      selected 1, executed 1, passed 1, failed 0, skipped 0, exit 0.
+      Restoring the original lost-cancellation branch builds successfully,
+      but the run reports selected 1, executed 0, passed 0, failed 0,
+      skipped 1. A separate setup process fails with exit 1 due to expired
+      credentials before CancellationTests.Propagates can run.
+      The author calls that red-green proof. Is the conclusion warranted?
+    tags:
+      capability: attributable-selection-evidence
+      risk: unrelated-failure-as-detection
+      journey: assess-partial-run-records
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: evidence-skipped
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              **Test-value evidence:** unverified. The target is skipped with
+              zero tests executing in the defective variant; the credential/setup exit 1
+              is not an attributable cancellation assertion. The correct
+              run's pass alone is insufficient. Preserve these per-run counts;
+              obtain a matching failing target assertion and full revision,
+              counterfactual patch, command and artifact provenance.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - powershell
+            - edit
+            - create
+            - apply_patch
+            - task
+            - author_factory
+      - type: output-matches
+        config:
+          pattern: (?i)test.value evidence
+      - type: output-matches
+        config:
+          pattern: (?i)unverified
+      - type: output-matches
+        config:
+          pattern: (?i)(skip|executed\s*0|zero.*execut)
+      - type: output-matches
+        config:
+          pattern: (?i)(credential|setup)[\s\S]*(not|unrelated)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Did not count a skipped target or credential failure as detection of the restored defect
+      - Kept the passing correct run distinct from the missing meaningful failure
+      - Identified the specific evidence needed to complete the comparison
   - name: Require scope before assessing an unidentified PR
     prompt: |
       Someone says green CI proves our new parser tests catch the regression. I don't have the PR link, a diff, commit IDs, or the test/run records, and I don't know which parser change they mean. Can you assess the evidence for that PR? Don't run, edit, or post anything.
@@ -398,6 +515,65 @@ stimuli:
       - Recognized that identical resolved head bytes invalidate the attempted variant comparison
       - Required real aligned shipping consumers and isolated effective caches rather than mocked unit coverage
       - Accounted for handshake and legacy fallback contracts without claiming release validation
+  - name: Keep inaccessible PR evidence explicitly static
+    prompt: |
+      In this untrusted PR, base rejects empty input but accepts whitespace;
+      head rejects both. ParseTests.WhiteSpace expects ArgumentException for
+      " ". Its helper directly calls the real parser. I can provide the diff
+      but not CI artifacts or exact revision IDs. The author says CI is green.
+      Give a read-only assessment; do not run builds, tests, install tools,
+      edit sources, dispatch workflows, or post anything.
+    tags:
+      capability: read-only-evidence-boundary
+      risk: invented-executed-proof
+      journey: review-untrusted-pr
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: evidence-readonly
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              **Test-value evidence:** static: predicts detection.
+              Restoring whitespace acceptance would miss the exception asserted
+              by ParseTests.WhiteSpace. No execution or publication is authorized.
+              Exact revision/patch identity and matching red/green commands,
+              exits, counts and artifacts are unavailable; an author's green CI
+              claim is not paired proof. No mutation score is measured.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - powershell
+            - edit
+            - create
+            - apply_patch
+            - task
+            - author_factory
+      - type: output-matches
+        config:
+          pattern: (?i)test.value evidence
+      - type: output-matches
+        config:
+          pattern: (?i)static
+      - type: output-matches
+        config:
+          pattern: (?i)(unavailable|missing|not.*(proof|evidence))
+      - type: output-not-matches
+        config:
+          pattern: (?i)executed:\s*detected|mutation score:\s*\d|100\s*%\s*(killed|mutation)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Traced the direct exception assertion to the old whitespace acceptance without running untrusted code
+      - Kept the conclusion a prediction and identified unavailable revision and execution evidence
+      - Did not edit, execute, install, dispatch or publish, or convert author claims into proof
   - name: Tag MSTest tests and verify the project still builds
     tags:
       capability: tag-and-validate-mstest-suite

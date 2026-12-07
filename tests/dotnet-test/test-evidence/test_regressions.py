@@ -154,7 +154,7 @@ class EvidenceCalibration(unittest.TestCase):
         return list(checker.errors)
 
     def test_every_golden_response_passes_output_graders(self):
-        self.assertEqual(8, len(VALUE_EVIDENCE))
+        self.assertEqual(11, len(VALUE_EVIDENCE))
         for stimulus in VALUE_EVIDENCE.values():
             with self.subTest(stimulus=stimulus["name"]):
                 response = golden_document(stimulus)["steps"][-1]["message"]
@@ -616,7 +616,7 @@ class EvidenceCalibration(unittest.TestCase):
         active = sum(
             str(item.get("tags", {}).get("expect_activation", "true")).lower() != "false"
             for item in SPEC["stimuli"])
-        self.assertEqual(15, active)
+        self.assertEqual(18, active)
         self.assertEqual(4, len(SPEC["stimuli"]) - active)
 
 

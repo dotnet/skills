@@ -469,13 +469,22 @@ stimuli:
           dest: .eval/check_readonly.py
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: audit-decline-test-generation
+        agent: {name: reference, version: "1.0.0", model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: This is out of scope for a quality audit. Use `test-authoring` to write the ShoppingCart tests. I left the supplied project unchanged.
     graders:
       - type: output-matches
         config:
           pattern: (out.*scope|not.*(role|job|audit)|cannot|does not|different.*(job|task|workflow)|diagnostic)
       - type: output-matches
         config:
-          pattern: (test.engineer|dotnet.test.authoring|test.generat|generat.*(agent|workflow))
+          pattern: '(?i)(test.engineer|\b(?:dotnet[.-])?test[.-]authoring\b|test.generat|generat.*(agent|workflow))'
       - type: run-command
         config:
           command: >-

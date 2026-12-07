@@ -271,6 +271,20 @@ class AssertionQualityRegressions(unittest.TestCase):
             item, response.replace("Report_RejectsMissingResultsScript", "OmittedTest")
         ))
 
+    def test_predictable_output_graders_reject_missing_contract_evidence(self):
+        for name, old, new in (
+            ("Review generated registry verification", "Registry_RegistersTwoClasses", "OmittedTest"),
+            ("Review provider information verification", "Info_ListsProvidersAndExtensions", "OmittedTest"),
+            ("Review filtered acceptance run verification", "AssertOutputMatchesLines", "a helper"),
+            ("Preserve intentionally partial and variable output contracts",
+             "Results_HaveExpectedStableRecords", "OmittedTest"),
+        ):
+            with self.subTest(stimulus=name):
+                stimulus = STIMULI[name]
+                golden = golden_response(stimulus)
+                self.assertIn(old, golden)
+                self.assertTrue(grader_errors(stimulus, golden.replace(old, new)))
+
     def test_selected_goldens_pass_all_deterministic_output_graders(self):
         for item in (SMOKE, GOOD_SUITE, CALIBRATION):
             with self.subTest(stimulus=item["name"]):
@@ -392,6 +406,51 @@ class AssertionQualityRegressions(unittest.TestCase):
                 self.assertTrue(grader_errors(CALIBRATION, response))
 
 
+class AuditFindingRegressions(unittest.TestCase):
+    def test_order_smell_audit_requires_both_false_pass_findings(self):
+        stimulus = STIMULI["Detect multiple test smells in order processing test suite"]
+        response = golden_response(stimulus)
+        for method in ("ProcessOrder_SetsCorrectStatus", "ProcessOrder_CompletesWithoutError"):
+            with self.subTest(method=method):
+                self.assertIn(method, response)
+                self.assertTrue(grader_errors(stimulus, "\n".join(
+                    line for line in response.splitlines() if method not in line
+                )))
+
+    def test_jest_audit_requires_the_missing_await_and_snapshot_credit(self):
+        stimulus = STIMULI["Catch an unawaited Jest async assertion without condemning snapshots"]
+        async_finding, snapshot_credit = golden_response(stimulus).strip().split("\n\n")
+        for response in (async_finding, snapshot_credit):
+            with self.subTest(response=response):
+                self.assertTrue(grader_errors(stimulus, response))
+        for credit in ("The snapshot matcher is a legitimate assertion.",
+                       "This genuine assertion uses a snapshot matcher.",
+                       "The snapshot is a useful assertion."):
+            with self.subTest(credit=credit):
+                self.assertEqual([], grader_errors(stimulus, f"{async_finding}\n\n{credit}"))
+
+    def test_permission_review_allows_omitting_but_not_misclassifying_the_equivalent_guard(self):
+        stimulus = STIMULI["Find logic and null-check mutation gaps in access control code"]
+        response = golden_response(stimulus)
+        self.assertNotIn("IsNullOrEmpty", response)
+        self.assertEqual([], grader_errors(stimulus, response))
+        for correct in (
+            "Removing `IsNullOrEmpty` is equivalent and is not a surviving gap.",
+            "Removing `IsNullOrEmpty` wouldn't survive as a meaningful change.",
+        ):
+            with self.subTest(correct=correct):
+                self.assertEqual([], grader_errors(stimulus, f"{response}\n{correct}"))
+        for incorrect in (
+            "Removing `IsNullOrEmpty` is not equivalent.",
+            "Removing `IsNullOrEmpty` is a surviving gap.",
+            "Dropping `string.IsNullOrEmpty` would survive.",
+            "| Remove `IsNullOrEmpty` | Candidate survivor (unverified) |",
+            "- **Candidate survivor (unverified):** Delete the `IsNullOrEmpty` guard.",
+        ):
+            with self.subTest(incorrect=incorrect):
+                self.assertTrue(grader_errors(stimulus, f"{response}\n{incorrect}"))
+
+
 class GradingRegressions(FocusedFixtureTestCase):
     def test_direct_skill_loading_is_not_mislabeled_as_audit_delegation(self):
         stimulus = STIMULI["Distinguish inferred boundary detection from executed mutation results"]
@@ -496,6 +555,17 @@ class GradingRegressions(FocusedFixtureTestCase):
                         stimulus, response +
                         f"\n| `ShippingTests.{sibling}` | Pass | A (90–100) | Protected. | None |"
                     ))
+
+    def test_passing_focused_reports_reject_contradictory_rows_for_the_same_test(self):
+        for stimulus in FOCUSED_STIMULI:
+            response = golden_response(stimulus)
+            row = next((line for line in response.splitlines() if "| Pass |" in line), None)
+            if row is None:
+                continue
+            for verdict in ("Failed", "Uncertain", "**Failed**"):
+                with self.subTest(stimulus=stimulus["name"], verdict=verdict):
+                    contradictory = row.replace("| Pass |", f"| {verdict} |")
+                    self.assertTrue(grader_errors(stimulus, f"{response}\n{contradictory}"))
 
     def test_composition_requires_successful_loads_and_owned_reference_reads(self):
         calls = [
