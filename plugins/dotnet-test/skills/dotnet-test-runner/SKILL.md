@@ -1,7 +1,7 @@
 ---
 name: dotnet-test-runner
 description: >-
-  ALWAYS USE for non-obvious .NET test commands, flags, repository test overlays/entry points, platform detection, MTP hot reload, or .NET coverage/CRAP: MSTest/xUnit/NUnit/TUnit filters, --filter-query, --treenode-filter, TRX, dumps, classic non-SDK, bridged vs native MTP, rejected options, zero tests from a filter/platform/option mismatch, "VSTest or MTP?", explicit MTP console hot reload, Cobertura, coverage plateaus, target arithmetic, CRAP scores. Stay dormant for routine dotnet test runs during bug fixing or verification, even when picking a filter yourself. DO NOT USE for writing/editing tests (test-authoring), read-only reviews (test-review), or framework migration.
+  ALWAYS USE for non-obvious .NET test commands, flags, repository test overlays/entry points, platform detection, MTP hot reload, or .NET coverage/CRAP: MSTest/xUnit/NUnit/TUnit filters, --filter-query, --treenode-filter, TRX, dumps, classic non-SDK, bridged vs native MTP, rejected options, zero tests from a filter/platform/option mismatch, "VSTest or MTP?", explicit MTP console hot reload, Cobertura, coverage plateaus, target arithmetic, CRAP scores. Stay dormant for routine dotnet test runs during bug fixing or verification, even when picking a filter yourself. DO NOT USE for writing/editing tests (test-authoring), read-only reviews (test-review), IDE/Test Explorer auto-rerun, or framework migration.
 license: MIT
 metadata:
   portability: portable

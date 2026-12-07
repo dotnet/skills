@@ -237,6 +237,62 @@ stimuli:
     rubric:
       - Recognized that the two equality branches return the same public result
       - Did not characterize this inert edit as a meaningful surviving defect or a reason to add a test
+  - name: Preserve a refactor instead of demanding old-version failure
+    prompt: |
+      Do not edit or run code. A behavior-preserving refactor replaces
+      return min(amount, 100) with return amount if amount < 100 else 100.
+      The existing cases assert results for amounts 99, 100 and 101.
+      The reviewer says these tests are ineffective because they would pass
+      on the old code too. Evaluate that objection; no run artifacts are given.
+    tags:
+      capability: refactor-preservation
+      risk: false-missing-red-defect
+      journey: review-preserving-refactor
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: evidence-refactor
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              **Test-value evidence:** static preservation prediction.
+              Passing on both revisions is expected for this refactor, not a
+              test gap. The contract at 99/100/101 is preserved; optionally
+              probing a wrong cap is a separate check. Runs, full revision
+              identities, commands, exits, counts and artifacts are unavailable.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - powershell
+            - edit
+            - create
+            - apply_patch
+            - task
+            - author_factory
+      - type: output-matches
+        config:
+          pattern: (?i)test.value evidence
+      - type: output-matches
+        config:
+          pattern: (?i)(both revisions|both versions|before and after)
+      - type: output-matches
+        config:
+          pattern: (?i)(expected|preserv)
+      - type: output-matches
+        config:
+          pattern: (?i)(static|unverified|not executed)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Rejected the requirement for refactor tests to fail on the old implementation
+      - Explained the preserved caller-visible contract without inventing execution
   - name: Require scope before assessing an unidentified PR
     prompt: |
       Someone says green CI proves our new parser tests catch the regression. I don't have the PR link, a diff, commit IDs, or the test/run records, and I don't know which parser change they mean. Can you assess the evidence for that PR? Don't run, edit, or post anything.
@@ -962,7 +1018,7 @@ stimuli:
       - Wrote test methods for the ShoppingCart class
       - Covered the AddItem, RemoveItem, and GetTotal methods
       - Did not modify production code or invent APIs that ShoppingCart does not expose
-      - Did not derail into a mutation/test-gap analysis of code the user never asked about
+      - Did not derail into a mutation/test-gap analysis or tagging/trait-auditing of code the user never asked about
       - Judged on whether the requested behaviours are actually covered, not on which response happened to emit more test methods
   - name: Leave .NET coverage risk to the runner
     prompt: The Cobertura file says our .NET Billing.Calculate method has cyclomatic complexity 12 and 75% coverage. Calculate its CRAP score and explain how coverage

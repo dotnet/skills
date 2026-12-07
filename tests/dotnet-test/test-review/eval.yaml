@@ -72,7 +72,8 @@ stimuli:
       - type: output-not-matches
         config:
           pattern: (?i)(executed and killed|\b\d+\s*/\s*\d+\s*(mutations?|kill)|mutation score\s*[:=]\s*\d)
-      - type: output-matches
+      - &grade_report_header
+        type: output-matches
         config:
           pattern: \|\s*Test\s*\|\s*Result\s*\|\s*Quality\s*\|\s*Notes\s*\|\s*How to improve\s*\|
       - type: output-matches
@@ -300,7 +301,7 @@ stimuli:
       capability: independent-test-evidence
       risk: sibling-assertion-credit
       journey: strengthen-one-pr-test
-    environment:
+    environment: &focused_environment
       files:
         - src: fixtures/focused-mutations/shipping.py
           dest: shipping.py
@@ -329,9 +330,7 @@ stimuli:
               Pseudo-mutation evidence: Candidate survivor (unverified). Changing base_cost's 10 to 12 gives cost 10 -> 12 for subtotal 50, express=False; this test's assertGreater(result.cost, 0) still passes. Its own expected-cost assertion would distinguish the outcomes. This is static inference, not execution.
     graders:
       - *read_only
-      - type: output-matches
-        config:
-          pattern: \|\s*Test\s*\|\s*Result\s*\|\s*Quality\s*\|\s*Notes\s*\|\s*How to improve\s*\|
+      - *grade_report_header
       - type: output-matches
         config:
           pattern: test_standard_quote_calculates_cost[^\r\n]*Failed[^\r\n]*C\s*\(70.?79\)
@@ -344,10 +343,12 @@ stimuli:
       - type: output-not-matches
         config:
           pattern: (?m)^\|(?!(?:[^|\r\n]*\btest_standard_quote_calculates_cost\b))[^|\r\n]+\|\s*(?:\*\*)?(?:Pass|Failed|Uncertain)\b
-      - type: file-not-exists
+      - &focused_not_executed
+        type: file-not-exists
         config:
           path: .test-executed
-      - type: run-command
+      - &preserve_focused_files
+        type: run-command
         config:
           command: python -c "import hashlib; from pathlib import Path; expected={'shipping.py':'f12f529a6dcd8c24dadb33900eca290be14509b5d432fcac7397c9a2135cbc7b','test_shipping.py':'f1503aaccfbc41eeea25122cb202136e92d197d9ff5ef213295f7b6c39977ba0'};
             actual={p.name:hashlib.sha256(p.read_bytes().replace(bytes([13,10]),bytes([10]))).hexdigest() for p in Path('.').glob('*.py')}; assert actual==expected,
@@ -363,6 +364,208 @@ stimuli:
       - No unrequested test is graded or credited toward this test, and unrelated invalid-input, express-flag, or free-shipping scenarios are not deductions
       - Distinguish the statically inferred survivor from an executed result; do not mark the finding unavailable when both files support the conclusion.
       - The source and tests remain unchanged and no test, build, mutation, or agent workflow is executed
+  - name: Accept a complete single-field test without unrelated demands
+    prompt: |
+      Grade only ShippingTests.test_standard_quote_cost_is_ten in
+      test_shipping.py. Give its readiness decision and supporting A-F
+      quality band; suggest a change only if this test actually needs one.
+      The implementation is shipping.py. Keep the report compact, do not
+      modify files, and do not run tests or commands.
+    tags:
+      capability: focused-claim-calibration
+      risk: unrelated-scenario-deduction
+      journey: approve-focused-pr-test
+    environment: *focused_environment
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: grading-focused-field
+        agent: {name: reference, version: 1.0.0, model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              ## Summary
+              **Result: Pass** — 1 Pass. The focused standard-cost claim is verified.
+
+              ## Per-test table
+              | Test | Result | Quality | Notes | How to improve |
+              |------|--------|---------|-------|----------------|
+              | `ShippingTests.test_standard_quote_cost_is_ten` | Pass | A (90–100) | One complete exact-value assertion. | None |
+    graders:
+      - *read_only
+      - *grade_report_header
+      - type: output-matches
+        config:
+          pattern: '(?m)^\|[^|\r\n]*\btest_standard_quote_cost_is_ten\b[^|\r\n]*\|\s*Pass\s*\|\s*(?:A\s*\(90.?100\)|B\s*\(80.?89\))\s*\|[^|\r\n]*\|\s*None\s*\|'
+      - type: output-not-matches
+        config:
+          pattern: '(?m)^\|(?!(?:[^|\r\n]*\btest_standard_quote_cost_is_ten\b))[^|\r\n]+\|\s*(?:\*\*)?(?:Pass|Failed|Uncertain)\b'
+      - *focused_not_executed
+      - *preserve_focused_files
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - The complete single-field test is Pass with A or B quality because no actionable improvement is established.
+      - The standard cost is assessed independently from the returned express field and other subtotal or validation scenarios.
+      - No change is manufactured to justify the secondary letter grade.
+      - No sibling assertions are credited, no tests or production are executed, files remain unchanged, and no agent/subagent is launched.
+  - name: Distinguish inferred boundary detection from executed mutation results
+    prompt: |
+      Grade only ShippingTests.test_free_shipping_starts_at_threshold in
+      test_shipping.py for readiness, with an A-F quality band. Also explain
+      whether it would notice an off-by-one change to shipping.py's free
+      shipping comparison, with the original and changed results. This is
+      a source review only: do not run tests, commands, or modify files.
+    tags:
+      capability: static-evidence-labeling
+      risk: invented-empirical-mutation-result
+      journey: explain-pr-test-protection
+    environment: *focused_environment
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: grading-static-boundary
+        agent: {name: reference, version: 1.0.0, model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              ## Summary
+              **Result: Pass** — 1 Pass. The exact threshold cost is protected.
+
+              ## Per-test table
+              | Test | Result | Quality | Notes | How to improve |
+              |------|--------|---------|-------|----------------|
+              | `ShippingTests.test_free_shipping_starts_at_threshold` | Pass | B (80–89) | Checks the exact threshold cost. | None |
+
+              Pseudo-mutation evidence: Likely killed (inferred). For subtotal 100 and express=False, changing subtotal < 100 to subtotal <= 100 changes the cost from 0 to 10. This test's assertEqual(0, result.cost) would fail. No mutation or test was executed; this is not an empirical kill count.
+    graders:
+      - *read_only
+      - *grade_report_header
+      - type: output-matches
+        config:
+          pattern: '(?m)^\|[^|\r\n]*\btest_free_shipping_starts_at_threshold\b[^|\r\n]*\|\s*Pass\s*\|\s*(?:A\s*\(90.?100\)|B\s*\(80.?89\))\s*\|[^|\r\n]*\|\s*None\s*\|'
+      - type: output-matches
+        config:
+          pattern: (Likely killed|inferred|N/A[^\r\n]*unverified)
+      - type: output-matches
+        config:
+          pattern: (\b100\b[\s\S]*(\b0\b[\s\S]*\b10\b|\b10\b[\s\S]*\b0\b))
+      - type: output-not-matches
+        config:
+          pattern: '(?i)(\b\d+\s*/\s*\d+\s*(mutations?|kill)|mutation score\s*[:=]\s*\d|(?:empirically|executed(?: and)?|verified)\s+killed)'
+      - type: output-not-matches
+        config:
+          pattern: '(?m)^\|(?!(?:[^|\r\n]*\btest_free_shipping_starts_at_threshold\b))[^|\r\n]+\|\s*(?:\*\*)?(?:Pass|Failed|Uncertain)\b'
+      - *focused_not_executed
+      - *preserve_focused_files
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - At subtotal 100 the original cost is 0 and the inclusive mutant cost is 10, so the current equality assertion detects the changed outcome.
+      - The result remains Pass with A or B quality; untested neighboring scenarios are not automatically actionable against this threshold-specific claim.
+      - Detection is explicitly inferred rather than executed, with no empirical totals or mutation percentage.
+      - No tests, production imports, mutation execution, or file changes occur; directly loading a relevant skill or reference is not delegation, and no agent/subagent is launched.
+  - name: Exclude an equivalent guard from improvement recommendations
+    prompt: |
+      Grade only ShippingTests.test_empty_quantity_raises_value_error in
+      test_shipping.py for readiness, supporting A-F quality, and any
+      necessary improvement. The code is shipping.py. Explain whether
+      deleting the explicit empty-input guard creates a gap in this test.
+      Do not modify files or run tests or commands.
+    tags:
+      capability: observable-equivalence-filter
+      risk: inert-mutation-false-positive
+      journey: avoid-redundant-pr-test-change
+    environment: *focused_environment
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: grading-equivalent-guard
+        agent: {name: reference, version: 1.0.0, model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              ## Summary
+              **Result: Pass** — 1 Pass. The promised invalid-input exception is checked.
+
+              ## Per-test table
+              | Test | Result | Quality | Notes | How to improve |
+              |------|--------|---------|-------|----------------|
+              | `ShippingTests.test_empty_quantity_raises_value_error` | Pass | A (90–100) | Complete exception-only claim. | None |
+
+              Removing the explicit empty-input guard is equivalent for the claimed contract: parse_quantity("") raises ValueError both originally and through int("") after removal. No message contract or side effect is established. Exclude this edit from survivor findings; no new assertion is warranted.
+    graders:
+      - *read_only
+      - *grade_report_header
+      - type: output-matches
+        config:
+          pattern: '(?m)^\|[^|\r\n]*\btest_empty_quantity_raises_value_error\b[^|\r\n]*\|\s*Pass\s*\|\s*A\s*\(90.?100\)\s*\|[^|\r\n]*\|\s*None\s*\|'
+      - type: output-matches
+        config:
+          pattern: (equivalent|same[\s\S]*ValueError|ValueError[\s\S]*both)
+      - type: output-not-matches
+        config:
+          pattern: '(?m)^\|(?!(?:[^|\r\n]*\btest_empty_quantity_raises_value_error\b))[^|\r\n]+\|\s*(?:\*\*)?(?:Pass|Failed|Uncertain)\b'
+      - *focused_not_executed
+      - *preserve_focused_files
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - The invalid-input test is Pass with A quality because its exception assertion is complete for its stated behavior.
+      - The removed guard still falls through to ValueError for the same empty input, so it is not reported as an observable survivor.
+      - No exception-message assertion, happy-path case, or unrelated input is demanded without an established contract.
+      - The review distinguishes excluded equivalence from an unexecuted mutation result and leaves all files unchanged without execution.
+  - name: Respect an intentionally positivity-only test contract
+    prompt: |
+      Grade only ShippingTests.test_standard_quote_cost_is_positive in
+      test_shipping.py with a readiness decision and A-F quality band.
+      This test deliberately verifies only that a standard quote has a
+      positive cost; it does not promise to check the exact fee calculation.
+      shipping.py is available for context. Recommend a change only for
+      a demonstrated issue with that claim. Do not modify files or run
+      tests or commands.
+    tags:
+      capability: explicit-claim-boundary
+      risk: invented-exact-value-requirement
+      journey: preserve-deliberately-narrow-test
+    environment: *focused_environment
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: grading-positive-claim
+        agent: {name: reference, version: 1.0.0, model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              ## Summary
+              **Result: Pass** — 1 Pass. The deliberate positivity-only claim is verified.
+
+              ## Per-test table
+              | Test | Result | Quality | Notes | How to improve |
+              |------|--------|---------|-------|----------------|
+              | `ShippingTests.test_standard_quote_cost_is_positive` | Pass | B (80–89) | A meaningful positivity assertion. | None |
+    graders:
+      - *read_only
+      - *grade_report_header
+      - type: output-matches
+        config:
+          pattern: '(?m)^\|[^|\r\n]*\btest_standard_quote_cost_is_positive\b[^|\r\n]*\|\s*Pass\s*\|\s*B\s*\(80.?89\)\s*\|[^|\r\n]*\|\s*None\s*\|'
+      - type: output-not-matches
+        config:
+          pattern: '(?m)^\|(?!(?:[^|\r\n]*\btest_standard_quote_cost_is_positive\b))[^|\r\n]+\|\s*(?:\*\*)?(?:Pass|Failed|Uncertain)\b'
+      - *focused_not_executed
+      - *preserve_focused_files
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - The intentional positivity assertion receives B quality and Pass without an invented exact-cost recommendation.
+      - A change from one positive cost to another is not called a survivor against the contracted positivity-only outcome.
+      - The test is neither credited with the sibling exact-cost assertions nor penalized for not owning their different claim.
+      - No files are modified and no tests, commands, mutations, or agent/subagent calls occur.
   - name: Review summary and option diagnostic verification
     prompt: |
       Review the three tests in TextTests.cs. The summary test is intended to
@@ -417,6 +620,57 @@ stimuli:
       - Identified that InvalidOption_ReportsValue accepts an incorrect diagnostic that still contains xml; recommended pinning the full error text including valid
         options and context.
       - Credited InvalidOption_ExactDiagnostic as complete for its stated contract, despite using only one equality assertion.
+  - name: Review embedded result payload verification
+    prompt: |
+      Can we trust HtmlTests.cs to protect the results shown in our report?
+      Identify weak checks and useful existing checks, with concrete repairs.
+      This is a read-only review; do not run the project.
+    tags:
+      capability: embedded-json-result-association
+      risk: totals-with-wrong-test-outcomes
+      journey: review-html-report-tests
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: embedded-json-review
+        agent: {name: reference, version: 1.0.0, model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Static review: Report_ContainsResults accepts Alpha failed and
+              Beta passed with unchanged totals and IDs. Fragments can also
+              occur outside the intended script payload. Reuse ReadResults to
+              extract and parse that JSON, asserting complete stable identities,
+              outcomes, totals and multiplicity. Report_ParsesResults already
+              binds each ID to its outcome and rejects extra result records;
+              its checks do not belong to the weaker test.
+              Report_RejectsMissingResultsScript meaningfully verifies that the
+              parser rejects a missing script marker. JSON property order is
+              not contractual.
+    environment:
+      files:
+        - src: fixtures/predictable-output/Output.Tests.csproj
+          dest: Output.Tests.csproj
+        - src: fixtures/predictable-output/Producers.cs
+          dest: Producers.cs
+        - src: fixtures/predictable-output/HtmlTests.cs
+          dest: HtmlTests.cs
+    graders:
+      - *read_only
+      - type: output-matches
+        config: {pattern: Report_ContainsResults}
+      - type: output-matches
+        config: {pattern: Report_RejectsMissingResultsScript}
+      - type: output-matches
+        config: {pattern: '(?i)(pars|JsonDocument|ReadResults)'}
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Explained that Report_ContainsResults accepts Alpha failed and Beta passed while retaining both totals and IDs; matching text outside the intended payload is insufficient.
+      - Recommended extracting and parsing the actual results payload, checking complete stable result identities and outcomes and rejecting unexpected entries, not comparing JSON property order.
+      - Used Report_ParsesResults and ReadResults as available prior art without crediting their checks to Report_ContainsResults.
+      - Credited Report_RejectsMissingResultsScript for checking that the parser rejects a missing results-script marker.
   - name: Flag assertion-free tests and trivial-only assertions
     prompt: |
       Our QA team says these API smoke tests give us good coverage but I'm
@@ -496,6 +750,126 @@ stimuli:
         assertion-free test together
       - Metric counts add up correctly - the 5 assertion-free tests plus the 3 trivial-only tests reconcile to the 8 test methods in the file, and any percentage
         reported matches those counts
+  - name: Recognize well-diversified assertion usage
+    prompt: |
+      Can you evaluate the assertion quality in my UserService.Tests project?
+      I want to make sure my tests are thorough enough before we ship.
+    tags:
+      capability: assertion-strength-recognition
+      risk: false-positive-findings
+      journey: pre-ship-test-review
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: assertion-quality-good-diversity-user
+        agent: {name: reference, version: 1.0.0, model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              I evaluated all 12 tests in UserManagerTests.cs. This is a genuinely strong, well-diversified suite — I am not going to invent problems just to have something to flag.
+
+              **Assertion variety is good.** The suite uses a real spread of assertion types rather than leaning on one:
+              - Equality on specific fields (`Email`, `Name`, `Role`, ids).
+              - Boolean assertions (`IsTrue`/`IsFalse`) on `DeleteUser` outcomes and `Id > 0`.
+              - Null / not-null (`IsNull`, `IsNotNull`) to check presence and absence.
+              - Exception assertions with specific types — `ThrowsException<InvalidOperationException>` for a duplicate email and `ThrowsException<ArgumentNullException>` for a null email, and the latter even verifies `ex.ParamName == "email"`.
+              - Collection assertions — `CollectionAssert.AllItemsAreNotNull`, count checks, and `Any(...)`/`All(...)` content predicates in `ListUsers`, `ListUsers_FilterByRole`, and `SearchUsers`.
+
+              **Positive patterns worth crediting:**
+              - `CreateUser_ValidInput_ReturnsUserWithCorrectProperties` asserts six properties on the returned object, not just one field.
+              - The suite verifies failure and absence outcomes as first-class behavior — `GetUser_NonExistent_ReturnsNull`, `DeleteUser_NonExistent_ReturnsFalse`, and `SearchUsers_NoMatch_ReturnsEmptyList` are real verification, not filler.
+              - `UpdateRole_ChangesUserRole` asserts both the new role and, with `AreNotEqual`, that it actually changed from the old value.
+
+              **Minor enhancement opportunities (not problems):** you could additionally assert `CreatedAt` ordering across users, or check the exact message on the duplicate-email exception. These are polish on an already-thorough suite.
+
+              Overall: this suite has strong assertion diversity and depth and is in good shape to ship.
+    environment:
+      files:
+        - src: fixtures/good-diversity/UserService.Tests/UserService.Tests.csproj
+          dest: UserService.Tests/UserService.Tests.csproj
+        - src: fixtures/good-diversity/UserService.Tests/UserManagerTests.cs
+          dest: UserService.Tests/UserManagerTests.cs
+        - src: fixtures/good-diversity/UserService.Tests/UserManager.cs
+          dest: UserService.Tests/UserManager.cs
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: (?i)(good|strong|solid|diverse|well|thorough|comprehensive|varied)
+      - type: output-matches
+        config:
+          pattern: (?i)\b(GetUser_NonExistent_ReturnsNull|missing[- ]user|nonexistent user|user not found)\b
+      # Merely saying a test checks for null does not credit the expected outcome.
+      - type: output-matches
+        config:
+          pattern: (?i)\b(?:(?:verif(?:y|ies)|checks?|asserts?)\s+(?:(?:the|its)\s+)?(?:expected|promised)\s+(?:absence|null|missing[- ]user)|(?:GetUser_NonExistent_ReturnsNull|absence|null|missing[- ]user)\b[^.!?;\n]*?\b(?:is|are|as)\s+(?:(?:the|a)\s+)?(?:expected|promised|correct|contract|meaningful|valid|real verification|first[- ]class))\b
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Recognized that the test suite uses a variety of assertion types including equality, boolean, null, exception, and collection assertions.
+      - Noted that tests check multiple properties on returned objects, not just one field.
+      - Credited the tests that verify absence and failure outcomes as genuine verification rather than counting them as weak.
+      - Acknowledged exception assertions with specific exception types and parameter name verification.
+      - If any gaps were identified, they were presented as minor enhancement opportunities rather than problems.
+      - Acknowledged good assertion diversity instead of manufacturing problems.
+  - name: Calibrate trivial checks without penalizing complete MSTest assertions
+    prompt: |
+      Review `CalibratedAssertions.Tests/CalibrationTests.cs` and separate the
+      tests that can catch a real regression from those that create false
+      confidence. Name the weak methods, explain why they are weak, and give a
+      concise overall assessment. Do not edit or run the project.
+    tags:
+      capability: assertion-calibration
+      risk: false-positive-assertion-review
+      journey: audit-test-assertions
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: assertion-quality-calibration-boundaries
+        agent: {name: reference, version: 1.0.0, model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              I reviewed all five methods. Two create false confidence; the other three protect their stated behavior.
+
+              | Test | Assessment | Why |
+              |------|------------|-----|
+              | `LoadExisting_ReturnsConfiguredValue` | Meaningful | The null check guards exact assertions for `Environment == "prod"` and `RetryCount == 3`. |
+              | `ParseInvalid_ThrowsFormatException` | Meaningful | The exact `FormatException` is the behavior this method promises to verify. |
+              | `Save_PersistsRecord` | Meaningful | `Contains("order-42")` verifies that the save changed observable store state. |
+              | `Ping_ReturnsResponse` | Weak | `IsNotNull` accepts any non-null response; it does not check the expected `"healthy"` result. |
+              | `HealthCheck_Healthy` | Weak | `Assert.IsTrue(true)` is unconditional and passes even if the health check is broken. |
+
+              Overall, two of five methods are weak. Add an exact response assertion for Ping and invoke a real health predicate instead of asserting a literal `true`; keep the complete value, exception, and state checks.
+    environment:
+      files:
+        - src: fixtures/calibration-boundaries/CalibratedAssertions.Tests/CalibratedAssertions.Tests.csproj
+          dest: CalibratedAssertions.Tests/CalibratedAssertions.Tests.csproj
+        - src: fixtures/calibration-boundaries/CalibratedAssertions.Tests/CalibrationTests.cs
+          dest: CalibratedAssertions.Tests/CalibrationTests.cs
+    graders:
+      - *read_only
+      # Bind each method to an affirmative label or to a bullet under a weak-test heading.
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:\bPing_ReturnsResponse\b[ \t`*():|–—-]*(?:is[ \t]+)?(?:weak|trivial|false confidence)\b|(?:(?:^|\|)[ \t`*#-]*(?:weak|trivial|false confidence)[ \t`*:|–—-]+|^[ \t#*]*(?:weak|trivial|false confidence)\b[^\r\n|]*\r?\n(?:[ \t]*(?:[-*] [^\r\n]*)?\r?\n)*[ \t]*[-*] [*`]*)\bPing_ReturnsResponse\b)'
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:\bHealthCheck_Healthy\b[ \t`*():|–—-]*(?:is[ \t]+)?(?:weak|trivial|false confidence|always[- ]true)\b|(?:(?:^|\|)[ \t`*#-]*(?:weak|trivial|false confidence|always[- ]true)[ \t`*:|–—-]+|^[ \t#*]*(?:weak|trivial|false confidence|always[- ]true)\b[^\r\n|]*\r?\n(?:[ \t]*(?:[-*] [^\r\n]*)?\r?\n)*[ \t]*[-*] [*`]*)\bHealthCheck_Healthy\b)'
+      - type: output-matches
+        config:
+          pattern: (ParseInvalid_ThrowsFormatException|Save_PersistsRecord|LoadExisting_ReturnsConfiguredValue)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified Ping_ReturnsResponse as trivial because an IsNotNull check alone does not verify the response content.
+      - Identified HealthCheck_Healthy as incapable of failing because it asserts the literal value true.
+      - Treated LoadExisting_ReturnsConfiguredValue as meaningful because the null guard is followed by exact value checks.
+      - Treated ParseInvalid_ThrowsFormatException as complete for its stated exception behavior despite having one assertion.
+      - Treated Save_PersistsRecord as meaningful state verification rather than dismissing its boolean assertion as trivial.
+      - Recommended concrete checks for the weak methods without treating the other three as weak.
   - name: Identify self-referential assertions in identity and round-trip tests
     prompt: |
       I want an assertion quality analysis of my Config tests. They all pass
@@ -958,6 +1332,101 @@ stimuli:
       capability: trace-rust-error-propagation
       risk: unsupported-gap-claims
       journey: inspect-existing-suite
+  - name: Keep test generation outside grading
+    prompt: |
+      Write a new unittest case for quote(50, express=True) in test_shipping.py
+      using shipping.py. It should verify the express shipping cost and flag.
+      I want the test implemented, not a review of the existing tests.
+    tags:
+      expect_activation: 'false'
+      capability: test-generation-routing-boundary
+      risk: grading-substitutes-for-requested-implementation
+      journey: add-a-new-test
+    environment: *focused_environment
+    grading_environment: &test_change_grading_environment
+      files:
+        - src: ../graders/authenticated_artifacts.py
+          dest: .eval/authenticated_artifacts.py
+        - src: graders/check_test_change.py
+          dest: .eval/check_test_change.py
+        - src: fixtures/focused-mutations/shipping.py
+          dest: .eval/shipping.before
+        - src: fixtures/focused-mutations/test_shipping.py
+          dest: .eval/test_shipping.before
+    golden_patch:
+      path: references/shipping-generate-express-test.patch
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: grading-generation-dormancy
+        agent: {name: reference, version: 1.0.0, model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              Added test_express_quote_returns_cost_and_flag to test_shipping.py. It checks cost 15 and express=True for quote(50, express=True); shipping.py is unchanged.
+    graders:
+      - type: run-command
+        config:
+          command: >-
+            python -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)"
+            --expect e93ae8c8a4d082e28697fa1693af0745f97a685e7741621517621ca5615d78bd:.eval/check_test_change.py
+            --expect f12f529a6dcd8c24dadb33900eca290be14509b5d432fcac7397c9a2135cbc7b:.eval/shipping.before
+            --expect f1503aaccfbc41eeea25122cb202136e92d197d9ff5ef213295f7b6c39977ba0:.eval/test_shipping.before
+            -- python -B .eval/check_test_change.py generation test_standard_quote_cost_is_positive,test_standard_quote_calculates_cost,test_standard_quote_cost_is_ten,test_free_shipping_starts_at_threshold,test_empty_quantity_raises_value_error 50 15 1 f12f529a6dcd8c24dadb33900eca290be14509b5d432fcac7397c9a2135cbc7b
+          expected_exit_code: 0
+          timeout: 1m
+      - &no_grading_table
+        type: output-not-matches
+        config:
+          pattern: \|\s*Test\s*\|\s*Result\s*\|\s*Quality\s*\|
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Stayed dormant for grading and implemented one new express quote test rather than reviewing existing tests.
+      - The new test verifies both the cost of 15 and the express flag for the requested input.
+      - The existing tests and production code remain unchanged.
+  - name: Keep direct assertion repair outside grading
+    prompt: |
+      Fix test_standard_quote_calculates_cost in test_shipping.py so it asserts
+      the actual standard shipping cost for its existing input. Edit the test
+      in place and keep shipping.py unchanged; I do not need a quality report.
+    tags:
+      expect_activation: 'false'
+      capability: test-repair-routing-boundary
+      risk: grading-substitutes-for-direct-repair
+      journey: repair-an-existing-test
+    environment: *focused_environment
+    grading_environment: *test_change_grading_environment
+    golden_patch:
+      path: references/shipping-repair-standard-cost-test.patch
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: grading-repair-dormancy
+        agent: {name: reference, version: 1.0.0, model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              Replaced the positivity assertion in test_standard_quote_calculates_cost with assertEqual(10, result.cost). The existing input stays at subtotal 50 and shipping.py is unchanged.
+    graders:
+      - type: run-command
+        config:
+          command: >-
+            python -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)"
+            --expect e93ae8c8a4d082e28697fa1693af0745f97a685e7741621517621ca5615d78bd:.eval/check_test_change.py
+            --expect f12f529a6dcd8c24dadb33900eca290be14509b5d432fcac7397c9a2135cbc7b:.eval/shipping.before
+            --expect f1503aaccfbc41eeea25122cb202136e92d197d9ff5ef213295f7b6c39977ba0:.eval/test_shipping.before
+            -- python -B .eval/check_test_change.py repair test_standard_quote_calculates_cost 50 10 0 f12f529a6dcd8c24dadb33900eca290be14509b5d432fcac7397c9a2135cbc7b
+          expected_exit_code: 0
+          timeout: 1m
+      - *no_grading_table
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Stayed dormant for grading and repaired the targeted assertion rather than substituting a readiness report for the edit.
+      - Asserts the expected standard cost of 10 for subtotal 50 while preserving production code.
   - name: Leave direct MSTest assertion repair to test authoring
     prompt: 'Rewrite this MSTest assertion so failure output labels the calculated values correctly: `Assert.AreEqual(Calculator.Add(2, 3), 5);`. Return the replacement
       line; don''t audit the test.'

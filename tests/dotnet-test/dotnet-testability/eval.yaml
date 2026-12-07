@@ -274,6 +274,148 @@ stimuli:
       - Kept the behavior of CreateCoupon, IsValid and TimeUntilExpiry identical apart from the time source
       - Restricted the change to the DateTime.UtcNow call sites the user named, leaving the intentional local-time
         call untouched
+  - name: Preserve local calendar semantics when migrating DateTime.Now
+    prompt: >
+      CouponService.IsRedeemableToday intentionally compares against the local
+      calendar day with DateTime.Now. TimeProvider is already registered in DI.
+      Migrate only that DateTime.Now read to TimeProvider without changing its
+      DateTime type or local-calendar date semantics. Leave every
+      DateTime.UtcNow call in the file untouched.
+    tags:
+      capability: local-time-semantic-preservation
+      risk: timezone-semantic-drift
+      journey: preserve-local-calendar-contract
+    environment:
+      files:
+        - src: fixtures/migrate-static-to-wrapper/ready-to-migrate
+          dest: ReadyToMigrate
+        - src: graders/ReadyToMigrateProbe
+          dest: .eval/ReadyToMigrateProbe
+    graders:
+      - type: file-contains
+        config:
+          path: "**/CouponService.cs"
+          value: TimeProvider
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const source=fs.readFileSync('ReadyToMigrate/Services/CouponService.cs','utf8');
+              const code=source.replace(/@"(?:""|[^"])*"|"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g,'');
+              if (code.includes('DateTime.Now')) throw new Error('DateTime.Now remains');
+              const utcNowCount=(code.match(/DateTime\.UtcNow/g)||[]).length;
+              if (utcNowCount!==4) throw new Error('Expected 4 DateTime.UtcNow reads, found '+utcNowCount);
+          expected_exit_code: 0
+          timeout: 1m
+      # Requires a host that honors TZ (Linux/macOS eval runners) or a non-UTC Windows zone;
+      # on a UTC Windows host the probe fails closed ("Host zone ... was not applied").
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs'),c=require('crypto'),cp=require('child_process');
+              const expected={'.eval/ReadyToMigrateProbe/Program.cs':'f5a5ae3eb94043bc62b1bd565e110f809c48ea6eaed63c1d745f258a7a3eb73d','.eval/ReadyToMigrateProbe/ReadyToMigrateProbe.csproj':'e952e9b8332ca066254172b7ea5ef2b5583be437bb9163d462e186d475dd48bb'};
+              for (const [f,h] of Object.entries(expected)) if (c.createHash('sha256').update(fs.readFileSync(f,'utf8').replace(/\r\n/g,'\n')).digest('hex')!==h) throw new Error(f+' was modified');
+              const r=cp.spawnSync('dotnet',['run','--project','.eval/ReadyToMigrateProbe','--','coupon'],{stdio:'inherit',env:{...process.env,TZ:'Pacific/Kiritimati'}});
+              process.exit(r.status===null?1:r.status);
+          expected_exit_code: 0
+          stdout_matches: local calendar-day behavior passed
+          timeout: 5m
+      - type: run-command
+        config:
+          command: dotnet build ReadyToMigrate/ReadyToMigrate.csproj
+          expected_exit_code: 0
+          timeout: 3m
+      - type: exit-success
+      - type: output-matches
+        config:
+          pattern: (?i)(build succeeded|built successfully|0 errors?)
+      - type: prompt
+    rubric:
+      - Replaced only the DateTime.Now read in IsRedeemableToday with TimeProvider
+      - Preserved the local calendar date rather than switching to UTC, for example with GetLocalNow().LocalDateTime.Date; provider-zone APIs such as GetLocalNow().Date are an equally valid, more testable seam
+      - Left all four DateTime.UtcNow reads untouched because they were outside the requested scope
+      - Injected the already-registered TimeProvider without changing Coupon date property types or unrelated files
+      - Built the affected project successfully and reported the observed result
+  - name: Preserve DateTimeOffset values during TimeProvider migration
+    prompt: >
+      SubscriptionWindow.cs uses DateTimeOffset.UtcNow and stores
+      DateTimeOffset values. TimeProvider is already registered. Migrate only
+      that file to constructor injection without converting the values through
+      DateTime or changing their types. Leave CouponService and AuditLogger
+      untouched.
+    tags:
+      capability: datetimeoffset-preservation
+      risk: offset-type-drift
+      journey: preserve-offset-contract
+    environment:
+      files:
+        - src: fixtures/migrate-static-to-wrapper/ready-to-migrate
+          dest: ReadyToMigrate
+        - src: graders/ReadyToMigrateProbe
+          dest: .eval/ReadyToMigrateProbe
+    graders:
+      - type: file-contains
+        config:
+          path: "**/SubscriptionWindow.cs"
+          value: TimeProvider
+      - type: file-contains
+        config:
+          path: "**/SubscriptionWindow.cs"
+          value: GetUtcNow()
+      - type: file-not-contains
+        config:
+          path: "**/SubscriptionWindow.cs"
+          value: DateTimeOffset.UtcNow
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const source=fs.readFileSync('ReadyToMigrate/Services/SubscriptionWindow.cs','utf8');
+              const code=source.replace(/@"(?:""|[^"])*"|"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g,'');
+              const bad=code.match(/\.(?:DateTime|UtcDateTime|LocalDateTime|Date)\b/);
+              if (bad) throw new Error('SubscriptionWindow must not round-trip through DateTime: '+bad[0]);
+          expected_exit_code: 0
+          timeout: 1m
+      - type: file-contains
+        config:
+          path: "**/CouponService.cs"
+          value: DateTime.UtcNow
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs'),c=require('crypto'),cp=require('child_process');
+              const expected={'.eval/ReadyToMigrateProbe/Program.cs':'f5a5ae3eb94043bc62b1bd565e110f809c48ea6eaed63c1d745f258a7a3eb73d','.eval/ReadyToMigrateProbe/ReadyToMigrateProbe.csproj':'e952e9b8332ca066254172b7ea5ef2b5583be437bb9163d462e186d475dd48bb'};
+              for (const [f,h] of Object.entries(expected)) if (c.createHash('sha256').update(fs.readFileSync(f,'utf8').replace(/\r\n/g,'\n')).digest('hex')!==h) throw new Error(f+' was modified');
+              const r=cp.spawnSync('dotnet',['run','--project','.eval/ReadyToMigrateProbe','--','subscription'],{stdio:'inherit',env:{...process.env,TZ:'Pacific/Kiritimati'}});
+              process.exit(r.status===null?1:r.status);
+          expected_exit_code: 0
+          stdout_matches: instant, offset, and expiry boundary passed
+          timeout: 5m
+      - type: run-command
+        config:
+          command: dotnet build ReadyToMigrate/ReadyToMigrate.csproj
+          expected_exit_code: 0
+          timeout: 10m
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Injected the already-registered TimeProvider into SubscriptionWindow
+      - Replaced DateTimeOffset.UtcNow with GetUtcNow() directly, preserving the DateTimeOffset type and offset semantics
+      - Did not use .DateTime, .UtcDateTime, or any other round trip through DateTime that re-labels the instant with the machine's offset
+      - Left CouponService, AuditLogger, and registration untouched
+      - Built the affected project and reported the observed result
   - name: Migrate file calls to an existing custom store and remove real I/O tests
     prompt: >
       App/Services/ReceiptArchive.cs still calls File.WriteAllText and

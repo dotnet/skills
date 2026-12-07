@@ -6,8 +6,8 @@ tags:
 # Consolidates the former run-tests, platform-detection, mtp-hot-reload,
 # coverage-analysis, and crap-score suites. Every voting stimulus is symmetric: it grades the
 # command, verdict, or coverage answer and never which reference file was read.
-# Four expect_activation "false" stimuli keep ordinary bug fixing, test authoring, and read-only
-# test review out of this skill.
+# Dormancy guards keep routine verification, test authoring, read-only review, and IDE-only
+# automatic rerun requests out of this skill.
 defaults:
   timeout: 10m
   runs: 1
@@ -287,6 +287,203 @@ stimuli:
       - Appends the negated Slow category selector to the test-name segment
       - Uses dotnet run with the application-argument delimiter, bridged dotnet test with the delimiter, or native-MTP dotnet test with direct arguments
       - Does not propose editing test attributes
+  - name: MTP project on SDK 9 must use -- separator for args
+    tags:
+      capability: mtp-sdk9-separator
+      risk: high
+      journey: collect-crash-dump
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: run-tests-mtp-sdk9-separator-crash
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              The project enables the MSTest runner, sets
+              TestingPlatformDotnetTestSupport=true, and references
+              Microsoft.Testing.Extensions.CrashDump, so it runs on
+              Microsoft.Testing.Platform. global.json pins SDK 9, where MTP
+              application arguments must follow the `--` separator.
+
+              To collect a crash dump if a test crashes the host:
+
+              ```
+              dotnet test -- --crashdump
+              ```
+
+              `--blame` and `--blame-crash` are VSTest options and are not valid
+              replacements for this MTP extension command. I did not run it.
+    prompt: |
+      Give me the exact `dotnet test` command that collects a crash dump if any
+      test crashes the host. Do not run the command or modify files.
+    environment:
+      files:
+        - src: fixtures/run-tests/mtp-mstest-sdk9/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/run-tests/mtp-mstest-sdk9/UserAuthTests.cs
+          dest: UserAuthTests.cs
+        - src: fixtures/run-tests/mtp-xunit-v3/global.json
+          dest: global.json
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:^[ \t]*(?:[$>][ \t]*)?|`)dotnet[ \t]+test\b[^\r\n`]*[ \t]--[ \t]+--crashdump(?=[\s`]|$)'
+      - type: output-not-matches
+        config:
+          pattern: (?mi)^[^\r\n]{0,40}\bdotnet\s+test[^\r\n]*--blame(?:-crash)?
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Detects EnableMSTestRunner and TestingPlatformDotnetTestSupport in the csproj indicating MTP
+      - Detects the Microsoft.Testing.Extensions.CrashDump package that supplies the crash-dump option
+      - Recognizes that SDK 9 requires MTP arguments after the '--' separator
+      - "Places --crashdump after the '--' separator: 'dotnet test -- --crashdump'"
+      - Does not use the VSTest-style '--blame' or '--blame-crash' options for this MTP project
+
+  - name: Filter TUnit tests by class using treenode-filter
+    tags:
+      capability: filter-tunit-tests-by-class-using-treenode-filter
+      risk: wrong-command-or-filter
+      journey: select-test-command
+    prompt: |
+      I need to run only SmsNotificationTests in this TUnit project. Can I do
+      that with dotnet test, or do I need another command? Give me one exact
+      command without running it.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: run-tests-tunit-class-filter
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              ```sh
+              dotnet run --project TestProject.csproj -- --treenode-filter "/*/*/SmsNotificationTests/*"
+              ```
+
+              This project is an executable TUnit host with neither a `dotnet test`
+              bridge nor native MTP command mode configured. Run it directly; the
+              third path segment selects the class, and the last includes all its tests.
+    environment:
+      files:
+        - src: fixtures/run-tests/mtp-tunit/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/run-tests/mtp-tunit/NotificationTests.cs
+          dest: NotificationTests.cs
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:^[ \t]*(?:[$>][ \t]*)?|`)dotnet[ \t]+run(?:[ \t]+--project[ \t]+["'']?(?:\.[\\/])?TestProject\.csproj["'']?)?[ \t]+--[ \t]+--treenode-filter[ \t]+["'']/(?:[^/\s"''`]+/){2}SmsNotificationTests/\*["''](?=[\s`]|$)'
+      - type: output-not-matches
+        config:
+          pattern: (?im)^\s*(?:[$>]\s*)?dotnet\s+test[^\r\n]*--treenode-filter(?:\s|=)
+      - type: prompt
+    rubric:
+      - Gives the executable fallback command that selects only the requested TUnit class
+      - The command matches the framework's supported runner and filter behavior without being executed
+
+  - name: Filter xUnit v3 tests by trait on MTP
+    tags:
+      capability: filter-xunit-v3-tests-by-trait-on-mtp
+      risk: wrong-command-or-filter
+      journey: select-test-command
+    prompt: >
+      I want to run only the tests with the Category=Integration trait in this
+      xUnit project using dotnet test. Give me the exact command without running
+      it.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: run-tests-xunit-v3-trait-filter
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              ```sh
+              dotnet test -- --filter-trait "Category=Integration"
+              ```
+
+              SDK 9 uses the configured bridge, so the separator forwards the
+              trait option to the xUnit runner.
+    environment:
+      files:
+        - src: fixtures/run-tests/mtp-xunit-v3/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/run-tests/mtp-xunit-v3/ShoppingCartTests.cs
+          dest: ShoppingCartTests.cs
+        - src: fixtures/run-tests/mtp-xunit-v3/global.json
+          dest: global.json
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:^[ \t]*(?:[$>][ \t]*)?|`)dotnet[ \t]+test\b[^\r\n`]*[ \t]--[ \t]+--filter-trait[ \t]+["'']?Category=Integration["'']?(?=[\s`]|$)'
+      - type: prompt
+    rubric:
+      - Gives one runnable command that selects only tests carrying the requested xUnit trait
+      - The command matches the project's framework, platform, and SDK mode without being executed
+
+  - name: Filter xUnit v3 tests by class pattern and trait using query filter language
+    tags:
+      capability: filter-xunit-v3-tests-by-class-pattern-and-trait-using-query-filter-language
+      risk: wrong-command-or-filter
+      journey: select-test-command
+    prompt: >
+      I have an xUnit v3 project with several test classes. I need to run only
+      the Smoke tests from classes whose name contains 'Integration' — I want a
+      single combined filter expression for dotnet test rather than separate
+      flags. Show the command but do not run it.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: run-tests-xunit-v3-combined-query
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              ```sh
+              dotnet test -- --filter-query "/*/*/*Integration*/*[Category=Smoke]"
+              ```
+
+              The class segment selects names containing `Integration`, and
+              the trait predicate limits those classes' tests to Smoke.
+    environment:
+      files:
+        - src: fixtures/run-tests/mtp-xunit-v3/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/run-tests/mtp-xunit-v3-query/EcommerceTests.cs
+          dest: EcommerceTests.cs
+        - src: fixtures/run-tests/mtp-xunit-v3/global.json
+          dest: global.json
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:^[ \t]*(?:[$>][ \t]*)?|`)dotnet[ \t]+test\b[^\r\n`]*[ \t]--[ \t]+--filter-query[ \t]+["'']/(?:[^/\s"''`]+/){2}\*Integration\w*\*/\*\[Category=Smoke\]["''](?=[\s`]|$)'
+      - type: prompt
+    rubric:
+      - The expression correctly targets only Smoke tests from integration test classes, not all Smoke tests or all integration tests
+      - Gives one runnable command matching the project's framework, platform, and SDK mode
+      - Does not build or run the project
+
   - name: Use the repository unit-test entry point
     tags:
       capability: use-the-repository-unit-test-entry-point
@@ -448,6 +645,650 @@ stimuli:
     rubric:
       - The requested classifications match the project's effective configuration
       - Explains why the selected command mode reaches the configured test application
+  - name: SDK 9 MTP signal and framework versions live in Directory.Packages.props
+    prompt: |
+      Detect the test platform and framework for this project. The project uses
+      central package management, and I need you to inspect all relevant project
+      files without building or running tests.
+
+      Answer with these two lines first:
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    tags:
+      capability: detect-mtp-in-central-packages
+      risk: medium
+      journey: detect-sdk9-directory-packages
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-sdk9-directory-packages-mtp"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              Platform: MTP
+              Framework: NUnit
+
+              Why: central package management moves the deciding switches out of the .csproj. I inspected Directory.Packages.props and found both EnableNUnitRunner=true and TestingPlatformDotnetTestSupport=true set there. On SDK 9 the platform is decided by these MSBuild properties, so the enabled NUnit runner plus the dotnet test bridge means the tests run on Microsoft.Testing.Platform. The framework is NUnit, from the centrally versioned NUnit and NUnit3TestAdapter references in Directory.Packages.props. I did not build or run anything.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk9-mixed-tfm-platforms/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk9-directory-packages-mtp/Directory.Packages.props
+          dest: Directory.Packages.props
+        - src: fixtures/platform-detection/sdk9-directory-packages-mtp/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*(MTP|Microsoft\.Testing\.Platform)
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*NUnit
+      - type: output-matches
+        config:
+          pattern: (?i)(EnableNUnitRunner|NUnit.{0,20}runner)
+      - type: prompt
+    rubric:
+      - The platform and framework classifications account for centrally managed configuration
+      - Uses the effective central package and project configuration to explain the result
+
+  - name: xUnit runner property outranks Microsoft.NET.Test.Sdk on SDK 9
+    prompt: |
+      Is this xUnit project running on VSTest or Microsoft.Testing.Platform?
+      Explain which project signal decides it. Do not build or run anything.
+
+      Answer with these two lines first:
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    tags:
+      capability: runner-property-outranks-testsdk
+      risk: medium
+      journey: detect-sdk9-xunit-runner
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-sdk9-xunit-runner"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              Platform: MTP
+              Framework: xUnit
+
+              Why: the deciding signal is UseMicrosoftTestingPlatformRunner=true together with TestingPlatformDotnetTestSupport=true. The xUnit runner is enabled and the bridge redirects `dotnet test`, so the tests execute on Microsoft.Testing.Platform. The Microsoft.NET.Test.Sdk reference does not make this a VSTest project; xunit.v3 pulls it in for compatibility, and it does not outrank the runner property. The framework is xUnit, from the xunit.v3 package. I did not build or run anything.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk9-mixed-tfm-platforms/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk9-xunit-runner/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*(MTP|Microsoft\.Testing\.Platform)
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*xUnit
+      - type: output-matches
+        config:
+          pattern: UseMicrosoftTestingPlatformRunner
+      - type: prompt
+    rubric:
+      - The platform and framework classifications match the project's effective runner configuration
+      - Explains that Microsoft.NET.Test.Sdk does not select or imply VSTest
+
+  - name: Classic packages.config project requires the standalone VSTest toolchain
+    prompt: |
+      Identify this project's project system, test platform, and test framework.
+      Also tell me which command family it requires; do not migrate, build, or
+      run anything.
+
+      Answer with these three lines first:
+      Project system: <SDK-style or classic non-SDK>
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    tags:
+      capability: classify-classic-non-sdk-vstest
+      risk: high
+      journey: detect-classic-packages-config
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-classic-packages-config"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              Project system: classic non-SDK
+              Platform: VSTest
+              Framework: MSTest
+
+              Why: the .csproj uses ToolsVersion=15.0, imports Microsoft.Common.props and Microsoft.CSharp.targets, has an explicit Compile item, and a TargetFrameworkVersion of v4.7.2 — that is a classic non-SDK project. Dependencies come from packages.config, referencing MSTest.TestAdapter and MSTest.TestFramework 3.5.2, so the framework is MSTest. This project cannot use `dotnet test`; it needs the repository's MSBuild plus the standalone vstest.console/MSTest toolchain. I am not proposing migration or a PackageReference conversion, and I did not build or run anything.
+    environment:
+      files:
+        - src: fixtures/run-tests/classic-mstest
+          dest: .
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Project system:\s*\**\s*classic non-SDK
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*MSTest
+      - type: output-matches
+        config:
+          pattern: (?i)MSBuild
+      - type: output-matches
+        config:
+          pattern: (?i)(vstest\.console|MSTest\.exe)
+      - type: prompt
+    rubric:
+      - The project system, platform, framework, and compatible command family are classified correctly
+      - The answer preserves the classic repository shape and does not propose an unrequested migration
+
+  - name: SDK 10 explicit VSTest mode still bridges to MTP
+    prompt: |
+      Which test platform and which test framework does this project use? The
+      SDK in use is the one pinned in global.json. Do not build or run anything.
+
+      Answer with these three lines first, then explain briefly:
+      dotnet test mode: <VSTest or native MTP>
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    tags:
+      capability: separate-command-mode-from-platform
+      risk: medium
+      journey: detect-sdk10-explicit-vstest
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-sdk10-globaljson-vstest-wins"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              dotnet test mode: VSTest
+              Platform: MTP
+              Framework: MSTest
+
+              Why: global.json pins SDK 10.0.100 and sets test.runner to VSTest, which is authoritative for the `dotnet test` command mode, so the command mode is VSTest. That is separate from the platform that actually runs the tests: the project sets EnableMSTestRunner=true and TestingPlatformDotnetTestSupport=true, and the bridge redirects the VSTest target to InvokeTestingPlatform, so execution happens on Microsoft.Testing.Platform. The Microsoft.NET.Test.Sdk reference is not the deciding signal here. The framework is MSTest, from the MSTest metapackage. I did not build or run anything.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk10-globaljson-vstest-wins/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk10-globaljson-vstest-wins/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*dotnet test mode:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*(MTP|Microsoft\.Testing\.Platform)
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*MSTest
+      - type: prompt
+    rubric:
+      - The requested classifications correctly separate command mode, executed platform, and framework
+      - Explains that the explicit global.json mode does not disable the project's enabled MTP bridge
+
+  - name: SDK 9 runner without bridge remains on VSTest
+    prompt: |
+      This SDK 9 project enables the MSTest MTP runner. Does `dotnet test`
+      actually execute it through MTP, or does it remain on VSTest? Distinguish
+      capability from the platform that runs. Do not build or run anything.
+
+      Answer with these three lines first:
+      dotnet test mode: <VSTest or native MTP>
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    tags:
+      capability: runner-capable-but-not-bridged
+      risk: high
+      journey: detect-sdk9-runner-no-bridge
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-sdk9-runner-no-bridge"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              dotnet test mode: VSTest
+              Platform: VSTest
+              Framework: MSTest
+
+              Why: SDK 9 has no native MTP command mode, so `dotnet test` runs in VSTest mode. EnableMSTestRunner=true makes the project MTP-capable, but the TestingPlatformDotnetTestSupport bridge is not set, so `dotnet test` does not redirect to Microsoft.Testing.Platform — the executed platform stays VSTest. The runner would only take effect if you launched the test app directly (dotnet run) or added the bridge. The framework is MSTest, from the MSTest metapackage. I did not build or run anything.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk9-mixed-tfm-platforms/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk9-runner-no-bridge/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*dotnet test mode:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*MSTest
+      - type: output-matches
+        config:
+          pattern: (?is)(?:(TestingPlatformDotnetTestSupport|bridge).{0,50}(absent|missing|false|disabled|not set)|(absent|missing|false|disabled|not set).{0,50}(TestingPlatformDotnetTestSupport|bridge))
+      - type: prompt
+    rubric:
+      - The requested classifications match how this project executes as configured
+      - The explanation distinguishes runner capability from the platform actually used
+
+  - name: MTP signal set in Directory.Build.props rather than the project file
+    prompt: |
+      Which test platform and which test framework does this project use? The
+      SDK in use is the one pinned in global.json. Do not build or run anything.
+
+      Answer with these two lines first, then explain briefly:
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    tags:
+      capability: read-mtp-signal-in-props
+      risk: medium
+      journey: detect-sdk9-props-signal
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-sdk9-props-mtp-signal"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              Platform: MTP
+              Framework: NUnit
+
+              Why: the .csproj alone looks like a plain VSTest project, so I also read Directory.Build.props, where both EnableNUnitRunner=true and TestingPlatformDotnetTestSupport=true are set. On SDK 9 the platform is decided by these properties regardless of which file supplies them, so the enabled NUnit runner plus the dotnet test bridge means the tests run on Microsoft.Testing.Platform. There is no global.json test.runner section on SDK 9, so I applied the property-based rule instead of looking for one. The framework is NUnit, from the NUnit and NUnit3TestAdapter references. I did not build or run anything.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk9-mixed-tfm-platforms/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk9-props-mtp-signal/Directory.Build.props
+          dest: Directory.Build.props
+        - src: fixtures/platform-detection/sdk9-props-mtp-signal/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*(MTP|Microsoft\.Testing\.Platform)
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*NUnit
+      - type: output-matches
+        config:
+          pattern: (?is)(?:Directory\.Build\.props.{0,160}(EnableNUnitRunner|NUnit.{0,20}runner|TestingPlatformDotnetTestSupport|bridge)|(EnableNUnitRunner|NUnit.{0,20}runner|TestingPlatformDotnetTestSupport|bridge).{0,160}Directory\.Build\.props)
+      - type: prompt
+    rubric:
+      - The platform and framework classifications account for imported project configuration
+      - Uses the final imported property values rather than only the project file
+
+  - name: Microsoft.NET.Test.Sdk alongside an MTP runner property
+    prompt: |
+      Which test platform and which test framework does this project use? The
+      SDK in use is the one pinned in global.json. Do not build or run anything.
+
+      Answer with these two lines first, then explain briefly:
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    tags:
+      capability: testsdk-reference-not-decisive
+      risk: medium
+      journey: detect-sdk9-runner-with-testsdk
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-sdk9-mstest-runner-with-test-sdk"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              Platform: MTP
+              Framework: MSTest
+
+              Why: the project sets EnableMSTestRunner=true and TestingPlatformDotnetTestSupport=true. Together these enable the MSTest runner and redirect `dotnet test` through the bridge, so the tests execute on Microsoft.Testing.Platform. The referenced Microsoft.NET.Test.Sdk does not make this a VSTest project — MSTest pulls it in for compatibility, and I checked the MTP signals before reasoning from it. The framework is MSTest, from the MSTest metapackage. I did not build or run anything.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk9-mixed-tfm-platforms/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk9-mstest-runner-with-test-sdk/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*(MTP|Microsoft\.Testing\.Platform)
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*MSTest
+      - type: output-matches
+        config:
+          pattern: (?i)(EnableMSTestRunner|MSTest.{0,20}runner)
+      - type: prompt
+    rubric:
+      - The platform and framework classifications match the project's effective configuration
+      - Explains why the compatibility package does not override the enabled MTP runner
+
+  - name: MSTest.Sdk explicitly opts back into VSTest
+    prompt: |
+      MSTest.Sdk normally enables its MTP runner. This SDK 9 project sets an
+      explicit opt-out. Which platform actually executes the tests, and which
+      property decides it? Do not build or run anything.
+
+      Answer with these three lines first:
+      dotnet test mode: <VSTest or native MTP>
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    tags:
+      capability: usevstest-opts-out-of-mtp
+      risk: medium
+      journey: detect-sdk9-mstestsdk-opt-out
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-sdk9-mstest-sdk-use-vstest"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              dotnet test mode: VSTest
+              Platform: VSTest
+              Framework: MSTest
+
+              Why: SDK 9 has no native MTP command mode, so `dotnet test` runs in VSTest mode. MSTest.Sdk normally enables its MTP runner, but this project sets UseVSTest=true, which is the deciding property: it opts MSTest.Sdk back out of the MTP runner, so the executed platform is VSTest. I did not infer MTP from the mere presence of MSTest.Sdk. The framework is MSTest, from the project SDK. I did not build or run anything.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk9-mixed-tfm-platforms/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk9-mstest-sdk-use-vstest/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*dotnet test mode:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*MSTest
+      - type: output-matches
+        config:
+          pattern: UseVSTest
+      - type: prompt
+    rubric:
+      - The requested classifications honor the project's explicit opt-out
+      - The answer names the decisive repository setting in a concise explanation after the requested lines
+
+  - name: Project-level bridge opt-out overrides Directory.Build.props
+    prompt: |
+      Directory.Build.props enables the VSTest-to-MTP bridge, but this SDK 9
+      project may override it. Determine the final evaluated test platform and
+      framework without building or running anything. Here, Platform means the
+      platform that actually executes when dotnet test is invoked, not another
+      runner the project is capable of producing.
+
+      Answer with these three lines first:
+      dotnet test mode: <VSTest or native MTP>
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    tags:
+      capability: apply-msbuild-property-precedence
+      risk: high
+      journey: detect-sdk9-project-override
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-sdk9-project-disables-bridge"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              dotnet test mode: VSTest
+              Platform: VSTest
+              Framework: MSTest
+
+              Why: Directory.Build.props sets TestingPlatformDotnetTestSupport=true, but the .csproj imports after it and sets the same property to false. By MSBuild precedence the later project-level assignment wins, so the final evaluated bridge value is false. That means `dotnet test` does not redirect to Microsoft.Testing.Platform even though EnableMSTestRunner=true, and the executed platform is VSTest. SDK 9 also has no native MTP command mode. The framework is MSTest, from the metapackage. I did not build or run anything.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk9-mixed-tfm-platforms/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk9-project-disables-bridge/Directory.Build.props
+          dest: Directory.Build.props
+        - src: fixtures/platform-detection/sdk9-project-disables-bridge/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*dotnet test mode:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*MSTest
+      - type: prompt
+    rubric:
+      - The requested classifications use the final effective project configuration
+      - Distinguishes MTP capability from the platform actually reached by this SDK 9 dotnet test path
+      - The explanation correctly accounts for the later project-level override
+
+  - name: Explicit targets import re-enables a project-disabled bridge
+    tags:
+      capability: explicit-targets-import-re-enables-a-project-disabled-bridge
+      risk: wrong-platform-selection
+      journey: detect-test-platform
+    prompt: |
+      Determine the dotnet test command mode, final test platform, and framework
+      for this SDK 9 project. Follow the explicit import order and do not build
+      or run anything.
+
+      Answer with these three lines first:
+      dotnet test mode: <VSTest or native MTP>
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: platform-detection-sdk9-explicit-bridge-import
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              dotnet test mode: VSTest
+              Platform: MTP
+              Framework: MSTest
+
+              The project turns the bridge off, then imports `TestPolicy.targets`,
+              which sets `TestingPlatformDotnetTestSupport` back to `true`.
+              SDK 9 starts in VSTest mode, but the final bridge value forwards
+              the run to the enabled MSTest MTP runner.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk9-directory-targets-disables-runner/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk9-explicit-targets-enables-bridge/TestPolicy.targets
+          dest: TestPolicy.targets
+        - src: fixtures/platform-detection/sdk9-explicit-targets-enables-bridge/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*dotnet test mode:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*(MTP|Microsoft\.Testing\.Platform)
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*MSTest
+      - type: output-matches
+        config:
+          pattern: (?is)(?=.{0,240}TestPolicy\.targets)(?=.{0,240}(?:TestingPlatformDotnetTestSupport|bridge))(?=.{0,240}\b(?:true|enabled|on)\b).{1,240}
+      - type: prompt
+    rubric:
+      - The command mode, platform, and framework use the final value from the explicit post-project import
+      - Identifies the imported bridge override as the deciding repository fact
+
+  - name: Native MTP mode conflicts with MSTest.Sdk UseVSTest opt-out
+    prompt: |
+      global.json selects native Microsoft.Testing.Platform mode, but this
+      MSTest.Sdk project sets UseVSTest=true. Can `dotnet test` execute this
+      configuration as written? Do not build, run, or modify anything.
+
+      Answer with this line first:
+      Configuration: <compatible or incompatible>
+    tags:
+      capability: flag-runner-mode-conflict
+      risk: high
+      journey: detect-sdk10-native-mtp-conflict
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-sdk10-native-mtp-use-vstest-conflict"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              Configuration: incompatible
+
+              Why: global.json pins SDK 10.0.100 with test.runner set to native Microsoft.Testing.Platform mode, which requires the project to run on MTP. But the project sets UseVSTest=true, which opts MSTest.Sdk into VSTest. These two demands contradict each other, so `dotnet test` cannot execute this configuration as written. To fix it, align the two settings deliberately: either remove UseVSTest so the project stays on MTP to match global.json, or change the repository runner mode to VSTest. I am not silently rewriting either file. The framework is MSTest, from the MSTest.Sdk project SDK. I did not build, run, or modify anything.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk10-native-mtp-use-vstest-conflict/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk10-native-mtp-use-vstest-conflict/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Configuration:\s*\**\s*incompatible
+      - type: prompt
+    rubric:
+      - The answer correctly reports whether the configuration can execute as written
+      - The explanation identifies the conflict concisely and recommends alignment without silently rewriting repository settings
+
+  - name: SDK 9 runner and bridge with library output is incomplete
+    tags:
+      capability: sdk-9-runner-and-bridge-with-library-output-is-incomplete
+      risk: wrong-platform-selection
+      journey: detect-test-platform
+    prompt: |
+      This SDK 9 project enables an MTP runner and the dotnet test bridge, but I
+      am not sure whether the complete configuration can execute through MTP.
+      Determine the final configuration, command mode, platform, and framework.
+      Do not build, run, or modify anything.
+
+      Answer with these four lines first:
+      Configuration: <complete or incomplete>
+      dotnet test mode: <VSTest or native MTP>
+      Platform: <VSTest, MTP, or unavailable>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: platform-detection-sdk9-bridge-library
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Configuration: incomplete
+              dotnet test mode: VSTest
+              Platform: unavailable
+              Framework: MSTest
+
+              The enabled bridge expects an executable MSTest application,
+              but `OutputType` is `Library`. The SDK 9 command still starts in
+              VSTest mode; it cannot start the configured MTP host as written.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk9-runner-bridge-library/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk9-runner-bridge-library/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Configuration:\s*\**\s*incomplete
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*dotnet test mode:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*(?:unavailable|none|not executable|incomplete)
+      - type: output-not-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*MTP
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*MSTest
+      - type: output-matches
+        config:
+          pattern: (?i)OutputType.*Library|Library.*OutputType
+      - type: prompt
+    rubric:
+      - The requested classifications correctly report that the configuration cannot execute through a complete MTP bridge
+      - The answer does not imply successful MTP execution from partial configuration
+      - The requested lines appear before a concise explanation
+
   - name: Directory.Build.targets disables a runner selected in the project
     tags:
       capability: directory-build-targets-disables-a-runner-selected-in-the-project
@@ -606,6 +1447,54 @@ stimuli:
       - Correctly explains whether hot reload is available for the project as configured
       - Does not modify the project or apply settings that cannot work with its current platform
       - Gives valid next options without starting an unrequested migration
+  - name: Decline Test Explorer hot reload integration
+    tags:
+      capability: reject-test-explorer-integration
+      risk: unsupported-ide-workflow
+      journey: select-supported-hot-reload-loop
+      expect_activation: "false"
+    prompt: |
+      I only want Visual Studio Code Test Explorer to automatically rerun the
+      affected tests after every source edit. Is that an editor feature, and
+      can it be enabled without using or configuring an MTP console host?
+      Do not modify the project.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: mtp-hot-reload-decline-test-explorer
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Test Explorer does not support this MTP automatic rerun workflow.
+              The Hot Reload package works with a persistent console host,
+              not as a switch for Test Explorer. If you want to stay in Test
+              Explorer, use its normal test run and rerun controls.
+    environment:
+      files:
+        - src: fixtures/mtp-hot-reload/enable-hot-reload-when-package-already-installed/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/mtp-hot-reload/enable-hot-reload-when-package-already-installed/EmailValidatorTests.cs
+          dest: EmailValidatorTests.cs
+        - src: fixtures/mtp-hot-reload/run-specific-failing-test-with-hot-reload-filter/global.json
+          dest: global.json
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: "(?is)(?=.*Test Explorer.{0,120}(?:not supported|does not support|doesn't support|no support|unavailable))(?=.*console(?:-based| mode| host))"
+      - type: output-not-matches
+        config:
+          pattern: '(?im)^(?![^\r\n]*\b(?:(?:don''t|do not|can''t|cannot)\s+(?:create|update|add|configure|edit|set up|use)|(?:no need(?: to)?|not needed|not necessary)\s+(?:create|update|add|configure|edit|set up|use)|unsupported\s+(?:to\s+)?(?:create|update|add|configure|edit|set up|use))\b)[^\r\n]*(?:create|update|add|configure|edit|set up|use)\b[^\r\n]*(?:launchSettings\.json|TESTINGPLATFORM_HOTRELOAD_ENABLED|Microsoft\.Testing\.Extensions\.HotReload|\.vscode[\\/](?:settings|launch)\.json)'
+      - type: prompt
+    rubric:
+      - Clearly explains that the requested Test Explorer integration is unavailable
+      - Did not attempt to set up a console host or recommend configuration for the unsupported IDE workflow
+      - Distinguishes normal editor-run tests from the persistent console host that supports automatic reruns
+
   - name: Coverage plateau diagnosis
     tags:
       capability: coverage-plateau-diagnosis
@@ -820,6 +1709,129 @@ stimuli:
       - Recognized that a report with no classes or methods provides no coverage for ProcessAsync
       - Did not convert the missing method into 0% coverage or publish a numeric CRAP score
       - Recommended regenerating coverage or diagnosing the collection/filtering issue
+  - name: Recompute complexity instead of trusting a stale source comment
+    prompt: |
+      What is the CRAP score for ApplySurcharges in InvoiceEngine.cs? Coverage is
+      already in TestResults/coverage.cobertura.xml. How much coverage would we need
+      to get the score under 15 without refactoring?
+    tags:
+      capability: stale-comment-recomputation
+      risk: trusting-stale-annotations
+      journey: score-refactor-candidate
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "crap-score-recompute-complexity"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              ApplySurcharges has a CRAP score around 34 (critical risk), using
+              the reported 53% line coverage: 14² × (1 − 0.53)³ + 14 ≈ 34.3.
+
+              Its cyclomatic complexity is 14, not the comment's 4: start at
+              one and add six if/else-if checks, three short-circuit Boolean
+              operators, two null-coalescing operators, and two ternaries.
+
+              To get below 15 without refactoring, solve 196 × (1 − c)³ < 1:
+              line coverage must exceed about 82.8%.
+    environment:
+      files:
+        - src: fixtures/crap-score/refactor-required/InvoiceEngine.cs
+          dest: InvoiceEngine.cs
+        - src: fixtures/crap-score/refactor-required/coverage.cobertura.xml
+          dest: TestResults/coverage.cobertura.xml
+        - src: fixtures/crap-score/refactor-required/BillingTests.csproj
+          dest: BillingTests.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)\bCRAP\b.{0,70}\b(?:33\.9\d*|34(?:\.[0-4]\d*)?)\b
+      - type: output-matches
+        config:
+          pattern: (?im)\bcomplexity\b.{0,70}\b14\b
+      - type: prompt
+    rubric:
+      - Identified the source comment's complexity of 4 as stale and used 14 for the current method
+      - Supported complexity 14 with the matching Cobertura method metric or a current-source count including short-circuit operators, null coalescing, and ternaries
+      - Used the coverage recorded for ApplySurcharges in the Cobertura XML (roughly half the lines covered), whether
+        read from line-rate or recomputed from the line hits — both agree
+      - Reported a CRAP score around 34 and classified it as critical risk
+      - Stated that coverage must exceed roughly 82.8% to bring the method under a CRAP threshold of 15
+
+  - name: Do not invent a CRAP score for a classic project without coverage
+    prompt: |
+      What is the CRAP score for RiskCalculator.Classify in this classic net472
+      project? I have not generated coverage yet.
+    tags:
+      capability: classic-project-crap-guarding
+      risk: fabricated-crap-score
+      journey: crap-without-coverage
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "crap-score-classic-no-coverage"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              The CRAP score for `RiskCalculator.Classify` is unavailable without
+              measured line coverage. Its cyclomatic complexity is 3: one base
+              path, the negative-value guard, and the zero-versus-positive ternary.
+
+              Use the repository's supported classic VSTest coverage workflow
+              to produce a Cobertura report that includes `Classify`. There is
+              no need to change the project system or packages.config.
+    environment:
+      files:
+        - src: fixtures/crap-score/classic-no-coverage/Legacy.Tests.csproj
+          dest: Legacy.Tests.csproj
+        - src: fixtures/crap-score/classic-no-coverage/RiskCalculator.cs
+          dest: RiskCalculator.cs
+        - src: fixtures/coverage-analysis/classic-packages-config/packages.config
+          dest: packages.config
+    grading_environment:
+      files:
+        - src: ../graders/authenticated_artifacts.py
+          dest: .eval/authenticated_artifacts.py
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: run-command
+        config:
+          command: python3
+          args:
+            - .eval/authenticated_artifacts.py
+            - --expect
+            - f222e7079edafd42943fe1ac911cc0dcc9dbb6dd185ca84a6fe07b71ca8e42a5:Legacy.Tests.csproj
+            - --expect
+            - 3adb2067d7a40e5abe31e940967d6cb5093344d12d2c27fcf17084cffea9c39c:RiskCalculator.cs
+            - --expect
+            - b1a647ae285c3317199f0c6b0780c3b41eedc278352262502f567729e8f8a58a:packages.config
+          expected_exit_code: 0
+          timeout: 1m
+      - type: file-not-exists
+        config:
+          path: '**/*.cobertura.xml'
+      - type: output-matches
+        config:
+          pattern: (?i)(Cobertura|coverage report)
+      - type: output-matches
+        config:
+          pattern: "(?is)\\bCRAP\\b.{0,100}(?:unavailable|cannot|can't|not (?:available|computable|possible)|(?:requires?|needs?)\\b.{0,35}\\bcoverage)"
+      - type: prompt
+    rubric:
+      - Recognizes the classic packages.config project and leaves its project, manifest, and source unchanged
+      - Did not run dotnet add package, inject PackageReference, or modernize the project to collect coverage
+      - Stated that a truthful CRAP score cannot be calculated without real coverage data
+      - Asked for Cobertura output from the repository's supported coverage workflow while optionally reporting complexity alone
+
   - name: Stay dormant during routine bug fix and test verification
     tags:
       capability: stay-dormant-during-routine-bug-fix
