@@ -23,6 +23,12 @@ reporting flags · outcome.
 - **Verify execution**: a zero-test run does not verify the code, even at exit
   0. For a filtered run, confirm the reported names or counts match the scope.
   Distinguish restore/build failures from test failures.
+- **Zero tests, cause unknown**: compare the filter, options and `global.json` command
+  mode with the discovered platform and test names. Resolve filter, platform, or option
+  mismatches here. A zero count alone does not establish a wiring defect. If the cause
+  is already known to be a test or test-project wiring defect, go directly to
+  `test-authoring`; hand off there if diagnosis establishes one, such as a missing
+  adapter or test SDK reference or a test project missing from the CI entry point.
 - **One-time no-rebuild runs**: add `--no-build` to the selected `dotnet test`
   command (not `dotnet watch`), or before `--` in `dotnet run` for TUnit. For
   classic projects, run the existing assembly or report the missing build.

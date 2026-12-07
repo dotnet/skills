@@ -46,12 +46,12 @@ local tests and the base file is insufficient.
 
 1. Classify the intent. When a workflow file and a language file both apply,
    read them in one parallel batch.
-2. For MSTest or test-project scaffolding, check the repository overlay as
-   directed in the reference before discovery. Inspect local tests, framework,
+2. For MSTest, test-project scaffolding, or own-change work, check the repository
+   overlay as directed in the reference before discovery. Inspect local tests, framework,
    installed versions, and build entry point as needed; local conventions win
    over examples.
-3. Keep own-change work focused even across several files unless the user asks
-   for broad or comprehensive tests. Focused work skips the broad pipeline and
+3. Keep C#/.NET own-change work focused even across several files unless the
+   user asks for broad or comprehensive tests. Focused work skips the broad pipeline and
    its `<TESTAGENT_DIR>` state files.
 4. Follow the selected reference's workflow. When authoring tests, iterate
    with the narrowest relevant command if execution is allowed, then follow
@@ -73,10 +73,15 @@ python scripts/find_untested_sources.py <repo-root>
 ## Invariants
 
 - **Test-only boundary:** change tests and test-project wiring only. Never edit
-  production code to add testability seams; the only exceptions are the
-  production change the user asked for and the one-line
-  `public partial class Program { }` that `references/web-and-ui-harnesses.md`
-  prescribes. Route explicit seam requests to `dotnet-testability`.
+  production code to add testability seams or to expose internals
+  (`InternalsVisibleTo`). Exceptions apply only to
+  own-change work (`references/test-code-changes.md`): the production change the
+  user asked for, the one-line `public partial class Program { }` that
+  `references/web-and-ui-harnesses.md` prescribes when no accessible type in
+  the entry-point assembly can serve as the factory marker, and the exclusion
+  that keeps a nested test project out of the production project. On a tests-only
+  request, use an accessible existing type as the factory marker, or report the
+  gap. Route explicit seam requests to `dotnet-testability`.
 - **No pipeline recursion:** inside `test-engineer` or an implementer subagent,
   read the needed `references/*.md` directly; do not re-enter this skill or
   invoke `test-engineer` again.
@@ -84,9 +89,11 @@ python scripts/find_untested_sources.py <repo-root>
   descriptive display name without interpolated raw input, control characters, or
   unpaired surrogates; fix the metadata, never the tested data. Report real build
   and test results; never present an unrun, failed, or zero-discovery run as
-  passing. Read the [report-safe section](references/unit-test-generation.md#report-safe-test-names-and-result-validation)
-  of `unit-test-generation.md` only for standalone suite design or when naming or
-  validation rules are unclear; do not load the whole file for a focused change.
+  passing. For C#/.NET own-change work, follow Step 8 of
+  `references/test-code-changes.md`, including validation of configured report artifacts.
+  For standalone suite design or when naming or validation rules are unclear, read the
+  [report-safe section](references/unit-test-generation.md#report-safe-test-names-and-result-validation)
+  of `unit-test-generation.md`; a focused change does not require the whole file.
 
 ## Not this skill
 

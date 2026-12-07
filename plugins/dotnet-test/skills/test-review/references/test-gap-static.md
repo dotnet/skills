@@ -24,8 +24,8 @@ installation directories.
 | General small-component review | Inventory distinct outcomes and map them to existing tests and assertions. |
 | Explicit exhaustive read-only audit | Read [mutation-catalog.md](mutation-catalog.md) and classify all meaningful candidates statically. |
 | Per-test evidence for grading | Use [per-test-read-only.md](per-test-read-only.md) instead of this suite workflow. |
-| Execute or verify mutations, or verify gap closure | Hand off to `test-evidence`. |
-| Write or fix gap-closing tests or create a suite | Hand off to `test-authoring`. |
+| Execute or verify mutations, or close a verified survivor or a statically demonstrated **No coverage** outcome in a partial suite with tests, or confirm that closure | Recommend `test-evidence` as the handoff. |
+| Create a new suite, or add or repair ordinary tests | Recommend `test-authoring` as the handoff. |
 
 For a named risk, state a one-line public-outcome allowlist before reading
 production code. A method writing an outcome does not make it in scope.

@@ -29,14 +29,21 @@ untracked files unread, unedited and uncopied. Then locate the tests and decide 
 
 ### 1. Locate the tests
 
+- Before project lookup, opening any test file, or choosing a harness, names, layout, or
+  categories, read only the [Repository overlay section of `writing-mstest-tests.md`](writing-mstest-tests.md#repository-overlay).
+  Check the `test-authoring.md` overlay first and follow the section's validation and precedence rules.
+  Only if that overlay is absent, use these fallbacks after project lookup:
+  - For a suitable existing project, identify its framework from its package references or SDK
+    declaration. Check and apply the legacy `writing-mstest-tests.md` overlay only for MSTest.
+  - If no suitable project is found and step 2 calls for scaffolding, read the
+    [Repository overlay section of `scaffold-dotnet-test-project.md`](scaffold-dotnet-test-project.md#repository-overlay)
+    and follow its legacy-overlay rules before choosing the harness, target, reference strategy,
+    or project layout.
 - Find test projects by searching `*.csproj` files for `ProjectReference` entries pointing to each
   production project you'll change. Also check the solution file and `*.Tests` naming.
 - Open one neighboring test file and its fixture or helper to identify the harness:
   `WebApplicationFactory`/`TestServer`, bUnit, a Playwright fixture, Verify snapshots, or a custom
   base class.
-- For MSTest tests, apply the repository overlay by reading only the
-  [Repository overlay](writing-mstest-tests.md#repository-overlay) section of
-  `writing-mstest-tests.md`, before choosing names, layout, or categories. Skip it for other frameworks.
 
 ### 2. Choose where the tests go, in this order
 
@@ -150,6 +157,10 @@ project:
   tests, or a browser, device or real-service suite), run the covering test classes plus one
   broader scope (their namespace, or the most affected project unfiltered), and state the scope.
   That declared scope counts as the final run.
+- Before reporting any executed scope as passed, including a user-named subset, validate its
+  results under the
+  [report-safe naming and result validation section](unit-test-generation.md#report-safe-test-names-and-result-validation)
+  of `unit-test-generation.md`; read only that section for this check. Step 8 sets the run scope.
 - If a suite needs an unavailable service (database, broker, browser), run the in-scope tests
   that don't need it (repository fakes, in-memory providers, a unit category). Report tests
   affected only by the outage as blocked or, if they never executed, not run. Do not report them
@@ -169,10 +180,13 @@ project:
   runner and equivalent filters. For routine .NET verification, use the repository's documented
   test command, the existing build and test runner for classic non-SDK projects, or
   `dotnet test <test.csproj>` (`dotnet test --project <test.csproj>` when `global.json` selects
-  native Microsoft.Testing.Platform mode). Load `dotnet-test-runner` only when the runner is
-  unclear, no valid default exists, or non-obvious command or flag selection is itself the
-  deliverable. Use a caller-supplied runnable command if it covers the requested scope. Naming a
-  test subset is not, on its own, a reason to load the skill.
+  native Microsoft.Testing.Platform mode). Load `dotnet-test-runner` for a zero-test run with no
+  established cause or a filter, platform, or option mismatch, when the runner is unclear or no
+  valid default exists, or when non-obvious command or flag selection is itself the deliverable.
+  Handle an established test or test-project wiring defect (such as a known project missing from
+  the CI entry point) directly in `test-authoring`, without loading the runner to diagnose it.
+  Use a caller-supplied runnable command if it covers the requested scope. Naming a test subset
+  is not, on its own, a reason to load the skill.
 
 ## Handoff
 
@@ -194,6 +208,7 @@ Test files: <paths; mark a new test project as new>
 Expectations changed: <test: the request sentence that requires the new value>, or none
 Final run after the last code or test edit: <exact command> -> Passed: N, Failed: N, Skipped: N
   (or not done / blocked: <scope and why>)
+Report artifacts: <paths validated from this run; any unvalidated paths with reasons>, or not configured
 Unexpected failures: <test: result with the change; on the baseline, or why unverified>, or none
 ```
 
@@ -208,6 +223,7 @@ failing phase and its first error.
 - Don't create test projects for docs, config-only or packaging tasks; test behavior-changing
   configuration only in an existing test project.
 - Don't add test packages beyond what the new test needs; reuse the repository's test framework.
-- For focused work, use [code-testing.md](code-testing.md) and
-  [unit-test-generation.md](unit-test-generation.md) for test design only. Use this file for
-  placement, the request inventory and diff sweep, the final run, and the handoff.
+- For focused work, use this file for placement, the request inventory and diff sweep, the final
+  run, and the handoff. Beyond the report-safe section required by Step 8, consult
+  [code-testing.md](code-testing.md) and [unit-test-generation.md](unit-test-generation.md) only
+  for relevant test design guidance.

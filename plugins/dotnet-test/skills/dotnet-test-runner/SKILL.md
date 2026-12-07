@@ -1,7 +1,7 @@
 ---
 name: dotnet-test-runner
 description: >-
-  ALWAYS USE for non-obvious .NET test commands, flags, repository test overlays/entry points, platform detection, MTP hot reload, or .NET coverage/CRAP: MSTest/xUnit/NUnit/TUnit filters, --filter-query, --treenode-filter, TRX, dumps, classic non-SDK, bridged vs native MTP, rejected options, zero tests from a filter/platform/option mismatch, "VSTest or MTP?", explicit MTP console hot reload, Cobertura, coverage plateaus, target arithmetic, CRAP scores. Stay dormant for routine dotnet test runs during bug fixing or verification, even when picking a filter yourself. DO NOT USE for writing/editing tests (test-authoring), read-only reviews (test-review), IDE/Test Explorer auto-rerun, or framework migration.
+  ALWAYS USE for non-obvious .NET test commands, flags, repository test overlays/entry points, platform detection, MTP hot reload, or .NET coverage/CRAP: MSTest/xUnit/NUnit/TUnit filters, --filter-query, --treenode-filter, TRX, dumps, classic non-SDK, bridged vs native MTP, filter/platform/option mismatches, unexplained zero tests, "VSTest or MTP?", explicit MTP console hot reload, Cobertura, coverage plateaus, target arithmetic, CRAP scores. Stay dormant for routine dotnet test runs during bug fixing or verification, even when picking a filter yourself. DO NOT USE for writing/editing tests or repairing established test or test-project wiring defects (test-authoring), read-only reviews (test-review), IDE/Test Explorer auto-rerun, or framework migration.
 license: MIT
 metadata:
   portability: portable
@@ -22,7 +22,7 @@ complex filter syntax); do not load unrelated references or invoke them as skill
 
 | Intent | Reference(s) to read |
 |---|---|
-| Select or execute a non-obvious command, collect coverage without analysis, troubleshoot wrong options or zero tests from a filter, platform, or option mismatch | [references/run-tests.md](references/run-tests.md) |
+| Select or execute a non-obvious command, collect coverage without analysis, or diagnose a filter, platform, or option mismatch or an unexplained zero-test run | [references/run-tests.md](references/run-tests.md) |
 | Identify platform, framework, or project system; resolve runner/import precedence if unclear | [references/platform-detection.md](references/platform-detection.md) |
 | Explicitly identify `dotnet test` command mode or fill a `dotnet test mode:` label | Also [references/command-mode.md](references/command-mode.md) |
 | Create or translate a filter when framework, platform, and command mode are known | [references/filter-syntax.md](references/filter-syntax.md) |
@@ -35,11 +35,14 @@ complex filter syntax); do not load unrelated references or invoke them as skill
 
 ## Workflow
 
-1. **Check scope.** Routine reproduction and verification use the usual repo
-   command or `dotnet test` without this workflow. This skill handles zero tests
-   caused by a filter, platform, or option mismatch. For missing test-project
-   wiring at the CI entry point, or for writing tests, including tests to raise
-   coverage, use `test-authoring`. For read-only test review use
+1. **Check scope.** Start routine reproduction and verification with the usual
+   repo command or `dotnet test`, without this workflow. Use this skill for
+   unexplained zero tests or a filter, platform, or option mismatch. If the
+   cause is already known to be a test or test-project wiring defect, such as
+   a project missing from the CI entry point, go directly to `test-authoring`.
+   If diagnosis here establishes such a defect, hand it off to `test-authoring`.
+   For writing tests, including tests to raise coverage, use
+   `test-authoring`. For read-only test review use
    `test-review`; for trait tagging, red-green proof, or mutation
    verification use `test-evidence`. Never rewrite test or production
    source or migrate frameworks here.

@@ -35,7 +35,7 @@ search misses, inspect the current directory broadly before asking for paths.
 | Explicit survivor verification | Inventory all requested outcomes; execute one representative observable candidate for each distinct high-risk outcome under verification (default cap of 5; see Step 3), then classify the result using Step 6 |
 | Explicit exhaustive audit | Read [mutation-catalog.md](mutation-catalog.md) and classify all meaningful candidates; no default cap |
 | Unfamiliar language mutation operators | Read [mutation-catalog.md](mutation-catalog.md) for the operators only; it does not authorize execution |
-| Add tests to an existing suite | Analyze first, verify candidate survivors (default cap of 5), then add tests only for verified survivors or demonstrated no-coverage outcomes |
+| Explicit gap closing in a partial suite | Verify any in-scope candidate survivors (default cap of 5), then add tests only for verified survivors or statically demonstrated **No coverage** outcomes |
 | Advisory, no execution requested | Stop; hand off to `test-review` for static gap analysis |
 | Create a new suite | Stop and use `test-authoring` |
 
@@ -53,7 +53,8 @@ and the rules here; `test-review` language references are an optional aid.
 
 ### 2. Establish one baseline
 
-A baseline is required before any mutation. Run the narrowest existing test
+A baseline is required before any mutation. If using an isolated copy, prepare
+it per Step 6, item 0 before running the baseline. Run the narrowest existing test
 command once, using the project manifest or repository instructions. For routine
 .NET verification, use the repository command or `dotnet test` where valid;
 load `dotnet-test-runner` for non-obvious command selection, such as an
@@ -227,11 +228,18 @@ branch, error class, or denial still needs verification and is within budget.
    scratch copy or detached worktree you create and remove afterwards) so the
    user's files are never modified. Mutate in place only with exclusive ownership
    of the file for the whole verification; if anyone else may edit it, use an
-   isolated copy. Before the first mutation of each file, record
-   `git status --short -- <file>` if it is in the user's working tree. Save its
-   exact bytes outside the repository in a location you own and record their
-   SHA-256 hash, even when working in an isolated copy. Never mutate over
-   uncommitted edits without that snapshot.
+   isolated copy. The copy must match the exact working-tree state of every input
+   the selected build and test command uses: source, tests, fixtures, and
+   configuration such as `.runsettings`, `Directory.Build.*`, and imported MSBuild
+   files, including uncommitted edits and untracked files; a fresh detached
+   worktree does not carry those over. If parity cannot be established, do not
+   execute: continue statically and label the candidates **unverified**. Run the single Step 2 baseline in the
+   copy, not the original tree. Require that tests ran and the baseline passed
+   before mutating. Before the first mutation of each file, record
+   `git status --short -- <file>` if it is in the user's
+   working tree. Save its exact bytes outside the repository in a location you
+   own and record their SHA-256 hash, even when working in an isolated copy.
+   Never mutate over uncommitted edits without that snapshot.
 1. Apply one candidate and confirm the diff contains only the intended change.
    Record the SHA-256 of the mutated file as the mutant hash.
 2. Run the narrowest covering test and confirm tests executed: green means

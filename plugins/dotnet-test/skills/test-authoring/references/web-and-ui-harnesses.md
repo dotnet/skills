@@ -2,7 +2,7 @@
 
 ## ASP.NET Core endpoints and pages
 
-Reuse the suite's app factory; create one as below if none exists. If `Program` is inaccessible, put `public partial class Program { }` after the top-level statements in the app, not in the test project. Use `ConfigureTestServices` (from `Microsoft.AspNetCore.TestHost`) after the app's registrations, and remove the old registration before adding the test double.
+Reuse the suite's app factory; create one as below if none exists. If `Program` is inaccessible, first use an accessible entry-point-assembly type as the `WebApplicationFactory<T>` marker. Only for a production change this task makes (never a tests-only request), when no such type exists, put `public partial class Program { }` after the top-level statements in the app, not in the test project, and list that production edit in the handoff. Use `ConfigureTestServices` (from `Microsoft.AspNetCore.TestHost`) after the app's registrations, and remove the old registration before adding the test double.
 
 ```csharp
 using var app = new WebApplicationFactory<Program>();

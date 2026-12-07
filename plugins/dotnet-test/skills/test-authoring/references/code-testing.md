@@ -29,30 +29,23 @@ Classify scope **before editing**:
   missing method): do not create intermediate state files or fan out to multiple
   agents. A sparse project-wide request remains broad even when only one source
   module is present.
-- **Own change** (tests for a production change this task requests or has made,
-  whatever the edit order): treat as focused regardless of how many production
-  files the change touched, unless the user asked for broad or comprehensive
-  tests. For focused .NET own-change work, follow
+- **Own change** (tests for a C#/.NET production change this task requests or
+  has made, whatever the edit order): treat as focused regardless of how many
+  production files the change touched, unless the user asked for broad or
+  comprehensive tests. Follow
   [test-code-changes.md](test-code-changes.md) for placement, the request inventory and diff sweep,
-  the final run, and the handoff.
+  the final run, and the handoff. Tests for a production change in another
+  language are classified as focused or broad by the rules above.
 
-For either scope, run the narrowest relevant test command to a clean exit
-unless the user says not to run tests. For own-change tests, that narrow run is
-an iteration step; after the final edit, run each affected suite unfiltered
-through its native runner. For a .NET production change, run each test project
-that directly references a changed production project or holds tests you
-added or changed, plus any established suite in another language holding those
-tests. For other production changes, run the suite covering the changed code.
-If there are more than about three suites or one is very large or slow, run the
-covering test classes (or the runner's equivalent) plus one broader scope
-(their namespace or package, or the most affected suite unfiltered), and state
-the scope. A suite with tens of thousands of tests counts as very large.
-A user-named subset or an instruction not to run tests overrides the own-change
-final run; follow it and report the omitted final run as not done.
+Run the narrowest relevant test command to a clean exit unless the user says
+not to run tests. For C#/.NET own-change work, that run is for iteration;
+follow Step 8 of `test-code-changes.md` for the unfiltered final run, fallback
+scope, and user overrides. For other work, the narrow run is the final run;
+widen it only per [Broader validation fails](#broader-validation-fails).
 Always apply [Report-safe test names and result validation](unit-test-generation.md#report-safe-test-names-and-result-validation),
-including when the caller supplies conventions. Pass this contract to delegated
-implementers/testers; preserve edge-case data and validate configured reports,
-not just console output.
+using the run scope above and even when the caller supplies conventions. Pass
+this contract to delegated implementers/testers; preserve edge-case data and
+validate configured reports, not just console output.
 Keep the handoff proportional and emit one format only. For focused .NET
 own-change work, use the coverage block from [test-code-changes.md](test-code-changes.md).
 Otherwise, use a compact **Requirement coverage** bullet list for focused work
@@ -194,11 +187,8 @@ request costs turns and tool calls without improving the tests.
 | **Focused** | One function, class, or file; "tests for X only"; extending an existing suite with the missing cases | Skip intermediate state files and the sub-agent fan-out. Keep the requirement checklist in your head (or in the final table), read only the target and one neighbouring test for conventions, write the tests, run the narrowest test command, review your own assertions inline. |
 | **Broad** | A project, package, or module set; "comprehensive suite"; a coverage threshold to clear across several files | Run the full Research → Plan → Implement pipeline in Step 3, with intermediate state files under `<TESTAGENT_DIR>` and the completion contract below. |
 
-Tests for a production change this task requests or has made, whatever the edit
-order, are focused however many files the change touched (unless the user asked
-for broad or comprehensive tests). Unless the user limits or disallows
-execution, finish with the own-change final run in the execution contract,
-including its fallback for many suites or one very large or slow suite.
+For C#/.NET own-change work, use the execution contract above to set the scope
+and choose the final run.
 
 For other requests, when in doubt, start focused and escalate only if the
 request turns out to span several files. Escalating costs one extra pass;
@@ -208,7 +198,7 @@ Before reporting a focused request as verified, check all three conditions toget
 
 1. every named behavior has a concrete assertion, including each requested
    boundary or error path;
-2. the narrow test command exited successfully;
+2. the applicable final run exited successfully and passed result validation;
 3. the final handoff maps those behaviors to exact test names and cites that
    successful command.
 
