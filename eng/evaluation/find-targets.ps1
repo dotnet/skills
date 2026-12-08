@@ -508,7 +508,7 @@ if ($evt -eq 'workflow_dispatch') {
   # input, a PR-gate auto-dispatch, or a whole-repo sweep) falls through
   # to the two DEFAULT cross-family models set above.
   $mp = "$env:MATRIX_PROFILE_INPUT"
-  if ($mp -and $mp -in @('default','mid','sol','full','newer','haiku-judge-trial')) {
+  if ($mp -and $mp -in @('default','mid','sol','full','newer','fusion','haiku-judge-trial')) {
     $matrixProfile = $mp
   }
 } elseif ($evalBody) {
@@ -558,7 +558,15 @@ if ($evt -eq 'workflow_dispatch') {
   }
 }
 
-if ($matrixProfile -in @('default','mid','sol','full','newer')) {
+if ($matrixProfile -eq 'fusion') {
+  $unsupported = @($entries | Where-Object { $_.target_kind -ne 'skill' })
+  if ($unsupported.Count -gt 0) {
+    Write-Host "::warning::Fusion supports the Vally skill lane only; excluding $($unsupported.Count) native agent/workflow entries: $($unsupported.name -join ', ')"
+  }
+  $entries = @($entries | Where-Object { $_.target_kind -eq 'skill' })
+}
+
+if ($matrixProfile -in @('default','mid','sol','full','newer','fusion')) {
   # §10.2 model tiers. Cost-optimized cadence: the two DEFAULT models
   # ({claude-sonnet-5, gpt-5.6-luna}) carry every PR and every scheduled day that
   # no heavier tier occupies. The cheap MID models run at a lower cadence
@@ -572,12 +580,14 @@ if ($matrixProfile -in @('default','mid','sol','full','newer')) {
     'sol'     = @('gpt-5.6-sol')
     'full'    = @('claude-sonnet-5', 'gpt-5.6-luna', 'claude-haiku-4.5', 'mai-code-1.1-flash', 'gpt-5.3-codex')
     'newer'   = @('gpt-6-astra', 'claude-opus-5.5')
+    'fusion'  = @('auto')
   }
   # §10.5 judge routing. Primary = cross-family (never the same model, and
   # a different family in every case here).
   #   - Non-GPT executor legs (Claude/MAI) are judged by gpt-6.1-terra.
   #   - GPT executor legs are judged by claude-haiku-4.5.
   $judgeRoutes = @{
+    'auto'                    = @{ judge = 'gpt-6.1-terra' }
     'gpt-5.6-luna'            = @{ judge = 'claude-haiku-4.5' }
     'claude-haiku-4.5'        = @{ judge = 'gpt-6.1-terra' }
     'mai-code-1.1-flash'      = @{ judge = 'gpt-6.1-terra' }

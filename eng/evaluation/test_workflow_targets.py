@@ -153,6 +153,33 @@ class WorkflowTargetsTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(len(self.entries()), 4)
 
+    def test_manual_fusion_selects_only_skills_with_terra_judge(self):
+        self.create_plugin_fixture()
+        self.create_agent_fixture(
+            manifest_content='{"name":"demo","version":"1.0.0","skills":["./skills/"],"agents":["./agents/router.agent.md"]}')
+        result = self.run_script(
+            "& .\\eng\\evaluation\\find-targets.ps1",
+            EVAL_EVENT_NAME="workflow_dispatch", GATE_PR_NUMBER="",
+            INPUT_PLUGIN="demo", MATRIX_PROFILE_INPUT="fusion")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        entries = self.entries()
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["target_kind"], "skill")
+        self.assertEqual(entries[0]["model"], "auto")
+        self.assertEqual(entries[0]["judge"], "gpt-6.1-terra")
+        self.assertIn("excluding", result.stdout)
+
+    def test_fusion_profile_cannot_change_scheduled_models(self):
+        self.create_plugin_fixture()
+        result = self.run_script(
+            "& .\\eng\\evaluation\\find-targets.ps1",
+            EVAL_EVENT_NAME="schedule", EVAL_SCHEDULE="0 7 * * 1,3,5",
+            GATE_PR_NUMBER="", INPUT_PLUGIN="", MATRIX_PROFILE_INPUT="fusion")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            {entry["model"] for entry in self.entries()},
+            {"claude-sonnet-5", "gpt-5.6-luna"})
+
     def test_pr_package_resource_change_selects_only_its_package_and_cleans_worktree(self):
         def git(*args):
             result = subprocess.run(["git", *args], cwd=self.root, text=True, capture_output=True, timeout=30)

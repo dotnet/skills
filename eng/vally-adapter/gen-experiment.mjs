@@ -36,6 +36,7 @@ const { values: opts } = parseArgs({
     "variant-name": { type: "string", default: "plugin" },
     model: { type: "string" },
     "judge-model": { type: "string" },
+    "auto-tier": { type: "string" },
     help: { type: "boolean", default: false },
   },
   strict: true,
@@ -56,6 +57,7 @@ Options:
   --variant-name <name>   Name for the injected variant (default: plugin).
   --model <id>            Override overrides.model in the copied base (executor model).
   --judge-model <id>      Override overrides.judge_model in the copied base (compare judge).
+  --auto-tier <id>        Set the Auto executor routing tier (requires --model auto).
   --help                  Show this help`);
   process.exit(opts.help ? 0 : 1);
 }
@@ -140,6 +142,18 @@ function overrideOverride(text, key, flag, value) {
 let injectedBase = normalizedBase;
 injectedBase = overrideOverride(injectedBase, "model", "--model", opts.model);
 injectedBase = overrideOverride(injectedBase, "judge_model", "--judge-model", opts["judge-model"]);
+if (opts["auto-tier"] !== undefined) {
+  if (opts.model !== "auto" || opts["auto-tier"] !== "hydrafusion") {
+    console.error("Error: --auto-tier supports only hydrafusion with --model auto");
+    process.exit(1);
+  }
+  if (/^\s+executor:/m.test(injectedBase)) {
+    console.error("Error: base experiment already defines executor configuration");
+    process.exit(1);
+  }
+  injectedBase = injectedBase.replace(/^overrides:\s*$/m,
+    "overrides:\n  executor:\n    name: copilot-sdk\n    config:\n      autoTier: hydrafusion");
+}
 
 const out = resolve(
   opts.out ?? `${resolve(opts.base).replace(/\.ya?ml$/i, "")}.${opts.plugin}.plugin.yaml`,

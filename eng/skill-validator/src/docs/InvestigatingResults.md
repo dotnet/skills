@@ -1,5 +1,15 @@
 # Investigating Evaluation Results
 
+The manual `evaluation.yml` profile `fusion` runs Vally skill evaluations with
+`model: auto`, executor `autoTier: hydrafusion` (Fusion High), default reasoning
+effort, and `gpt-6.1-terra` as judge. It does not change scheduled profiles.
+Artifact names end in `--auto`; confirm `autoTier: hydrafusion` in the generated
+experiment and native session logs before identifying these results as Fusion.
+Native custom-agent and workflow-package evaluations are excluded with a
+discovery warning because those runners do not expose this routing setting.
+Experiment generation must succeed: this profile cannot fall back to generic
+Auto. Leave `publish_eval_data` false for an isolated comparison run.
+
 > **⚠️ Skill evaluations run on Vally; custom-agent evaluations use this runner
 > as an execution lane.** The CI pipeline adapts native agent results through
 > `eng/vally-adapter/adapt-agent-results.mjs` before publishing them, so use
