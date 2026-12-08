@@ -19,6 +19,13 @@ trusted Vally launcher also supplies session-scoped authentication for
 identity needed for Auto routing. Other models and explicit session identities
 are unchanged. A missing selected token fails rather than using a stored account.
 
+For Vally skill results, unresolved baseline or isolated-skilled executor
+errors invalidate a measurement with `stateReason.code: executor_trial_error`,
+even when both arms failed before producing trajectories and the comparison
+omitted that stimulus. Inspect `errors[]` for `phase: executor`, variant,
+stimulus, trial index, and the original error. `erroredCount` remains the
+comparison-judge count; plugin-only errors are report-only.
+
 > **⚠️ Skill evaluations run on Vally; custom-agent evaluations use this runner
 > as an execution lane.** The CI pipeline adapts native agent results through
 > `eng/vally-adapter/adapt-agent-results.mjs` before publishing them, so use

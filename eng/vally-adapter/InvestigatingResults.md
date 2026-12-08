@@ -90,6 +90,19 @@ evidence merely because its rejection events survived.
 
 > Note: the linter (`skill-validator check`) is a **separate** workflow (`skill-check.yml`) and is unrelated to these eval results.
 
+Unresolved executor errors in either the baseline or isolated-skilled source
+records invalidate a target with `stateReason.code: executor_trial_error`.
+Check `errors[]` for the executor phase, variant, stimulus, trial index, and
+original message. Vally can omit a stimulus when both arms fail before yielding
+trajectories, so zero comparison errors and zero unmatched trajectories alone
+do not establish validity. `erroredCount` still counts comparison-judge errors;
+plugin-only executor errors remain report-only.
+
+CI installs a user-level NuGet source mapping. A fixture that selects a local
+feed must also map its generated package to that source. Clearing
+`packageSources` does not clear inherited `packageSourceMapping` entries;
+an exact local-package pattern takes precedence over the inherited wildcard.
+
 ## Local runs
 
 `eng/run-skill-evals.sh` delegates to `eng/evaluation-tools/run-skill-evals.mjs`

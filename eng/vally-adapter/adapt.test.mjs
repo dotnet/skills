@@ -1154,6 +1154,51 @@ test("ungraded plugin executor errors count as tool failures without changing th
   assert.equal(verdict.failureClassification.plugin.failedRuns, 2);
 });
 
+test("executor errors omitted from comparison invalidate either required arm", () => {
+  for (const role of ["baselineByStim", "skilledByStim"]) {
+    const verdict = comparisonToVerdict(reportFromScores([1, 1, 1, 1, 1]), IDENTITY, {
+      ...EMPTY_ROLES,
+      [role]: new Map([
+        ["Failed setup", [{
+          status: "error",
+          error: "NU1100: PackageSourceMapping excluded the local feed",
+          shardKey: "eval::trial-0",
+        }]],
+      ]),
+    });
+    assert.equal(verdict.state, "INVALID_INCONCLUSIVE", role);
+    assert.equal(verdict.conclusive, false, role);
+    assert.equal(verdict.passed, false, role);
+    assert.deepEqual(verdict.stateReason, { code: "executor_trial_error", phase: "executor" });
+    assert.equal(verdict.errors[0].stimulusName, "Failed setup");
+    assert.equal(verdict.errors[0].trialIndex, 0);
+    assert.match(verdict.errors[0].message, /NU1100/);
+    assert.match(verdict.reason, /executor errors: 1/);
+  }
+});
+
+test("both required arms failing the same stimulus cannot produce a valid null", () => {
+  const failures = new Map([["Failed setup", [{ status: "error", error: "Setup failed" }]]]);
+  const verdict = comparisonToVerdict(reportFromScores([0, 0, 0, 0, 0]), IDENTITY, {
+    ...EMPTY_ROLES,
+    baselineByStim: failures,
+    skilledByStim: failures,
+  });
+  assert.equal(verdict.state, "INVALID_INCONCLUSIVE");
+  assert.equal(verdict.errors.filter((error) => error.phase === "executor").length, 2);
+  assert.equal(verdict.conclusive, false);
+});
+
+test("a successful canonical replacement does not count as an executor error", () => {
+  const verdict = comparisonToVerdict(reportFromScores([1, 1, 1, 1, 1]), IDENTITY, {
+    ...EMPTY_ROLES,
+    baselineByStim: new Map([["Recovered setup", [{ status: "success", trajectory: {} }]]]),
+    skilledByStim: new Map([["Recovered setup", [{ status: "success", trajectory: {} }]]]),
+  });
+  assert.equal(verdict.state, "VALID_PASS");
+  assert.equal(verdict.errors.length, 0);
+});
+
 test("agent targets do not attribute failures to skill routing", () => {
   const verdict = comparisonToVerdict(
     reportFromScores([0]),
