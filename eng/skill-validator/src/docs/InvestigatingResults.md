@@ -9,6 +9,10 @@ Native custom-agent and workflow-package evaluations are excluded with a
 discovery warning because those runners do not expose this routing setting.
 Experiment generation must succeed: this profile cannot fall back to generic
 Auto. Leave `publish_eval_data` false for an isolated comparison run.
+To follow a priority-plugin pilot without duplicating it, leave `plugin` blank
+and set `matrix_profile: fusion-remaining`. This excludes `dotnet`, `dotnet-msbuild`,
+and `dotnet-test` while preserving the shared four-job matrix concurrency cap.
+The experimental plugin remains an explicit single-plugin dispatch.
 Fusion probes pass the selected token at both client and session scope. The
 trusted Vally launcher also supplies session-scoped authentication for
 `auto/hydrafusion` only; client authentication alone does not establish the

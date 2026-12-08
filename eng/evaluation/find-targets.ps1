@@ -508,7 +508,7 @@ if ($evt -eq 'workflow_dispatch') {
   # input, a PR-gate auto-dispatch, or a whole-repo sweep) falls through
   # to the two DEFAULT cross-family models set above.
   $mp = "$env:MATRIX_PROFILE_INPUT"
-  if ($mp -and $mp -in @('default','mid','sol','full','newer','fusion','haiku-judge-trial')) {
+  if ($mp -and $mp -in @('default','mid','sol','full','newer','fusion','fusion-remaining','haiku-judge-trial')) {
     $matrixProfile = $mp
   }
 } elseif ($evalBody) {
@@ -558,7 +558,13 @@ if ($evt -eq 'workflow_dispatch') {
   }
 }
 
-if ($matrixProfile -eq 'fusion') {
+if ($matrixProfile -in @('fusion', 'fusion-remaining')) {
+  if ($matrixProfile -eq 'fusion-remaining') {
+    if ("$env:INPUT_PLUGIN") { throw "fusion-remaining requires an empty plugin input" }
+    $entries = @($entries | Where-Object { $_.plugin -notin @('dotnet', 'dotnet-msbuild', 'dotnet-test') })
+    Write-Host "Fusion remaining scope excludes dotnet, dotnet-msbuild, and dotnet-test"
+  }
+  $matrixProfile = 'fusion'
   $unsupported = @($entries | Where-Object { $_.target_kind -ne 'skill' })
   if ($unsupported.Count -gt 0) {
     Write-Host "::warning::Fusion supports the Vally skill lane only; excluding $($unsupported.Count) native agent/workflow entries: $($unsupported.name -join ', ')"

@@ -176,6 +176,26 @@ class WorkflowTargetsTests(unittest.TestCase):
             source)
         self.assertTrue((REPO_ROOT / "eng" / "evaluation-tools" / "probe-fusion.mjs").is_file())
 
+    def test_fusion_remaining_excludes_priority_plugins(self):
+        for plugin in ("dotnet", "dotnet-msbuild", "dotnet-test", "demo"):
+            self.create_plugin_fixture(plugin=plugin)
+        result = self.run_script(
+            "& .\\eng\\evaluation\\find-targets.ps1",
+            EVAL_EVENT_NAME="workflow_dispatch", GATE_PR_NUMBER="",
+            INPUT_PLUGIN="", MATRIX_PROFILE_INPUT="fusion-remaining")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual({entry["plugin"] for entry in self.entries()}, {"demo"})
+        self.assertTrue(all(entry["model"] == "auto" for entry in self.entries()))
+
+    def test_fusion_remaining_rejects_an_ambiguous_plugin_selection(self):
+        self.create_plugin_fixture()
+        result = self.run_script(
+            "& .\\eng\\evaluation\\find-targets.ps1",
+            EVAL_EVENT_NAME="workflow_dispatch", GATE_PR_NUMBER="",
+            INPUT_PLUGIN="demo", MATRIX_PROFILE_INPUT="fusion-remaining")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("requires an empty plugin input", result.stdout + result.stderr)
+
     def test_fusion_profile_cannot_change_scheduled_models(self):
         self.create_plugin_fixture()
         result = self.run_script(
