@@ -169,6 +169,13 @@ class WorkflowTargetsTests(unittest.TestCase):
         self.assertEqual(entries[0]["judge"], "gpt-6.1-terra")
         self.assertIn("excluding", result.stdout)
 
+    def test_fusion_probe_is_copied_into_the_trusted_tool_directory(self):
+        source = (REPO_ROOT / ".github" / "workflows" / "evaluation-run.yml").read_text(encoding="utf-8")
+        self.assertIn(
+            '"$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/probe-fusion.mjs" \\',
+            source)
+        self.assertTrue((REPO_ROOT / "eng" / "evaluation-tools" / "probe-fusion.mjs").is_file())
+
     def test_fusion_profile_cannot_change_scheduled_models(self):
         self.create_plugin_fixture()
         result = self.run_script(
