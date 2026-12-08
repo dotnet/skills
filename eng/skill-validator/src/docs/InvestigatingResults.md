@@ -9,6 +9,11 @@ Native custom-agent and workflow-package evaluations are excluded with a
 discovery warning because those runners do not expose this routing setting.
 Experiment generation must succeed: this profile cannot fall back to generic
 Auto. Leave `publish_eval_data` false for an isolated comparison run.
+Fusion probes pass the selected token at both client and session scope. The
+trusted Vally launcher also supplies session-scoped authentication for
+`auto/hydrafusion` only; client authentication alone does not establish the
+identity needed for Auto routing. Other models and explicit session identities
+are unchanged. A missing selected token fails rather than using a stored account.
 
 > **⚠️ Skill evaluations run on Vally; custom-agent evaluations use this runner
 > as an execution lane.** The CI pipeline adapts native agent results through

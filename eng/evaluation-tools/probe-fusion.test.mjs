@@ -13,6 +13,7 @@ function clientFor(current, reply = "OK") {
   return {
     start: async () => {},
     createSession: async (config) => {
+      assert.equal(config.gitHubToken, "fixture-token");
       assert.equal(config.model, "auto");
       assert.deepEqual(config.capi, { autoTier: "hydrafusion" });
       assert.equal(config.reasoningEffort, undefined);
@@ -27,7 +28,7 @@ function clientFor(current, reply = "OK") {
 }
 
 test("Fusion probe requires the confirmed High route and a completed reply", async () => {
-  await probeFusion(clientFor({ modelId: "auto", autoTier: "hydrafusion" }));
-  await assert.rejects(probeFusion(clientFor({ modelId: "auto" })), /did not retain/);
-  await assert.rejects(probeFusion(clientFor({ modelId: "auto", autoTier: "hydrafusion" }, "")), /did not return OK/);
+  await probeFusion(clientFor({ modelId: "auto", autoTier: "hydrafusion" }), "fixture-token");
+  await assert.rejects(probeFusion(clientFor({ modelId: "auto" }), "fixture-token"), /did not retain/);
+  await assert.rejects(probeFusion(clientFor({ modelId: "auto", autoTier: "hydrafusion" }, ""), "fixture-token"), /did not return OK/);
 });

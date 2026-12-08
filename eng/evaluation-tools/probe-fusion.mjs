@@ -8,9 +8,11 @@ export function fusionClientOptions(token) {
   return { logLevel: "error", gitHubToken: token, useLoggedInUser: false };
 }
 
-export async function probeFusion(client) {
+export async function probeFusion(client, token) {
+  const { gitHubToken } = fusionClientOptions(token);
   await client.start();
   const session = await client.createSession({
+    gitHubToken,
     model: "auto",
     capi: { autoTier: "hydrafusion" },
     featureFlags: { DYNAMIC_AUTO_TIERS: true, HYDRAFUSION_PLAN_V2: true },
@@ -33,7 +35,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const client = new CopilotClient(fusionClientOptions(process.env.COPILOT_GITHUB_TOKEN));
   let status = 0;
   try {
-    await probeFusion(client);
+    await probeFusion(client, process.env.COPILOT_GITHUB_TOKEN);
     console.log("OK (Fusion High: auto/hydrafusion)");
   } catch (error) {
     console.error(String(error?.message ?? error));
