@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { probeFusion } from "./probe-fusion.mjs";
+import { fusionClientOptions, probeFusion } from "./probe-fusion.mjs";
+
+test("Fusion probe passes only the selected token and disables stored-account fallback", () => {
+  assert.deepEqual(fusionClientOptions("fixture-token"), {
+    logLevel: "error", gitHubToken: "fixture-token", useLoggedInUser: false,
+  });
+  assert.throws(() => fusionClientOptions(""), /requires the selected/);
+});
 
 function clientFor(current, reply = "OK") {
   return {

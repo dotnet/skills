@@ -1,6 +1,13 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+export function fusionClientOptions(token) {
+  if (!token) {
+    throw new Error("Fusion probe requires the selected COPILOT_GITHUB_TOKEN");
+  }
+  return { logLevel: "error", gitHubToken: token, useLoggedInUser: false };
+}
+
 export async function probeFusion(client) {
   await client.start();
   const session = await client.createSession({
@@ -23,7 +30,7 @@ export async function probeFusion(client) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { CopilotClient } = await import("@github/copilot-sdk");
-  const client = new CopilotClient({ logLevel: "error" });
+  const client = new CopilotClient(fusionClientOptions(process.env.COPILOT_GITHUB_TOKEN));
   let status = 0;
   try {
     await probeFusion(client);
