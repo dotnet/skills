@@ -323,8 +323,10 @@ Delete `xunit.runner.json` after porting the settings that affect behavior:
 | `"parallelizeTestCollections": false` | MSTest's serial default; omit `[assembly: Parallelize]` |
 | `"maxParallelThreads": N` | `[assembly: Parallelize(Workers = N, Scope = ExecutionScope.ClassLevel)]` |
 | `"diagnosticMessages": true` | Use diagnostic CLI output or `.runsettings` verbosity |
-| `"longRunningTestSeconds": N` | `[Timeout(N * 1000)]` on affected tests |
+| `"longRunningTestSeconds": N` | A positive value reports a non-failing diagnostic after N seconds of waiting when `diagnosticMessages` is enabled; `0` disables it. Preserve a non-failing diagnostic if the target runner supports one. Otherwise, report the loss of the warning without changing test outcomes. |
 | `"methodDisplay"` / `"preEnumerateTheories"` / `"appDomain"` | No direct equivalent; document the behavior change |
+
+Do not convert `longRunningTestSeconds` to `[Timeout]` or a runner option that fails or aborts tests. Reserve `[Timeout]` for a source failure deadline such as `[Fact(Timeout = ...)]` or an explicitly requested failure policy. General diagnostic verbosity does not by itself preserve the threshold-triggered warning.
 
 ## 8. Assembly-level attributes
 
