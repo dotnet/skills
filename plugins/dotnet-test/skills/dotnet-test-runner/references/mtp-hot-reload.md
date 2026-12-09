@@ -31,9 +31,9 @@ activation · persistent host and filters · rude-edit recovery · validation.
 ## Response sizing
 
 - If setup is already complete and the user asks only which command to use,
-  return one `dotnet run --project <path>` command and one sentence explaining
-  that it starts the persistent host. Do not repeat package, launch profile, or
-  rude-edit guidance.
+  return one `dotnet run --project <path>` command with the framework option
+  from Step 1 if applicable, and one sentence explaining that it starts the
+  persistent host. Do not repeat package, launch profile, or rude-edit guidance.
 - If the package is already installed, show only the remaining enable-and-run
   steps. Do not suggest reinstalling it or add optional persistence/recovery
   paths unless requested.
@@ -41,9 +41,8 @@ activation · persistent host and filters · rude-edit recovery · validation.
   that framework's filter syntax. Never substitute MSTest/NUnit `--filter` for
   xUnit v3 `--filter-method` or TUnit `--treenode-filter`.
 - A directly launched MTP host is itself the persistent watcher: `dotnet run`
-  stays alive and the HotReload extension reacts to edits. Do not replace it
-  with `dotnet watch run` for the normal MTP path; reserve `dotnet watch` for the
-  explicit restart fallback below.
+  stays alive and the HotReload extension reacts to edits. Use `dotnet watch run`
+  only for the explicit MTP restart fallback below.
 
 ## Workflow
 
@@ -51,34 +50,34 @@ For an advisory request, use read-only file tools and give the requested
 instructions without running commands or applying changes. Change package or
 launch-profile configuration only when asked to set up hot reload.
 
-### Step 1: Detect the platform before changing anything
+### Step 1: Check direct-host eligibility before changing anything
 
-Hot reload requires MTP. It does **not** work with VSTest.
+Use the [platform detection](platform-detection.md) evaluated-property procedure
+before changing anything or giving a launch command. Check whether the target
+can run directly as an MTP executable: its MTP runner must be enabled (for
+example, xUnit v3, MSTest, NUnit, or TUnit) with final `OutputType=Exe`. For a
+multi-targeted project, check the requested target or choose an eligible one
+if none was requested. When launching a multi-targeted project, pass
+`--framework <TFM>` before any `--` so it runs the selected target.
 
-Follow the [platform detection](platform-detection.md) evaluated-property
-procedure. Read imported props and package versions as well as the project file.
-Do this before installing packages, editing configuration, or returning an
-MTP launch command. If the project cannot execute an MTP application, report
-the blocking configuration and do not install or launch anything. For an
-already executable MTP-only project (such as TUnit), a missing `dotnet test`
-bridge does not rule out launching its console host directly.
+If the target qualifies, continue to Step 2 even if `dotnet test` uses VSTest
+or cannot run the project. On SDK 10+, `global.json`'s `test.runner` selects
+`dotnet test` command mode. `TestingPlatformDotnetTestSupport` is a prerequisite
+for the VSTest-to-MTP bridge where supported. Neither is required to launch the
+MTP host directly with `dotnet run`.
 
-**Hard stop for VSTest:** if platform detection selects VSTest, including a
-dual-capable project with no active bridge, report that MTP hot reload is
-unavailable as configured and stop the MTP setup path. Do not install the extension,
-create `launchSettings.json`, set the environment variable, change runner
-properties/packages, or return a `dotnet run` hot-reload command. Never turn a
-setup request into an implicit VSTest-to-MTP migration.
-
-Offer one valid non-MTP fallback that preserves the project:
+If the requested target is ineligible or no target qualifies (for example,
+the project is VSTest-only), name the blocker and stop MTP setup. Do not install
+the extension, change configuration, or suggest an MTP launch or implicit
+migration. For an SDK-style project that can run on VSTest via `dotnet test`
+as configured, offer:
 
 ```shell
 dotnet watch --project <project-path> test
 ```
 
-This rebuilds and reruns the existing VSTest project when files change; it is
-not MTP hot reload. Framework or platform migration is outside this workflow. For an exact one-shot
-test command, see [command selection](run-tests.md).
+This rebuilds and reruns tests when files change; it is not MTP hot reload.
+For an exact one-shot test command, see [command selection](run-tests.md).
 
 ### Step 2: Add the hot reload NuGet package
 
@@ -197,7 +196,7 @@ When the requested hot-reload session is complete and all tests pass:
 
 ## Validation
 
-- [ ] Project uses Microsoft Testing Platform (not VSTest)
+- [ ] The selected target can run directly as an MTP executable
 - [ ] `Microsoft.Testing.Extensions.HotReload` package is installed
 - [ ] `TESTINGPLATFORM_HOTRELOAD_ENABLED` environment variable is set to `1`
 - [ ] Tests run and the host remains active waiting for changes

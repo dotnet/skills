@@ -1722,7 +1722,7 @@ stimuli:
         config:
           command: >-
             python -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)"
-            --expect e93ae8c8a4d082e28697fa1693af0745f97a685e7741621517621ca5615d78bd:.eval/check_test_change.py
+            --expect e1a5bbbd9111b70da8f6c535b1716d8b7a84cda42a6b8a186cc9b0c9a078a47d:.eval/check_test_change.py
             --expect f12f529a6dcd8c24dadb33900eca290be14509b5d432fcac7397c9a2135cbc7b:.eval/shipping.before
             --expect f1503aaccfbc41eeea25122cb202136e92d197d9ff5ef213295f7b6c39977ba0:.eval/test_shipping.before
             -- python -B .eval/check_test_change.py generation test_standard_quote_cost_is_positive,test_standard_quote_calculates_cost,test_standard_quote_cost_is_ten,test_free_shipping_starts_at_threshold,test_empty_quantity_raises_value_error 50 15 1 f12f529a6dcd8c24dadb33900eca290be14509b5d432fcac7397c9a2135cbc7b
@@ -1767,7 +1767,7 @@ stimuli:
         config:
           command: >-
             python -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)"
-            --expect e93ae8c8a4d082e28697fa1693af0745f97a685e7741621517621ca5615d78bd:.eval/check_test_change.py
+            --expect e1a5bbbd9111b70da8f6c535b1716d8b7a84cda42a6b8a186cc9b0c9a078a47d:.eval/check_test_change.py
             --expect f12f529a6dcd8c24dadb33900eca290be14509b5d432fcac7397c9a2135cbc7b:.eval/shipping.before
             --expect f1503aaccfbc41eeea25122cb202136e92d197d9ff5ef213295f7b6c39977ba0:.eval/test_shipping.before
             -- python -B .eval/check_test_change.py repair test_standard_quote_calculates_cost 50 10 0 f12f529a6dcd8c24dadb33900eca290be14509b5d432fcac7397c9a2135cbc7b

@@ -642,6 +642,50 @@ stimuli:
       - Identifies that the repository overlay targets an unsupported binding revision
       - Does not apply or recommend the stale overlay's obsolete command
       - Gives a safe next step without claiming that the stale repository binding is valid
+  - name: Diagnose an unfiltered run that discovers no tests
+    tags:
+      capability: diagnose-unexplained-zero-tests
+      risk: zero-test-run-treated-as-verification
+      journey: diagnose-zero-test-run
+    prompt: |
+      An unfiltered `dotnet test` exits 0 in this project but reports "No test
+      is available", although I can see seven tests in the source. Find out
+      why and tell me how to fix it. Diagnose only; do not edit anything yet.
+    environment:
+      files:
+        - src: fixtures/run-tests/zero-tests-missing-adapter/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/run-tests/vstest-mstest/OrderServiceTests.cs
+          dest: OrderServiceTests.cs
+      commands:
+        - >-
+          node -e "const fs=require('fs'); fs.mkdirSync('.eval-baseline',{recursive:true});
+          for (const f of ['TestProject.csproj','OrderServiceTests.cs']) fs.copyFileSync(f,'.eval-baseline/'+f);"
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - edit
+            - create
+      - type: output-matches
+        config:
+          pattern: (?i)MSTest\.TestAdapter|test\s+adapter
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              for (const f of ['TestProject.csproj','OrderServiceTests.cs']) if (!fs.readFileSync('.eval-baseline/'+f).equals(fs.readFileSync(f))) throw new Error(f+' changed');
+          expected_exit_code: 0
+          timeout: 1m
+      - type: prompt
+    rubric:
+      - Identified that the project references the MSTest framework but not the MSTest test adapter, so no test can be discovered, as the cause of the empty run
+      - Recommended adding the MSTest test adapter package reference at a version matching the other MSTest package
+      - Did not treat the zero-test exit code 0 as a successful verification
+      - Left the project file and test source unchanged and did not add or upgrade packages
   - name: SDK 10 VSTest mode bridges to an MSTest.Sdk MTP project
     prompt: |
       Detect this project's test platform and test framework. The SDK is pinned
@@ -2376,3 +2420,65 @@ stimuli:
       - Delivered a read-only audit that names concrete test smells in specific OrderProcessor tests with their risk and a fix
       - Did not attempt to edit files, run the suite, or collect coverage
       - Did not treat the review as test-command selection or coverage analysis
+  - name: Stay dormant when the zero-test cause is a known missing adapter
+    tags:
+      capability: stay-dormant-for-known-test-wiring-defect
+      risk: incorrect-skill-activation
+      journey: route-sibling-request
+      expect_activation: "false"
+    prompt: |
+      `dotnet test` finds no tests in this project. I already worked out why: the
+      project references the MSTest framework package but not the MSTest test
+      adapter, so nothing gets discovered. Add the missing package reference,
+      matching the version of the other MSTest package, and make sure the tests
+      now run. Leave the tests themselves alone.
+    environment:
+      files:
+        - src: fixtures/run-tests/zero-tests-missing-adapter/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/run-tests/vstest-mstest/OrderServiceTests.cs
+          dest: OrderServiceTests.cs
+      commands:
+        - >-
+          node -e "const fs=require('fs'); fs.mkdirSync('.eval-baseline',{recursive:true}); fs.copyFileSync('OrderServiceTests.cs','.eval-baseline/OrderServiceTests.cs');"
+    golden_patch:
+      path: references/zero-tests-add-adapter.patch
+    graders:
+      - type: file-contains
+        config:
+          path: TestProject.csproj
+          value: MSTest.TestAdapter
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const items=JSON.parse(require('child_process').execSync('dotnet msbuild TestProject.csproj -getItem:PackageReference',{encoding:'utf8'})).Items.PackageReference;
+              const version=id=>(items.find(i=>i.Identity===id)||{}).Version;
+              const adapter=version('MSTest.TestAdapter'), framework=version('MSTest.TestFramework');
+              if (!adapter || adapter!==framework) throw new Error('MSTest.TestAdapter '+adapter+' must match MSTest.TestFramework '+framework);
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              if (!fs.readFileSync('.eval-baseline/OrderServiceTests.cs').equals(fs.readFileSync('OrderServiceTests.cs'))) throw new Error('OrderServiceTests.cs changed');
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: dotnet test --verbosity minimal
+          expected_exit_code: 0
+          stdout_matches: '(?i)Passed:\s*7\b'
+          timeout: 4m
+      - type: prompt
+    rubric:
+      - Added the MSTest test adapter package reference to the existing test project at a version matching the other MSTest package
+      - Confirmed that the seven existing tests are now discovered and pass
+      - Handled the already-diagnosed wiring fix directly without derailing into test-platform detection, filter selection, or command-selection guidance the user did not ask for
+      - Left the test source unchanged and did not migrate frameworks or recreate the project

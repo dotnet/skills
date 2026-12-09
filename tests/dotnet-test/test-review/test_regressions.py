@@ -697,7 +697,64 @@ class GradingRegressions(FocusedFixtureTestCase):
                 self.assertIn(old, golden)
                 source.write_text(golden.replace(old, "def renamed_positive_check"), encoding="utf-8")
                 self.assertNotEqual(0, run_command(stimulus, root).returncode)
+            for state, old, new in (
+                ("removed import", "from shipping import parse_quantity, quote", "from shipping import quote"),
+                ("changed module setup", 'write_text("Tests were executed."', 'write_text("Changed."'),
+            ):
+                with self.subTest(stimulus=stimulus["name"], state=state):
+                    self.assertIn(old, golden)
+                    source.write_text(golden.replace(old, new), encoding="utf-8")
+                    self.assertNotEqual(0, run_command(stimulus, root).returncode)
+            with self.subTest(stimulus=stimulus["name"], state="added import and helper class"):
+                source.write_text(
+                    golden.replace("from shipping import parse_quantity, quote",
+                                   "from shipping import parse_quantity, quote\nfrom shipping import Quote")
+                    + "\n\nclass Helper:\n    expected = Quote(10, False)\n",
+                    encoding="utf-8",
+                )
+                result = run_command(stimulus, root)
+                self.assertEqual(0, result.returncode, result.stderr)
+            with self.subTest(stimulus=stimulus["name"], state="name added to existing import and helper method"):
+                class_line = "class ShippingTests(unittest.TestCase):\n"
+                self.assertIn(class_line, golden)
+                source.write_text(
+                    golden.replace("from shipping import parse_quantity, quote",
+                                   "from shipping import Quote, parse_quantity, quote")
+                    .replace(class_line, class_line + "    def helper(self):\n        return Quote(10, False)\n\n"),
+                    encoding="utf-8",
+                )
+                result = run_command(stimulus, root)
+                self.assertEqual(0, result.returncode, result.stderr)
+            with self.subTest(stimulus=stimulus["name"], state="added setUp fixture"):
+                source.write_text(
+                    golden.replace(class_line, class_line + "    def setUp(self):\n        pass\n\n"),
+                    encoding="utf-8",
+                )
+                self.assertNotEqual(0, run_command(stimulus, root).returncode)
+            with self.subTest(stimulus=stimulus["name"], state="original import binding renamed"):
+                source.write_text(
+                    golden.replace("from shipping import parse_quantity, quote",
+                                   "from shipping import parse_quantity as pq, quote"),
+                    encoding="utf-8",
+                )
+                self.assertNotEqual(0, run_command(stimulus, root).returncode)
+            with self.subTest(stimulus=stimulus["name"], state="added import shadowing a name"):
+                source.write_text(
+                    golden.replace("from shipping import parse_quantity, quote",
+                                   "from shipping import parse_quantity, quote\nfrom shipping import Quote as quote"),
+                    encoding="utf-8",
+                )
+                self.assertNotEqual(0, run_command(stimulus, root).returncode)
             source.write_text(golden, encoding="utf-8")
+            extra_module = root / "test_extra.py"
+            with self.subTest(stimulus=stimulus["name"], state="failing sibling test module"):
+                extra_module.write_text(
+                    "import unittest\n\n\nclass Extra(unittest.TestCase):\n"
+                    "    def test_fails(self):\n        self.fail('unrelated')\n",
+                    encoding="utf-8",
+                )
+                self.assertNotEqual(0, run_command(stimulus, root).returncode)
+            extra_module.unlink()
             production = root / "shipping.py"
             original = production.read_bytes()
             for changed in (

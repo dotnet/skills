@@ -187,14 +187,16 @@ stale historical judgment.
 > `dotnet-msbuild/build-perf-diagnostics`, and
 > `dotnet-test/dotnet-test-runner`, the native-agent sentinel
 > `dotnet-msbuild/agent.build-perf`, and the agentic-workflow sentinel
-> `agentic-workflows/build-failure-analysis`. This exercises the Vally baseline,
-> isolated, plugin, comparison, and adaptation path, the native custom-agent
-> adapter, and the workflow-prompt SDK lane without making infrastructure
-> validation depend on every unrelated eval in those plugins. Discovery fails
-> if any sentinel is unavailable. Valid version-only root manifest changes do
-> not run model evaluations; repository versioning and manifest checks
-> validate those mechanical edits. Skill, agent, test, and semantic manifest
-> changes keep their normal targeted plugin evaluation surface.
+> `agentic-workflows/build-failure-analysis`. The runner sentinel uses a fixed
+> list of at most 15 named stimuli, not the full runner eval. The sentinels
+> exercise the Vally baseline, isolated, plugin, comparison, and adaptation
+> path, the native custom-agent adapter, and the workflow-prompt SDK lane
+> without making infrastructure validation depend on unrelated evals in those
+> plugins. Discovery fails if any sentinel is unavailable. Valid version-only
+> root manifest changes do not run model evaluations. Repository versioning
+> and manifest checks validate those mechanical edits. Skill, agent, test,
+> and semantic manifest changes keep their normal targeted plugin evaluation
+> surface.
 
 > Current Vally runs use a version-checked SDK 1.0.11/1.0.13/1.0.14/1.0.15 startup guard. It waits for
 > filesystem-provider setup before sessions start and shares concurrent startup

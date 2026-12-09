@@ -483,6 +483,19 @@ class WorkflowTargetsTests(unittest.TestCase):
                 "plugins/dotnet-test/skills/dotnet-test-runner",
             },
         )
+        canary_entries = [entry for entry in entries if "canary_stimuli" in entry]
+        self.assertEqual(len(canary_entries), 2)
+        canary_stimuli = canary_entries[0]["canary_stimuli"]
+        runner_spec = (
+            REPO_ROOT / "tests" / "dotnet-test" / "dotnet-test-runner" / "eval.yaml"
+        )
+        runner_stimuli = yaml.safe_load(runner_spec.read_text(encoding="utf-8"))["stimuli"]
+        self.assertTrue(5 <= len(canary_stimuli) <= 15)
+        self.assertEqual(len(canary_stimuli), len(set(canary_stimuli)))
+        self.assertLess(set(canary_stimuli), {stimulus["name"] for stimulus in runner_stimuli})
+        for entry in canary_entries:
+            self.assertEqual(entry["skills_path"], "plugins/dotnet-test/skills/dotnet-test-runner")
+            self.assertEqual(entry["canary_stimuli"], canary_stimuli)
         agent_entries = [
             entry for entry in entries if entry["target_kind"] == "agent"
         ]
@@ -538,6 +551,25 @@ class WorkflowTargetsTests(unittest.TestCase):
             "workflow canary: agentic-workflows/build-failure-analysis",
             result.stdout,
         )
+
+        eval_path = self.root / "tests" / "dotnet-test" / "dotnet-test-runner" / "eval.yaml"
+        with eval_path.open("a", encoding="utf-8") as eval_spec:
+            eval_spec.write("# Skill eval change.\n")
+        head = self.commit_fixture("Change runner eval alongside infrastructure")
+        result = self.run_script(
+            "& .\\eng\\evaluation\\find-targets.ps1",
+            GATE_PR_NUMBER="1",
+            GATE_BASE_SHA=base,
+            GATE_HEAD_SHA=head,
+            EVAL_EVENT_NAME="workflow_dispatch",
+            INPUT_PLUGIN="",
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        entries = self.entries()
+        self.assertEqual(len(entries), 2)
+        for entry in entries:
+            self.assertEqual(entry["skills_path"], "plugins/dotnet-test/skills/dotnet-test-runner")
+            self.assertNotIn("canary_stimuli", entry)
 
     def test_version_only_change_has_no_model_targets(self):
         manifest = self.create_plugin_fixture()

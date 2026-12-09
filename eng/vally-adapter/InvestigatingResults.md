@@ -40,14 +40,18 @@ representative plugin: `dotnet/csharp-refactoring`,
 `dotnet-msbuild/build-perf-diagnostics`, and
 `dotnet-test/dotnet-test-runner`, the native-agent sentinel
 `dotnet-msbuild/agent.build-perf`, and the agentic-workflow sentinel
-`agentic-workflows/build-failure-analysis`. This exercises the Vally baseline,
-isolated, plugin, comparison, and adaptation path, the native custom-agent
-adapter, and the workflow-prompt SDK lane without making infrastructure
-validation depend on every unrelated eval in those plugins. Discovery fails if
-any sentinel is unavailable. Valid version-only root manifest changes do not
-run model evaluations; repository versioning and manifest checks validate
-those mechanical edits. Skill, agent, test, and semantic manifest changes
-still select their normal targeted plugin evaluation surface.
+`agentic-workflows/build-failure-analysis`. The runner sentinel uses a fixed
+list of at most 15 named stimuli from `eng/evaluation/find-targets.ps1` and
+fails if any name is missing or ambiguous. The full runner eval is unchanged
+for skill changes, scheduled runs, and manual skill evaluations. Together, the
+sentinels exercise the Vally baseline, isolated, plugin, comparison, and
+adaptation path, the native custom-agent adapter, and the workflow-prompt SDK
+lane without making infrastructure validation depend on unrelated evals in
+those plugins. Discovery fails if any sentinel is unavailable. Valid
+version-only root manifest changes do not run model evaluations; repository
+versioning and manifest checks validate those mechanical edits. Skill, agent,
+test, and semantic manifest changes still select their normal targeted plugin
+evaluation surface.
 
 The native agent parser stages `stimuli[].environment.files`, not a shared
 suite-level `environment.files` block. Declare required authentication helpers
