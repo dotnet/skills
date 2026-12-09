@@ -318,20 +318,23 @@ xUnit v2 has no equivalent of `TestContext.Current.CancellationToken` -- skip th
 Delete `xunit.runner.json` after porting the settings that affect behavior. Two settings control different scopes and must be translated independently:
 
 - `parallelizeAssembly` controls whether the runner overlaps **different test assemblies**. It never changes scheduling inside an assembly, so it never decides whether `[assembly: Parallelize]` is emitted.
-- `parallelizeTestCollections` (plus `maxParallelThreads`) controls concurrency **inside** the assembly. This alone decides `[assembly: Parallelize]`.
+- `parallelizeTestCollections` (plus `maxParallelThreads`) controls concurrency **inside** the assembly. For each omitted JSON setting, first use the corresponding assembly-level `[CollectionBehavior]` policy when present; otherwise use the xUnit runner default. In particular, omitted `parallelizeTestCollections` is not equivalent to explicitly enabling it when `[CollectionBehavior(DisableTestParallelization = true)]` is present. Resolve the effective enablement and thread limit before deciding whether to emit `[assembly: Parallelize]` and what `Workers` value to use.
 
 | xUnit setting | MSTest equivalent |
 |---|---|
 | `"parallelizeAssembly": false` | Cross-assembly, runner-level. Preserve it where the repository's test invocation is configured: MTP `dotnet test` (.NET 10+ SDK MTP mode) `--max-parallel-test-modules 1`; VSTest `.runsettings` `<RunConfiguration><MaxCpuCount>1</MaxCpuCount></RunConfiguration>` (`vstest.console` / `dotnet test` over multiple test DLLs). If the invocation has no equivalent (for example, a single MTP executable or MSBuild-driven solution runs), report the gap. Either way, leave in-assembly scheduling to `parallelizeTestCollections` |
-| `"parallelizeAssembly": true` | Cross-assembly; usually already the runner's default. Do not add `[assembly: Parallelize]` for this setting alone |
-| `"parallelizeTestCollections": true` (or omitted, the xUnit default) | `[assembly: Parallelize(Workers = 0, Scope = ExecutionScope.ClassLevel)]` (apply `maxParallelThreads` to `Workers` when set) -- even when `parallelizeAssembly` is `false` |
-| `"parallelizeTestCollections": false` | MSTest's serial default; omit `[assembly: Parallelize]` |
-| `"maxParallelThreads": N` | `[assembly: Parallelize(Workers = N, Scope = ExecutionScope.ClassLevel)]` (unless `parallelizeTestCollections` is `false`) |
-
-Example: `{ "parallelizeAssembly": false, "parallelizeTestCollections": true }` becomes `[assembly: Parallelize(Workers = 0, Scope = ExecutionScope.ClassLevel)]` **plus** a runner-level setting (or reported gap) that keeps assemblies from overlapping. Do not collapse it into a fully serial assembly.
+| `"parallelizeAssembly": true` | Cross-assembly. Explicitly preserve parallel module execution at the runner/invocation level; do not assume VSTest's default (`MaxCpuCount=1`) enables it. For VSTest, set `.runsettings` `<RunConfiguration><MaxCpuCount>0</MaxCpuCount></RunConfiguration>` (`0` uses the available processors); for MTP, set `--max-parallel-test-modules` to the intended parallel module limit (its default is `Environment.ProcessorCount`). If the invocation has no equivalent, report the gap. Do not add `[assembly: Parallelize]` for this setting alone |
+| Effective `"parallelizeTestCollections": true` | `[assembly: Parallelize(Workers = 0, Scope = ExecutionScope.ClassLevel)]` (use the effective `maxParallelThreads` value for `Workers` when set) -- even when `parallelizeAssembly` is `false` |
+| Effective `"parallelizeTestCollections": false` | MSTest's serial default; omit `[assembly: Parallelize]` |
+| Omitted `"parallelizeTestCollections"` / `"maxParallelThreads"` | Resolve each omitted setting from assembly-level `[CollectionBehavior]` first, then xUnit defaults. Apply the resulting enablement and thread limit using the rows above; do not assume omitted `parallelizeTestCollections` means `true` or omitted `maxParallelThreads` means `Workers = 0` when the assembly policy specifies otherwise |
+| Effective `"maxParallelThreads": N` | `[assembly: Parallelize(Workers = N, Scope = ExecutionScope.ClassLevel)]` (unless effective `parallelizeTestCollections` is `false`) |
 | `"diagnosticMessages": true` | Use diagnostic CLI output or `.runsettings` verbosity |
 | `"longRunningTestSeconds": N` | `[Timeout(N * 1000)]` on affected tests |
 | `"methodDisplay"` / `"preEnumerateTheories"` / `"appDomain"` | No direct equivalent; document the behavior change |
+
+Example: `{ "parallelizeAssembly": false, "parallelizeTestCollections": true }` becomes `[assembly: Parallelize(Workers = 0, Scope = ExecutionScope.ClassLevel)]` **plus** a runner-level setting (or reported gap) that keeps assemblies from overlapping. Do not collapse it into a fully serial assembly.
+
+If `[assembly: CollectionBehavior(DisableTestParallelization = true)]` is present and the JSON contains only `{ "parallelizeAssembly": false }`, omit `[assembly: Parallelize]`; the omitted collection setting inherits the assembly policy, not xUnit's parallel default.
 
 ## 8. Assembly-level attributes
 
