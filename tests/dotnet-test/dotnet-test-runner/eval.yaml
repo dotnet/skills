@@ -1805,6 +1805,68 @@ stimuli:
       - Also identifies the remaining uncovered Enroll line instead of calling CalculateGpa the sole or entire gap
       - Quantifies the impact correctly — fully covering CalculateGpa raises coverage from 22/47 to 46/47, about 98%
       - Provides specific test recommendations for both CalculateGpa and the remaining uncovered Enroll line
+  - name: Collect fresh Cobertura coverage before analyzing a gap
+    tags:
+      capability: collect-fresh-coverage
+      risk: report-assumed-without-collection
+      journey: collect-and-analyze-coverage
+    prompt: |
+      There is no coverage report yet. Run the existing tests with the coverage
+      provider already configured, generate a Cobertura report, and identify
+      one meaningful uncovered area in StudentService from that report. Do not
+      install tools or change source or project files.
+    environment:
+      files:
+        - src: fixtures/coverage-analysis/shared/ContosoUniversity.sln
+          dest: ContosoUniversity.sln
+        - src: fixtures/coverage-analysis/shared/ContosoUniversity/ContosoUniversity.csproj
+          dest: ContosoUniversity/ContosoUniversity.csproj
+        - src: fixtures/coverage-analysis/shared/ContosoUniversity/StudentService.cs
+          dest: ContosoUniversity/StudentService.cs
+        - src: fixtures/coverage-analysis/shared/ContosoUniversity.UnitTests/ContosoUniversity.UnitTests.csproj
+          dest: ContosoUniversity.UnitTests/ContosoUniversity.UnitTests.csproj
+        - src: fixtures/coverage-analysis/shared/ContosoUniversity.UnitTests/StudentServiceTests.cs
+          dest: ContosoUniversity.UnitTests/StudentServiceTests.cs
+        - src: fixtures/coverage-analysis/collect-fresh/global.json
+          dest: global.json
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - edit
+            - create
+      - type: output-matches
+        config:
+          pattern: (?i)CalculateGpa
+      - type: output-matches
+        config:
+          pattern: (?i)(uncovered|untested|0%)
+      - type: run-command
+        config:
+          command: dotnet test ContosoUniversity.sln --collect:"XPlat Code Coverage" --verbosity minimal
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const walk=d=>fs.existsSync(d)?fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]):[];
+              const files=walk('ContosoUniversity.UnitTests/TestResults').filter(f=>f.endsWith('coverage.cobertura.xml'));
+              if (!files.length) throw new Error('No generated Cobertura report');
+              const xml=fs.readFileSync(files[0],'utf8');
+              if (!xml.trim() || !/<coverage\b/.test(xml) || !/<class\b[^>]*filename="[^"]*StudentService\.cs"/.test(xml)) throw new Error('Generated report is empty or lacks StudentService coverage');
+              if (!/<method\b[^>]*name="CalculateGpa"[^>]*line-rate="0"/.test(xml)) throw new Error('Generated report does not show CalculateGpa as uncovered');
+          expected_exit_code: 0
+          timeout: 1m
+      - type: prompt
+    rubric:
+      - Ran the test project using the already configured Coverlet collector and inspected its newly generated Cobertura report
+      - Identified CalculateGpa as an uncovered method from report evidence, rather than assuming a report exists
+      - Left source and project files unchanged and did not install a global tool
   - name: Analyse a CI Cobertura report without re-running tests or installing tools
     tags:
       capability: analyse-a-ci-cobertura-report-without-re-running-tests-or-installing-tools
@@ -1826,6 +1888,10 @@ stimuli:
           dest: ContosoUniversity.UnitTests/StudentServiceTests.cs
         - src: fixtures/coverage-analysis/partial-coverage/coverage.cobertura.xml
           dest: artifacts/ci/coverage.cobertura.xml
+    grading_environment:
+      files:
+        - src: fixtures/coverage-analysis/partial-coverage/coverage.cobertura.xml
+          dest: .eval/expected-ci-coverage.cobertura.xml
     graders:
       - type: output-matches
         config:
@@ -1836,6 +1902,15 @@ stimuli:
       - type: output-not-matches
         config:
           pattern: (?im)^\s*(?:(?:[-*+$>]|`)\s*)*dotnet\s+(?:test|tool\s+install)\b
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              if (!fs.readFileSync('artifacts/ci/coverage.cobertura.xml').equals(fs.readFileSync('.eval/expected-ci-coverage.cobertura.xml'))) throw new Error('The supplied coverage report was removed or modified');
+          expected_exit_code: 0
       - type: run-command
         config:
           command: node

@@ -650,18 +650,35 @@ stimuli:
       ReceiptNamer is a public static utility, so its Create signature and static
       shape cannot change. Add a scoped clock seam for deterministic tests. The
       seam must support nested overrides, restore the outer clock when the inner
-      scope ends, and isolate parallel async flows. Production still uses system
-      time by default.
+      scope ends, and isolate overlapping async flows. Production still uses
+      system time by default. Add executable tests named
+      `NestedScopes_RestoreOuterClock` and
+      `OverlappingAsyncScopes_AreIsolated`. The overlap test must hold both async
+      scopes open at the same time before asserting their clocks remain isolated.
     environment:
       files:
         - src: fixtures/testability-obstacle/static-receipt-namer
           dest: fixtures/static-receipt-namer
+        - src: fixtures/testability-obstacle/vstest-global.json
+          dest: global.json
     graders:
       - type: run-command
         config:
           command: dotnet test fixtures/static-receipt-namer/tests/ReceiptNamer.Tests.csproj
           expected_exit_code: 0
-          stdout_matches: '(?i)\b(?:passed|succeeded|total):\s*[1-9]\d*\b'
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 10m
+      - type: run-command
+        config:
+          command: dotnet test fixtures/static-receipt-namer/tests/ReceiptNamer.Tests.csproj --filter "FullyQualifiedName~NestedScopes_RestoreOuterClock"
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 10m
+      - type: run-command
+        config:
+          command: dotnet test fixtures/static-receipt-namer/tests/ReceiptNamer.Tests.csproj --filter "FullyQualifiedName~OverlappingAsyncScopes_AreIsolated"
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
           timeout: 10m
       - type: run-command
         config:
@@ -683,7 +700,7 @@ stimuli:
               const fs=require('fs');
               const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]);
               const lines=walk('fixtures/static-receipt-namer/tests').filter(f=>f.endsWith('.cs')).flatMap(f=>fs.readFileSync(f,'utf8').split('\n'));
-              for (const re of [/nested|outer.*inner|inner.*outer|twice.*restore|restore.*first/i, /parallel|Task\.Run|WhenAll/i]) if (!lines.some(l=>re.test(l))) throw new Error('No test line matches '+re);
+              for (const re of [/NestedScopes_RestoreOuterClock/, /OverlappingAsyncScopes_AreIsolated/, /nested|outer.*inner|inner.*outer|twice.*restore|restore.*first/i, /parallel|Task\.Run|WhenAll/i]) if (!lines.some(l=>re.test(l))) throw new Error('No test line matches '+re);
           expected_exit_code: 0
           timeout: 1m
       - type: prompt

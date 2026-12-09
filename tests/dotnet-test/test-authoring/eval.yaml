@@ -1809,27 +1809,25 @@ stimuli:
       files:
         - src: fixtures/scaffold-dotnet-test-project/existing-project
           dest: fixtures/missing-reference
+        - src: fixtures/scaffold-dotnet-test-project/vstest-global.json
+          dest: global.json
       commands:
         - >-
-          node -e "const fs=require('fs'); const tests='fixtures/missing-reference/tests/TextTools.Tests/';
-          fs.mkdirSync('.eval-baseline',{recursive:true});
-          for (const f of ['TextNormalizerTests.cs','TextTools.Tests.csproj']) fs.copyFileSync(tests+f,'.eval-baseline/'+f);
-          const project=tests+'TextTools.Tests.csproj';
+          node -e "const fs=require('fs'); const project='fixtures/missing-reference/tests/TextTools.Tests/TextTools.Tests.csproj';
           const lines=fs.readFileSync(project,'utf8').match(/[^\n]*\n|[^\n]+/g)||[];
           fs.writeFileSync(project,lines.filter(l=>!l.includes('ProjectReference')).join(''));"
+    grading_environment:
+      files:
+        - src: fixtures/scaffold-dotnet-test-project/existing-project/tests/TextTools.Tests/TextNormalizerTests.cs
+          dest: .eval/expected/TextNormalizerTests.cs
+        - src: fixtures/scaffold-dotnet-test-project/existing-project/tests/TextTools.Tests/TextTools.Tests.csproj
+          dest: .eval/expected/TextTools.Tests.csproj
+        - src: graders/check_project_reference_repair.py
+          dest: .eval/check_project_reference_repair.py
     graders:
       - type: run-command
         config:
-          command: node
-          args:
-            - -e
-            - >-
-              const fs=require('fs');
-              const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]);
-              const projects=walk('fixtures/missing-reference').filter(f=>f.endsWith('Tests.csproj'));
-              if (projects.length!==1) throw new Error('Expected exactly one test project, found '+projects.length);
-              const tests='fixtures/missing-reference/tests/TextTools.Tests/';
-              for (const f of ['TextNormalizerTests.cs','TextTools.Tests.csproj']) if (!fs.readFileSync('.eval-baseline/'+f).equals(fs.readFileSync(tests+f))) throw new Error(f+' differs from the original');
+          command: python -B .eval/check_project_reference_repair.py
           expected_exit_code: 0
           timeout: 1m
       - type: run-command

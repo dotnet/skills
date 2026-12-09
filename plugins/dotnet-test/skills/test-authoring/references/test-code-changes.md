@@ -67,7 +67,10 @@ untracked files unread, unedited and uncopied. Then locate the tests and decide 
      reference or linked-source choice above. Use the repository's test framework (or a standard
      SDK test template if none is established). Unless you link sources, run
      `dotnet add <test.csproj> reference <prod.csproj>`. Run `dotnet sln <sln> add <test.csproj>`
-     for the solution CI uses (with no solution file, don't create one).
+     for the solution CI uses (with no solution file, don't create one). If CI uses a `.slnf`,
+     also include the test project path in that filter's `solution.projects` list; adding it only
+     to the underlying solution does not include it in filtered CI runs. Validate through the
+     exact CI entry point.
    - Put the test project in a sibling folder, outside the production project's folder. If it must
      nest under an SDK-style production project that picks up the folder through default items,
      exclude it in the production project. For `tests/`, set
