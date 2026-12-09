@@ -1,5 +1,16 @@
 # Investigating Evaluation Results
 
+The manual `candidate-pilot` matrix profile pairs `gpt-6-luna`,
+`gpt-6.1-sol`, `claude-sonnet-5.5`, and `mai-code-2-flash` with
+`gpt-5.6-luna`, `gpt-5.6-sol`, `claude-sonnet-5`, and `mai-code-1.1-flash`.
+GPT executors retain `claude-haiku-4.5` as judge; Claude and MAI executors
+retain `gpt-6.1-terra`.
+Select one plugin per dispatch and use the same immutable branch revision
+for all paired runs. This profile does not change scheduled model selection.
+Model availability must pass the runner's token preflight before results
+can support a comparison. Retain failed attempts and partial artifacts;
+an unavailable model is not a skill-quality result.
+
 > **⚠️ Skill evaluations run on Vally; custom-agent evaluations use this runner
 > as an execution lane.** The CI pipeline adapts native agent results through
 > `eng/vally-adapter/adapt-agent-results.mjs` before publishing them, so use

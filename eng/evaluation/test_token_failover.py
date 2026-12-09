@@ -846,6 +846,15 @@ class TokenFailoverTests(unittest.TestCase):
             ("schedule", "", "", "0 7 * * 4", ["gpt-5.6-sol"]),
             ("issue_comment", "/evaluate --sol", "", "", ["gpt-5.6-sol"]),
             ("workflow_dispatch", "", "sol", "", ["gpt-5.6-sol"]),
+            ("workflow_dispatch", "", "candidate-pilot", "", [
+                "gpt-5.6-luna", "gpt-6-luna", "gpt-5.6-sol", "gpt-6.1-sol",
+                "claude-sonnet-5", "claude-sonnet-5.5",
+                "mai-code-1.1-flash", "mai-code-2-flash",
+            ]),
+            ("schedule", "", "candidate-pilot", "0 7 * * 4", ["gpt-5.6-sol"]),
+            ("issue_comment", "/evaluate --candidate-pilot", "", "", [
+                "claude-sonnet-5", "gpt-5.6-luna",
+            ]),
         ]
         for event, body, profile, schedule, models in cases:
             with self.subTest(event=event, profile=profile, schedule=schedule):
