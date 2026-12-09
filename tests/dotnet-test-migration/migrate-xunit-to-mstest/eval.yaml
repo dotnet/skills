@@ -462,6 +462,17 @@ stimuli:
           expected_exit_code: 0
           stdout_matches: 'Passed!.*Passed:\s+1\b.*Total:\s+1\b'
           timeout: 3m
+      - type: run-command
+        config:
+          command: >-
+            python3 -c "import pathlib,re;
+            root=pathlib.Path('.');
+            source=(root/'SlowTests.cs').read_text(encoding='utf-8');
+            assert re.search(r'Task\.Delay\s*\(\s*TimeSpan\.FromSeconds\s*\(\s*3(?:\.0+)?\s*\)\s*\)', source), 'original three-second delayed workload missing';
+            files=[p for p in root.rglob('*') if p.is_file() and p.suffix.lower() in {'.cs','.csproj','.props','.targets','.runsettings','.settings','.config','.json','.yml','.yaml'} and not {'bin','obj','.git'}.intersection(p.parts)];
+            patterns=[re.compile(r'\[[^\]\r\n]*\bTimeout\s*\(', re.I), re.compile(r'\b(?:VSTest)?(?:Test|Run|Session|HangDump|BlameHang)[-_ ]?(?:Timeout|Deadline)\b', re.I), re.compile(r'\x22timeout\x22\s*:\s*\{[^}]*\x22test\x22\s*:', re.I|re.S), re.compile(r'\btimeout\s*\.\s*test\b', re.I), re.compile(r'--(?:blame-hang(?:-dump)?-timeout|hangdump-timeout|test-timeout|test-session-timeout|timeout)(?:\s|=|\x22|$)', re.I)];
+            violations=[f'{p}: {pattern.pattern}' for p in files for pattern in patterns if pattern.search(p.read_text(encoding='utf-8', errors='ignore'))];
+            assert not violations, 'failure deadline detected: ' + '; '.join(violations)"
       - type: prompt
     rubric:
       - Keeps the original delayed test and its passing result after migration; does not shorten the delay or impose a failure deadline.
