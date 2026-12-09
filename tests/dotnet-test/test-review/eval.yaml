@@ -1701,9 +1701,9 @@ stimuli:
           dest: .eval/authenticated_artifacts.py
         - src: graders/check_test_change.py
           dest: .eval/check_test_change.py
-        - src: fixtures/focused-mutations/shipping.py
+        - src: graders/fixtures/shipping.before
           dest: .eval/shipping.before
-        - src: fixtures/focused-mutations/test_shipping.py
+        - src: graders/fixtures/test_shipping.before
           dest: .eval/test_shipping.before
     golden_patch:
       path: references/shipping-generate-express-test.patch
