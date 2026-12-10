@@ -52,7 +52,7 @@ Apply these before the mechanical mapping:
 | No xUnit package, namespace, attribute, or fixture remains | Stop. Make no file changes, report that migration is unnecessary, and run the existing `dotnet test` command once to prove the already-MSTest project is healthy. |
 | Source uses VSTest | Keep the existing VSTest property/configuration. Prefer retaining and updating a source project's explicit `Microsoft.NET.Test.Sdk` pin; a repository that intentionally relies on the MSTest metapackage's transitive dependency may keep that convention. Do not introduce MTP properties. |
 | Source uses MTP | Replace xUnit-specific MTP selection with MSTest MTP configuration. Prefer `MSTest.Sdk`; with the metapackage, set `EnableMSTestRunner=true` and `OutputType=Exe`. Preserve native-versus-bridged command integration, and do not add `<UseVSTest>true</UseVSTest>` or other VSTest-only configuration. |
-| Source relies on xUnit's default parallelization | Add `[assembly: Parallelize(Workers = 0, Scope = ExecutionScope.ClassLevel)]` to a compiled `.cs` file when the current project has at least two independently runnable test classes. In a one-class project with no explicit parallel setting, omit it because class-level concurrency is not observable. Translate explicit `CollectionBehavior` or `xunit.runner.json` settings regardless of current class count. Before reporting completion, read the changed file back and name it in the result. |
+| Source relies on xUnit's default parallelization | Add `[assembly: Parallelize(Workers = 0, Scope = ExecutionScope.ClassLevel)]` to a compiled `.cs` file when the current project has at least two independently runnable test classes. In a one-class project with no explicit parallel setting, omit it because class-level concurrency is not observable. Resolve explicit runner and assembly policy (`CollectionBehavior` or v3 4.0+ `Parallelization`) before using defaults, regardless of class count. Handle `parallelizeAssembly` separately: preserve it at the runner or invocation level only if that respects the other modules' scheduling, or report the gap. Before reporting completion, read the changed file back and name it in the result. |
 
 For detailed mappings and examples, search [`references/mapping-cheatsheet.md`](references/mapping-cheatsheet.md) for constructs actually present in the project and read only the matching sections. Do not load or reproduce the whole reference.
 
@@ -83,7 +83,7 @@ Use an existing CI/test result as the parity baseline when available. Run a new 
    - `IClassFixture`, `ICollectionFixture`, `CollectionDefinition`, custom `FactAttribute`/`TheoryAttribute`/`DataAttribute`
    - `Assert.Throws`, `ThrowsAny`, `IsType`, `Record.Exception`, event assertions
    - `ITestOutputHelper`, `TestContext.Current`, `IAsyncLifetime`
-   - `CollectionBehavior`, `xunit.runner.json`, shared static or external state
+   - `CollectionBehavior`, `Parallelization`, `xunit.runner.json`, shared static or external state
 
 ### 2. Replace packages without switching runners
 
@@ -153,7 +153,7 @@ xUnit runs classes in parallel by default; MSTest runs them serially. When the c
 [assembly: Parallelize(Workers = 0, Scope = ExecutionScope.ClassLevel)]
 ```
 
-For a one-class project with no explicit xUnit parallel setting, do not add an assembly policy: there is no class-level concurrency to preserve. Always translate explicit `CollectionBehavior` or `xunit.runner.json` settings. Never use `ExecutionScope.MethodLevel` to emulate xUnit. Before applying a fixture-scope or parallelization decision, state what the source shared or serialized and how the target preserves it.
+For a one-class project with no explicit xUnit parallel setting, do not add an assembly policy: there is no class-level concurrency to preserve. Use Section 7 of the mapping cheatsheet for explicit scheduling settings. Never use `ExecutionScope.MethodLevel` to emulate collection mode, or claim it exactly matches xUnit v3 4.0+ `all` mode. Before applying a fixture-scope or parallelization decision, state what the source shared or serialized and how the target preserves it.
 
 ### 6. Verify parity
 
