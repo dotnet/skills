@@ -60,7 +60,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/test-review
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: output-matches
         config:
@@ -159,7 +159,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/test-review
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: output-matches
         config:
@@ -242,7 +242,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/test-review
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: output-matches
         config:
@@ -328,7 +328,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/test-review
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: output-matches
         config:
@@ -372,7 +372,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/test-review
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: output-matches
         config:
@@ -422,7 +422,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/test-review
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: output-matches
         config:
@@ -518,7 +518,7 @@ stimuli:
         - src: ../test-review/fixtures/predictable-output/RecordTests.cs
           dest: RecordTests.cs
       skills:
-        - ../../plugins/dotnet-test/skills/test-review
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: tool-calls
         config:

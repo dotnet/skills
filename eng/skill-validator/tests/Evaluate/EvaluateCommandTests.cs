@@ -630,7 +630,9 @@ public class EvaluateCommandTests
     }
 
     [TestMethod]
-    public async Task ResolveAdditionalSkillsAcceptsTrackedStyleCrossPluginPath()
+    [DataRow("../../plugins/shared/skills/helper")]
+    [DataRow("../../../plugins/shared/skills/helper")]
+    public async Task ResolveAdditionalSkillsResolvesLegacyAndEvalRelativeCrossPluginPaths(string reference)
     {
         var repoRoot = Path.Combine(Path.GetTempPath(), $"skill-deps-{Guid.NewGuid():N}");
         var targetPlugin = Path.Combine(repoRoot, "plugins", "target");
@@ -660,9 +662,9 @@ public class EvaluateCommandTests
             File.WriteAllText(evalPath, "stimuli: []");
 
             var skills = await EvaluateCommand.ResolveAdditionalSkills(
-                ["../../plugins/shared/skills/helper"], targetPlugin, evalPath);
+                [reference], targetPlugin, evalPath);
 
-            Assert.AreEqual("helper", Assert.ContainsSingle(skills!).Name);
+            Assert.AreEqual(dependency, Assert.ContainsSingle(skills!).Path);
         }
         finally
         {
@@ -773,7 +775,7 @@ public class EvaluateCommandTests
                 EvaluateCommand.ResolveAdditionalSkills(
                     ["../../plugins/demo/skills/missing"], pluginRoot, evalPath));
             Assert.Contains("path '../../plugins/demo/skills/missing'", pathError.Message);
-            Assert.Contains("../../plugins/<plugin>/skills/<skill>", pathError.Message);
+            Assert.Contains("../../../plugins/<plugin>/skills/<skill>", pathError.Message);
         }
         finally
         {

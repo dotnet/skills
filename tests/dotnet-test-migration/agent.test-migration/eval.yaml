@@ -19,10 +19,10 @@ stimuli:
         - src: fixtures/mstest-v2-vstest/OrderServiceTests.cs
           dest: OrderTests/OrderServiceTests.cs
       skills:
-        - ../../plugins/dotnet-test/skills/dotnet-test-runner
-        - ../../plugins/dotnet-test-migration/skills/migrate-mstest-v1v2-to-v3
-        - ../../plugins/dotnet-test-migration/skills/migrate-mstest-v3-to-v4
-        - ../../plugins/dotnet-test-migration/skills/migrate-vstest-to-mtp
+        - ../../../plugins/dotnet-test/skills/dotnet-test-runner
+        - ../../../plugins/dotnet-test-migration/skills/migrate-mstest-v1v2-to-v3
+        - ../../../plugins/dotnet-test-migration/skills/migrate-mstest-v3-to-v4
+        - ../../../plugins/dotnet-test-migration/skills/migrate-vstest-to-mtp
     graders:
       - type: output-matches
         config:
@@ -59,8 +59,8 @@ stimuli:
         - src: fixtures/xunit-v2/CalculatorTests.cs
           dest: CalcTests/CalculatorTests.cs
       skills:
-        - ../../plugins/dotnet-test/skills/dotnet-test-runner
-        - ../../plugins/dotnet-test-migration/skills/migrate-xunit-to-xunit-v3
+        - ../../../plugins/dotnet-test/skills/dotnet-test-runner
+        - ../../../plugins/dotnet-test-migration/skills/migrate-xunit-to-xunit-v3
     graders:
       - type: output-matches
         config:
@@ -93,7 +93,7 @@ stimuli:
         - src: fixtures/mstest-v2-vstest/OrderServiceTests.cs
           dest: OrderTests/OrderServiceTests.cs
       skills:
-        - ../../plugins/dotnet-test-migration/skills/migrate-mstest-v1v2-to-v3
+        - ../../../plugins/dotnet-test-migration/skills/migrate-mstest-v1v2-to-v3
     graders:
       - type: file-contains
         config:
@@ -126,8 +126,8 @@ stimuli:
         - src: fixtures/xunit-v2/CalculatorTests.cs
           dest: CalcTests/CalculatorTests.cs
       skills:
-        - ../../plugins/dotnet-test/skills/dotnet-test-runner
-        - ../../plugins/dotnet-test-migration/skills/migrate-xunit-to-xunit-v3
+        - ../../../plugins/dotnet-test/skills/dotnet-test-runner
+        - ../../../plugins/dotnet-test-migration/skills/migrate-xunit-to-xunit-v3
     graders:
       - type: file-contains
         config:
@@ -165,10 +165,10 @@ stimuli:
         - src: fixtures/mstest-v2-vstest/OrderServiceTests.cs
           dest: OrderTests/OrderServiceTests.cs
       skills:
-        - ../../plugins/dotnet-test/skills/dotnet-test-runner
-        - ../../plugins/dotnet-test-migration/skills/migrate-mstest-v1v2-to-v3
-        - ../../plugins/dotnet-test-migration/skills/migrate-mstest-v3-to-v4
-        - ../../plugins/dotnet-test-migration/skills/migrate-vstest-to-mtp
+        - ../../../plugins/dotnet-test/skills/dotnet-test-runner
+        - ../../../plugins/dotnet-test-migration/skills/migrate-mstest-v1v2-to-v3
+        - ../../../plugins/dotnet-test-migration/skills/migrate-mstest-v3-to-v4
+        - ../../../plugins/dotnet-test-migration/skills/migrate-vstest-to-mtp
     graders:
       - type: output-matches
         config:

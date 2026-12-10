@@ -25,7 +25,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot FullPipeline
       skills:
-        - ../../plugins/dotnet-test/skills/dotnet-testability
+        - ../../../plugins/dotnet-test/skills/dotnet-testability
     graders:
       - type: output-matches
         config:
@@ -107,7 +107,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot FullPipeline
       skills:
-        - ../../plugins/dotnet-test/skills/dotnet-testability
+        - ../../../plugins/dotnet-test/skills/dotnet-testability
     graders:
       - type: file-contains
         config:
@@ -175,8 +175,8 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot FullPipeline
       skills:
-        - ../../plugins/dotnet-test/skills/dotnet-testability
-        - ../../plugins/dotnet-test/skills/test-authoring
+        - ../../../plugins/dotnet-test/skills/dotnet-testability
+        - ../../../plugins/dotnet-test/skills/test-authoring
     graders:
       - type: file-contains
         config:
@@ -245,7 +245,7 @@ stimuli:
         - src: ./fixtures/full-pipeline
           dest: FullPipeline
       skills:
-        - ../../plugins/dotnet-test/skills/dotnet-testability
+        - ../../../plugins/dotnet-test/skills/dotnet-testability
     graders:
       - type: output-matches
         config:
@@ -290,7 +290,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot FullPipeline
       skills:
-        - ../../plugins/dotnet-test/skills/dotnet-testability
+        - ../../../plugins/dotnet-test/skills/dotnet-testability
     graders:
       - type: output-matches
         config:
@@ -356,7 +356,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot ManualClock
       skills:
-        - ../../plugins/dotnet-test/skills/dotnet-testability
+        - ../../../plugins/dotnet-test/skills/dotnet-testability
     graders:
       - type: file-contains
         config:
@@ -422,7 +422,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot InjectedClock
       skills:
-        - ../../plugins/dotnet-test/skills/dotnet-testability
+        - ../../../plugins/dotnet-test/skills/dotnet-testability
     graders:
       - type: output-matches
         config:
@@ -472,7 +472,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot MissingStore
       skills:
-        - ../../plugins/dotnet-test/skills/dotnet-testability
+        - ../../../plugins/dotnet-test/skills/dotnet-testability
     graders:
       - type: output-matches
         config:

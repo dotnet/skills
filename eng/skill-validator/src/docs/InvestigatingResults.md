@@ -241,9 +241,10 @@ stale historical judgment.
 > and semantic manifest changes keep their normal targeted plugin evaluation
 > surface.
 
-> Current Vally runs use a version-checked SDK 1.0.11/1.0.13/1.0.14/1.0.15 startup guard. It waits for
-> filesystem-provider setup before sessions start and shares concurrent startup
-> calls. Session-provider errors are harness failures, not skill-quality verdicts.
+> Current Vally runs use a version-checked SDK startup guard. On older supported
+> versions it waits for filesystem-provider setup before sessions start and shares
+> concurrent startup calls. SDK 1.0.29 and 1.0.34 handle both natively.
+> Session-provider errors are harness failures, not skill-quality verdicts.
 > This does not change the historical result schema documented below.
 
 > **Vally schema:** Vally adapter results use an independently owned and

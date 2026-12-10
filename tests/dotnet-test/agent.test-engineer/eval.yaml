@@ -41,8 +41,8 @@ stimuli:
         - python3 .eval/check_production.py snapshot fixtures/python-multimodule/analytics fixtures/python-multimodule/textkit
         - python3 .eval/check_python_tests.py snapshot fixtures/python-multimodule
       skills:
-        - ../../plugins/dotnet-test/skills/test-authoring
-        - ../../plugins/dotnet-test/skills/test-review
+        - ../../../plugins/dotnet-test/skills/test-authoring
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: run-command
         config:
@@ -111,8 +111,8 @@ stimuli:
         - python3 .eval/check_production.py snapshot fixtures/classic-mstest/src
         - python3 .eval/check_classic_preservation.py snapshot fixtures/classic-mstest
       skills:
-        - ../../plugins/dotnet-test/skills/test-authoring
-        - ../../plugins/dotnet-test/skills/test-review
+        - ../../../plugins/dotnet-test/skills/test-authoring
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: run-command
         config:
@@ -204,8 +204,8 @@ stimuli:
         - git init -q
         - python3 .eval/check_production.py snapshot fixtures/go-multipackage/money fixtures/go-multipackage/shipping fixtures/go-multipackage/order
       skills:
-        - ../../plugins/dotnet-test/skills/test-authoring
-        - ../../plugins/dotnet-test/skills/test-review
+        - ../../../plugins/dotnet-test/skills/test-authoring
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: run-command
         config:
@@ -272,8 +272,8 @@ stimuli:
         - python3 .eval/check_production.py snapshot fixtures/typescript-vitest-cart/src
         - python3 .eval/check_cart_tests.py snapshot fixtures/typescript-vitest-cart .eval/cart-baseline.json
       skills:
-        - ../../plugins/dotnet-test/skills/test-authoring
-        - ../../plugins/dotnet-test/skills/test-review
+        - ../../../plugins/dotnet-test/skills/test-authoring
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: run-command
         config:
@@ -324,8 +324,8 @@ stimuli:
         - git init -q
         - python3 .eval/check_xunit_tests.py snapshot fixtures/sdk-xunit-orders .eval/xunit-baseline.json
       skills:
-        - ../../plugins/dotnet-test/skills/test-authoring
-        - ../../plugins/dotnet-test/skills/test-review
+        - ../../../plugins/dotnet-test/skills/test-authoring
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: run-command
         config:
@@ -376,8 +376,8 @@ stimuli:
         - python .eval/check_production.py snapshot fixtures/python-multimodule/analytics fixtures/python-multimodule/textkit
         - python .eval/check_python_tests.py snapshot fixtures/python-multimodule
       skills:
-        - ../../plugins/dotnet-test/skills/test-authoring
-        - ../../plugins/dotnet-test/skills/test-review
+        - ../../../plugins/dotnet-test/skills/test-authoring
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: file-exists
         config:
@@ -486,8 +486,8 @@ stimuli:
       commands:
         - python3 -m pip install --quiet pytest==8.3.5
       skills:
-        - ../../plugins/dotnet-test/skills/test-authoring
-        - ../../plugins/dotnet-test/skills/test-review
+        - ../../../plugins/dotnet-test/skills/test-authoring
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: run-command
         config:
@@ -530,8 +530,8 @@ stimuli:
         - src: ../agent.test-quality-auditor/fixtures/weak-tests
           dest: WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/test-authoring
-        - ../../plugins/dotnet-test/skills/test-review
+        - ../../../plugins/dotnet-test/skills/test-authoring
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: run-command
         config:
@@ -582,7 +582,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/test-review
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: output-matches
         config:
@@ -629,7 +629,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/test-review
+        - ../../../plugins/dotnet-test/skills/test-review
     golden_trajectory:
       inline:
         schema_version: ATIF-v1.6
