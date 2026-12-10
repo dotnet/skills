@@ -400,6 +400,8 @@ same baseline / isolated / plugin roles and verdict policy. Vally does not
 register custom agents, so CI executes those specs through the native Copilot
 SDK runner: isolated runs register the target agent plus declared dependencies,
 and plugin runs register the complete production plugin skill/agent surface.
+Vally still lints these specs. In stimulus `environment.skills` lists, use paths
+relative to `eval.yaml`, such as `../../../plugins/<plugin>/skills/<skill>`.
 Agent results carry `skillKind: agent` and retain target activation, nested
 delegation, invoked skills, tools, completion, token, and wall-time evidence.
 
