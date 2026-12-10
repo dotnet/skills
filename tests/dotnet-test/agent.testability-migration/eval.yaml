@@ -479,7 +479,7 @@ stimuli:
           pattern: ITextFileStore
       - type: output-matches
         config:
-          pattern: (missing|absent|not.*(available|found|present|defined)|cannot.*find)
+          pattern: (?i)(missing|absent|unavailable|\bno\s+\S*ITextFileStore\S*\s+exists|(n['\u2019]t|\bnot)\s+(exist|available|present|defined|found)|(cannot|can['\u2019]t|could\s+not|couldn['\u2019]t)\s+find)
       - type: run-command
         config:
           command: >-
