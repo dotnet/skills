@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <RunConfiguration>
+    <!-- The shared ledger file cannot be touched by two tests at once. -->
+    <DisableParallelization>true</DisableParallelization>
+    <MaxCpuCount>0</MaxCpuCount>
+    <TargetPlatform>x64</TargetPlatform>
+    <TreatNoTestsAsError>true</TreatNoTestsAsError>
+    <EnvironmentVariables>
+      <INVENTORY_REGION>eu-west</INVENTORY_REGION>
+    </EnvironmentVariables>
+  </RunConfiguration>
+
+  <MSTest>
+    <MapInconclusiveToFailed>true</MapInconclusiveToFailed>
+    <TestTimeout>30000</TestTimeout>
+  </MSTest>
+</RunSettings>

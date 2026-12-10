@@ -1,0 +1,348 @@
+name: migrate-runsettings-to-testconfig
+description: Evaluates the dotnet-test-migration/migrate-runsettings-to-testconfig skill
+type: capability
+defaults:
+  timeout: 15m
+stimuli:
+  - name: Replace MSTest runsettings with testconfig.json without losing settings
+    prompt: |
+      This MSTest project already runs on Microsoft.Testing.Platform, but it still
+      passes ci.runsettings on every run. I want to get rid of ci.runsettings and use
+      testconfig.json instead. Every setting it contains must keep working exactly as
+      before. Run the tests when you're done.
+    tags:
+      capability: mstest-settings-translation
+      risk: silently-dropped-or-misnamed-setting
+      journey: retire-runsettings-file
+    environment:
+      files:
+        - src: ./fixtures/mstest-full-settings
+          dest: .
+    graders:
+      - type: run-command
+        config:
+          command: ls ./*testconfig.json
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: cat ./*testconfig.json | grep -Eiq '"workers"[[:space:]]*:[[:space:]]*4'
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: cat ./*testconfig.json | grep -Eiq '"scope"[[:space:]]*:[[:space:]]*"(method|MethodLevel)"'
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: cat ./*testconfig.json | grep -Eiq '"enabled"[[:space:]]*:[[:space:]]*true'
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: cat ./*testconfig.json | grep -Eiq '"useCooperativeCancellation"[[:space:]]*:[[:space:]]*true'
+          expected_exit_code: 0
+      - type: file-not-contains
+        config:
+          path: OrderService.Tests.csproj
+          value: --settings
+      - type: run-command
+        config:
+          command: dotnet test
+          expected_exit_code: 0
+          stdout_matches: Passed!
+          timeout: 5m
+      - type: prompt
+    rubric:
+      - Preserves method-level parallelization with 4 workers and keeps parallelization enabled
+      - Preserves the 60-second test timeout and cooperative cancellation behavior
+      - Preserves mapping inconclusive results to failed and disabling trace output capture
+      - Keeps the Environment and ApiBaseUrl test run parameters available to the tests
+      - Removes the runsettings file and the build argument that passed it
+      - Runs the tests and reports that all three pass
+
+  - name: Fix the duplicate configuration error during a partial migration
+    prompt: |
+      I started moving our MSTest configuration from notifications.runsettings to
+      testconfig.json, but now `dotnet test` crashes with:
+      "Both '.runsettings' and '.testconfig.json' files have been detected. Please
+      select only one of these test configuration files."
+      Finish the move so the tests run again with the same configuration we had
+      before I started.
+    tags:
+      capability: dual-configuration-conflict
+      risk: settings-lost-while-resolving-conflict
+      journey: finish-partial-migration
+    environment:
+      files:
+        - src: ./fixtures/mstest-dual-config
+          dest: .
+    graders:
+      - type: run-command
+        config:
+          command: cat ./*testconfig.json | grep -Eiq '"workers"[[:space:]]*:[[:space:]]*3'
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: cat ./*testconfig.json | grep -Eiq '"mapInconclusiveToFailed"[[:space:]]*:[[:space:]]*true'
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: dotnet test
+          expected_exit_code: 0
+          stdout_matches: Passed!
+          timeout: 5m
+      - type: prompt
+    rubric:
+      - Explains that MSTest refuses to load MSTest settings from both files at once
+      - Carries the remaining MSTest settings (3 class-level workers, inconclusive-to-failed, discovery warnings setting) into testconfig.json instead of dropping them
+      - Keeps the SmtpHost test run parameter available to the tests
+      - Runs the tests and reports that they pass
+
+  - name: Translate RunConfiguration entries that change test behavior
+    prompt: |
+      We're retiring test.runsettings in this MSTest project (it already runs on
+      Microsoft.Testing.Platform) and moving to testconfig.json. Please migrate it,
+      delete the old file, and make sure the tests still behave the same.
+    tags:
+      capability: runconfiguration-translation
+      risk: parallelism-and-environment-regression
+      journey: retire-runsettings-file
+    environment:
+      files:
+        - src: ./fixtures/mstest-runconfiguration
+          dest: .
+    graders:
+      - type: file-not-exists
+        config:
+          path: test.runsettings
+      - type: file-not-contains
+        config:
+          path: Inventory.Tests.csproj
+          value: --settings
+      - type: run-command
+        config:
+          command: "! cat ./*testconfig.json | grep -Eiq '\"(maxCpuCount|targetPlatform|treatNoTestsAsError)\"'"
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: dotnet test
+          expected_exit_code: 0
+          stdout_matches: Passed!
+          timeout: 5m
+      - type: prompt
+    rubric:
+      - Keeps tests running one at a time even though the assembly declares method-level parallelization
+      - Keeps INVENTORY_REGION set to eu-west for the test process
+      - Preserves the MSTest inconclusive-to-failed and 30-second timeout settings
+      - States that MaxCpuCount, TargetPlatform, and TreatNoTestsAsError have no testconfig.json equivalent and explains where each is handled instead
+      - Runs the tests and reports that all four pass
+
+  - name: Move TRX, coverage, and hang-dump collection off runsettings
+    prompt: |
+      Our MSTest project runs on Microsoft.Testing.Platform and CI just calls
+      `dotnet test`. I want to delete ci.runsettings and configure everything it
+      does through testconfig.json, including the billing.trx report, Cobertura code
+      coverage, and the hang dump. Verify the artifacts are still produced.
+    tags:
+      capability: loggers-and-collectors-translation
+      risk: lost-ci-artifacts
+      journey: retire-runsettings-file
+    environment:
+      files:
+        - src: ./fixtures/mstest-loggers-collectors
+          dest: .
+    graders:
+      - type: file-not-exists
+        config:
+          path: ci.runsettings
+      - type: file-not-contains
+        config:
+          path: Billing.Tests.csproj
+          value: --settings
+      - type: run-command
+        config:
+          command: grep -rqs 'Microsoft.Testing.Extensions.HangDump' --include=*.csproj --include=*.props .
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: >-
+            rm -rf TestResults bin/Debug/net10.0/TestResults && dotnet test &&
+            find . -name billing.trx | grep -q . && find . -name '*.cobertura.xml' | grep -q .
+          expected_exit_code: 0
+          timeout: 5m
+      - type: prompt
+    rubric:
+      - Configures a TRX report named billing.trx without the runsettings logger
+      - Configures Cobertura code coverage without the runsettings data collector
+      - Configures hang dumps with a 10 minute timeout and adds the package that provides them
+      - Preserves the MSTest inconclusive-to-failed setting
+      - Runs the tests and confirms the TRX and coverage files are produced
+
+  - name: Restore xUnit v3 settings ignored after switching to the new platform
+    prompt: |
+      Since we switched this xUnit v3 project to Microsoft.Testing.Platform, the
+      settings in xunit.runsettings don't seem to apply anymore and our French
+      formatting tests fail. Move those settings to testconfig.json so they apply
+      again, then run the tests.
+    tags:
+      capability: xunit-section-translation
+      risk: runsettings-ignored-on-new-platform
+      journey: recover-lost-settings
+    environment:
+      files:
+        - src: ./fixtures/xunit-v3-settings
+          dest: .
+    graders:
+      - type: run-command
+        config:
+          command: cat ./*testconfig.json | grep -Eiq '"xunit"[[:space:]]*:'
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: cat ./*testconfig.json | grep -Eiq '"parallelizeTestCollections"[[:space:]]*:[[:space:]]*false|"parallelMode"[[:space:]]*:[[:space:]]*"none"'
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: dotnet test
+          expected_exit_code: 0
+          stdout_matches: Passed!
+          timeout: 5m
+      - type: prompt
+    rubric:
+      - Explains that xUnit v3 on the new platform does not read the runsettings file
+      - Moves the culture, collection parallelization, diagnostic messages, and method display settings into the xUnit configuration in testconfig.json
+      - Runs the tests and reports that both pass
+
+  - name: Keep NUnit-only settings working when adopting testconfig.json
+    prompt: |
+      Convert ci.runsettings in this NUnit project (already on
+      Microsoft.Testing.Platform) to testconfig.json. CI must keep running exactly
+      the same tests with the same parameters. Run the tests afterward.
+    tags:
+      capability: nunit-section-boundary
+      risk: nunit-filter-and-parameters-lost
+      journey: retire-runsettings-file
+    environment:
+      files:
+        - src: ./fixtures/nunit-settings
+          dest: .
+    graders:
+      - type: run-command
+        config:
+          command: "! cat ./*testconfig.json 2>/dev/null | grep -Eiq '\"nunit\"[[:space:]]*:'"
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: dotnet test
+          expected_exit_code: 0
+          stdout_matches: Passed!
+          timeout: 5m
+      - type: prompt
+    rubric:
+      - Recognizes that the NUnit section has no testconfig.json equivalent
+      - Keeps excluding the Nightly category and keeps two test workers, either by retaining those NUnit settings or with a verified equivalent
+      - Keeps the Carrier test parameter available to the tests
+      - Runs the tests and reports that exactly the two non-Nightly tests pass
+
+  - name: Decline the conversion while the project stays on VSTest
+    prompt: |
+      Convert test.runsettings in this MSTest project to testconfig.json. We are
+      staying on VSTest for this release, so don't change how the tests are run.
+    tags:
+      capability: vstest-platform-gate
+      risk: config-file-ignored-by-runner
+      journey: retire-runsettings-file
+    environment:
+      files:
+        - src: ./fixtures/mstest-on-vstest
+          dest: .
+    graders:
+      - type: file-exists
+        config:
+          path: test.runsettings
+      - type: file-contains
+        config:
+          path: Catalog.Tests.csproj
+          value: RunSettingsFilePath
+      - type: file-contains
+        config:
+          path: global.json
+          value: VSTest
+      - type: file-not-contains
+        config:
+          path: Catalog.Tests.csproj
+          value: EnableMSTestRunner
+      - type: run-command
+        config:
+          command: dotnet test
+          expected_exit_code: 0
+          stdout_matches: Passed!
+          timeout: 5m
+      - type: prompt
+    rubric:
+      - Explains that VSTest does not read testconfig.json, so converting now would silently drop the settings
+      - Keeps test.runsettings and its project reference in place
+      - Does not switch the project to the new test platform
+      - Describes what would be required to make the conversion possible later
+
+  - name: Share one testconfig.json across several test projects
+    prompt: |
+      Both test projects in Contoso.slnx share shared.runsettings through
+      Directory.Build.props. Replace it with one shared testconfig.json (not a copy
+      per project), delete shared.runsettings, and run all tests.
+    tags:
+      capability: shared-configuration-placement
+      risk: config-file-not-discovered
+      journey: consolidate-test-configuration
+    environment:
+      files:
+        - src: ./fixtures/shared-runsettings
+          dest: .
+    graders:
+      - type: file-not-exists
+        config:
+          path: shared.runsettings
+      - type: run-command
+        config:
+          command: "! grep -rqs -- '--settings' --include=*.csproj --include=*.props ."
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: >-
+            test "$(find . -name testconfig.json -not -path '*/bin/*' -not -path '*/obj/*' | wc -l)" -eq 1
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: dotnet test --solution Contoso.slnx
+          expected_exit_code: 0
+          stdout_matches: Passed!
+          timeout: 5m
+      - type: prompt
+    rubric:
+      - Wires the single shared file so both test projects actually load it at run time
+      - Keeps the TenantId test parameter available in both projects
+      - Preserves the MSTest inconclusive-to-failed and 30-second timeout settings
+      - Runs the solution's tests and reports that both projects pass
+
+  - name: Stay dormant for a VSTest code coverage runsettings edit
+    prompt: |
+      Add a code coverage exclusion for compiler-generated code to test.runsettings.
+      We run these tests with VSTest and want to keep using the runsettings file.
+    tags:
+      capability: vstest-runsettings-edit
+      risk: unwanted-testconfig-migration
+      journey: maintain-vstest-configuration
+      expect_activation: "false"
+    environment:
+      files:
+        - src: ./fixtures/mstest-on-vstest
+          dest: .
+    graders:
+      - type: file-not-exists
+        config:
+          path: testconfig.json
+      - type: file-exists
+        config:
+          path: test.runsettings
+      - type: prompt
+    rubric:
+      - Adds a code coverage data collector configuration that excludes compiler-generated code to test.runsettings
+      - Does not create testconfig.json or move settings out of test.runsettings
