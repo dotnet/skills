@@ -752,6 +752,197 @@ public class BuildSessionConfigTests
     }
 
     [TestMethod]
+    public async Task ShellNullRedirectionDoesNotGrantOtherOutsidePaths()
+    {
+        var workDir = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "work"));
+        var nullDevice = OperatingSystem.IsWindows() ? "NUL" : "/dev/null";
+        var config = await AgentRunner.BuildSessionConfig(null, null, "gpt-4.1", workDir);
+        var request = new PermissionRequestShell
+        {
+            CanOfferSessionApproval = false,
+            Commands = [],
+            FullCommandText = $"grep -rn foo . 2>{nullDevice}",
+            HasWriteFileRedirection = true,
+            Intention = "Search source",
+            PossiblePaths = [workDir, nullDevice],
+            PossibleUrls = [],
+        };
+
+        Assert.AreEqual("approve-once", (await config.OnPermissionRequest!(request, null!)).Kind);
+
+        request.PossiblePaths = [workDir, nullDevice, Path.GetFullPath(Path.Combine(workDir, "..", "secret"))];
+        Assert.AreEqual("reject", (await config.OnPermissionRequest!(request, null!)).Kind);
+    }
+
+    [TestMethod]
+    public async Task RecordsDeniedPermissionMetadataButApprovesInWorkspaceView()
+    {
+        var workDir = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "work"));
+        var deniedRequests = new List<PermissionRequest>();
+        var config = await AgentRunner.BuildSessionConfig(
+            null, null, "gpt-4.1", workDir, onPermissionDenied: (r, _) => deniedRequests.Add(r));
+        var path = Path.Combine(workDir, "RecordTests.cs");
+        var view = new PreToolUseHookInput
+        {
+            ToolName = "view",
+            ToolArgs = JsonDocument.Parse(JsonSerializer.Serialize(new { path })).RootElement,
+        };
+        var read = new PermissionRequestRead
+        {
+            Kind = "read",
+            Path = path,
+            Intention = "Read tests",
+            ToolCallId = "view",
+        };
+
+        Assert.AreEqual("allow", (await config.Hooks!.OnPreToolUse!(view, null!))!.PermissionDecision);
+        Assert.AreEqual("approve-once", (await config.OnPermissionRequest!(read, null!)).Kind);
+        Assert.IsEmpty(deniedRequests);
+
+        var shell = new PermissionRequestShell
+        {
+            CanOfferSessionApproval = false,
+            Commands = [],
+            FullCommandText = $"cat \"{path}\"",
+            HasWriteFileRedirection = false,
+            Intention = "Read tests",
+            PossiblePaths = [Path.GetFullPath(Path.Combine(workDir, "..", "secret"))],
+            PossibleUrls = [],
+        };
+        Assert.AreEqual("reject", (await config.OnPermissionRequest!(shell, null!)).Kind);
+        Assert.AreSame(shell, Assert.ContainsSingle(deniedRequests));
+    }
+
+    [TestMethod]
+    public async Task HookPathDenialRecordsToolCallIdAndPaths()
+    {
+        var workDir = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "work"));
+        var outside = Path.GetFullPath(Path.Combine(workDir, "..", "secret.txt"));
+        var denials = new List<Dictionary<string, JsonNode?>>();
+        var config = await AgentRunner.BuildSessionConfig(
+            null, null, "gpt-4.1", workDir, onHookPathDenied: denials.Add);
+        var view = new PreToolUseHookInput
+        {
+            ToolName = "view",
+            ToolCallId = "call-hook",
+            ToolArgs = JsonDocument.Parse(JsonSerializer.Serialize(new { path = outside })).RootElement,
+        };
+
+        Assert.AreEqual("deny", (await config.Hooks!.OnPreToolUse!(view, null!))!.PermissionDecision);
+
+        var data = new JsonObject(Assert.ContainsSingle(denials));
+        Assert.AreEqual(AgentRunner.HookPathDenialRequestType, (string?)data["requestType"]);
+        Assert.AreEqual("call-hook", (string?)data["toolCallId"]);
+        Assert.AreEqual(AgentRunner.OutsidePathDenialCause, (string?)data["cause"]);
+        Assert.AreEqual(outside, (string?)data["paths"]![0]);
+        CollectionAssert.AreEquivalent(
+            new[] { "requestType", "cause", "toolCallId", "paths" },
+            data.Select(p => p.Key).ToArray());
+    }
+
+    [TestMethod]
+    [DataRow(false, 0)]
+    [DataRow(true, 1)]
+    public async Task PermissionHandlerLogsDeniedPathsOnlyWhenVerbose(bool verbose, int expectedLogs)
+    {
+        var workDir = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "work"));
+        var logs = new List<string>();
+        var config = await AgentRunner.BuildSessionConfig(
+            null, null, "gpt-4.1", workDir, log: logs.Add, verbose: verbose);
+        var read = new PermissionRequestRead
+        {
+            Kind = "read",
+            Path = Path.GetFullPath(Path.Combine(workDir, "..", "secret.txt")),
+            Intention = "Read",
+            ToolCallId = "call-read",
+        };
+
+        Assert.AreEqual("reject", (await config.OnPermissionRequest!(read, null!)).Kind);
+        Assert.HasCount(expectedLogs, logs.Where(l => l.Contains("secret.txt", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public void PermissionDenialRecordOmitsCommandTextUrlsAndContents()
+    {
+        const string secret = "ghp_SECRETTOKENVALUE1234567890";
+        var shell = new PermissionRequestShell
+        {
+            CanOfferSessionApproval = false,
+            Commands = [],
+            FullCommandText = $"curl -H \"Authorization: Bearer {secret}\" https://x.test/?t={secret} > /tmp/out",
+            HasWriteFileRedirection = true,
+            Intention = $"Use token {secret}",
+            PossiblePaths = ["/tmp/out"],
+            PossibleUrls = [new PermissionRequestShellPossibleUrl { Url = $"https://x.test/?t={secret}" }],
+            ToolCallId = "call-1",
+        };
+        var write = new PermissionRequestWrite
+        {
+            Kind = "write",
+            CanOfferSessionApproval = false,
+            FileName = "/tmp/out.txt",
+            Diff = $"+{secret}",
+            NewFileContents = secret,
+            Intention = $"Write {secret}",
+            ToolCallId = "call-2",
+        };
+
+        var shellData = new JsonObject(AgentRunner.DescribePermissionDenial(shell, AgentRunner.NetworkDenialCause));
+        var writeData = new JsonObject(AgentRunner.DescribePermissionDenial(write, AgentRunner.OutsidePathDenialCause));
+
+        Assert.DoesNotContain(secret, shellData.ToJsonString());
+        Assert.DoesNotContain(secret, writeData.ToJsonString());
+        Assert.AreEqual("call-1", (string?)shellData["toolCallId"]);
+        Assert.AreEqual(AgentRunner.NetworkDenialCause, (string?)shellData["cause"]);
+        Assert.AreEqual("/tmp/out", (string?)shellData["paths"]![0]);
+        Assert.AreEqual(1, (int)shellData["urlCount"]!);
+        Assert.AreEqual("/tmp/out.txt", (string?)writeData["paths"]![0]);
+        CollectionAssert.AreEquivalent(
+            new[] { "requestType", "cause", "toolCallId", "paths", "urlCount" },
+            shellData.Select(p => p.Key).ToArray());
+        CollectionAssert.AreEquivalent(
+            new[] { "requestType", "cause", "toolCallId", "paths" },
+            writeData.Select(p => p.Key).ToArray());
+
+        var url = new PermissionRequestUrl
+        {
+            Kind = "url",
+            Url = $"https://x.test/?t={secret}",
+            Intention = $"Fetch {secret}",
+            ToolCallId = "call-3",
+        };
+        var urlData = new JsonObject(AgentRunner.DescribePermissionDenial(url, AgentRunner.NetworkDenialCause));
+        Assert.DoesNotContain(secret, urlData.ToJsonString());
+        Assert.AreEqual("call-3", (string?)urlData["toolCallId"]);
+        CollectionAssert.AreEquivalent(
+            new[] { "requestType", "cause", "toolCallId" },
+            urlData.Select(p => p.Key).ToArray());
+    }
+
+    [TestMethod]
+    [DataRow("/dev/zero")]
+    [DataRow("/dev/null/child")]
+    [DataRow("/dev/null-other")]
+    [DataRow("/dev/../etc/passwd")]
+    public async Task ShellNullDeviceExceptionDoesNotAllowOtherDevicePaths(string path)
+    {
+        var workDir = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "work"));
+        var config = await AgentRunner.BuildSessionConfig(null, null, "gpt-4.1", workDir);
+        var request = new PermissionRequestShell
+        {
+            CanOfferSessionApproval = false,
+            Commands = [],
+            FullCommandText = $"grep -rn foo . 2>{path}",
+            HasWriteFileRedirection = true,
+            Intention = "Search source",
+            PossiblePaths = [workDir, path],
+            PossibleUrls = [],
+        };
+
+        Assert.AreEqual("reject", (await config.OnPermissionRequest!(request, null!)).Kind);
+    }
+
+    [TestMethod]
     public async Task DeniesShellCommandWithUrlAndNoPaths()
     {
         var workDir = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "work"));
