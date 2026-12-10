@@ -3,10 +3,11 @@
 Read it for optimization work or a timing experiment. Verdicts on supplied measurements are in
 the `SKILL.md` performance table; do not read this file to restate them.
 
-**Goal:** measure the original workload, not an easier replacement. Do not infer warm/no-op state
-or assign any part of a confounded timing gap to restore, cache, or setting effects without
-isolating that cause. Measure CPU/node utilization or I/O contention when it matters; do not infer
-it from cumulative target or wait totals.
+**Goal:** measure the original workload, not an easier replacement. Fix correctness before
+measuring, and keep authoring review separate from a performance experiment. Do not infer
+warm/no-op state or assign any part of a confounded timing gap to restore, cache, or setting
+effects without isolating that cause. Measure CPU/node utilization or I/O contention when it
+matters; do not infer it from cumulative target or wait totals.
 
 When a minimal attribution experiment is needed, return **one two-arm table**, not alternatives:
 
