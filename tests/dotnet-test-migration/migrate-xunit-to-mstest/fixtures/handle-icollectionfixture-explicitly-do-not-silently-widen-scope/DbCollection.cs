@@ -5,7 +5,10 @@ namespace MyApp.Tests;
 
 public sealed class DbFixture : IDisposable
 {
+    public const string LifecycleTraceEnvironmentVariable = "DB_FIXTURE_LIFECYCLE_TRACE";
+
     private static DbFixture? s_observedFixture;
+    private static readonly object s_traceLock = new();
     private int _activeUsers;
     private bool _disposed;
 
@@ -32,6 +35,7 @@ public sealed class DbFixture : IDisposable
         finally
         {
             Interlocked.Decrement(ref _activeUsers);
+            RecordLifecycleEvent("member-use-completed");
         }
     }
 
@@ -41,6 +45,19 @@ public sealed class DbFixture : IDisposable
             throw new InvalidOperationException("Fixture was disposed twice or while in use.");
 
         _disposed = true;
+        RecordLifecycleEvent("dispose");
+    }
+
+    private static void RecordLifecycleEvent(string lifecycleEvent)
+    {
+        var tracePath = Environment.GetEnvironmentVariable(LifecycleTraceEnvironmentVariable);
+        if (string.IsNullOrEmpty(tracePath))
+            return;
+
+        lock (s_traceLock)
+        {
+            System.IO.File.AppendAllText(tracePath, lifecycleEvent + Environment.NewLine);
+        }
     }
 }
 

@@ -182,12 +182,16 @@ stimuli:
           dest: OrdersTests.cs
         - src: ./fixtures/handle-icollectionfixture-explicitly-do-not-silently-widen-scope/CustomersTests.cs
           dest: CustomersTests.cs
+        - src: ./fixtures/handle-icollectionfixture-explicitly-do-not-silently-widen-scope/two-workers.runsettings
+          dest: .eval/two-workers.runsettings
+        - src: graders/icollection_contract.py
+          dest: .eval/icollection_contract.py
     graders:
       - type: run-command
         config:
-          command: dotnet test
+          command: python .eval/icollection_contract.py
           expected_exit_code: 0
-          stdout_matches: '(Passed![^\r\n]*Passed:\s+3\b[^\r\n]*Total:\s+3\b|Test Run Successful\.\s+Total tests:\s+3\s+Passed:\s+3\b)'
+          stdout_matches: 'MSTEST_PARALLEL_CONTRACT:all three tests use MSTest; class-level parallelization and collection serialization are preserved[\s\S]*FIXTURE_LIFECYCLE_TRACE:two member uses followed by exactly one disposal'
           timeout: 3m
       - type: prompt
     rubric:
