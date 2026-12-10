@@ -1,7 +1,7 @@
 # Scratch-copy verification protocol
 
 Use it when a check adds, deletes, empties, or retimes inputs, or deletes `obj`/outputs. An
-ordinary rebuild of the repaired original does not need a copy.
+incremental `Build` of the repaired original does not need a copy; `Clean` or `Rebuild` does.
 
 Allocate disposable scratch as a uniquely named directory **outside the project tree**, normally
 the OS temporary directory from `mktemp -d`; a copy inside the project can be matched by SDK
