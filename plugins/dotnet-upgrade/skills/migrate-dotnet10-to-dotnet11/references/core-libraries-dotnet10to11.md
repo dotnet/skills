@@ -111,7 +111,7 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-librari
 
 **Impact: Low–Medium (Unix only).** This change also ships in servicing updates (.NET 10.0.13, 9.0.21, and 8.0.32), so a patched .NET 10 app may already have it. Named mutexes are now scoped to the current user by default on Unix, and their backing files move to `$TMPDIR`, then `$XDG_RUNTIME_DIR`, then the user database home directory. Processes running as different users no longer share a named mutex. Containers running with a UID that has no user database entry can fail.
 
-**Fix:** To share a mutex across users, pass `NamedWaitHandleOptions.None` to a `Mutex` constructor that takes `NamedWaitHandleOptions`, or set the runtimeconfig option `System.Threading.Mutex.UnsafeDefaultMutexScopeGlobal` to `true`. In containers without a user database entry, set `XDG_RUNTIME_DIR`.
+**Fix:** Keep the default user scope unless processes running as different users must share the mutex. On .NET 10 or later, pass `new NamedWaitHandleOptions { CurrentUserOnly = false, CurrentSessionOnly = false }` to a `Mutex` constructor that accepts these options to opt this mutex into global scope. Alternatively, set the runtimeconfig option `System.Threading.Mutex.UnsafeDefaultMutexScopeGlobal` to `true`. In containers without a user database entry, set `XDG_RUNTIME_DIR`.
 
 Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/named-mutexes-unix-default-scope
 

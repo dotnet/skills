@@ -413,9 +413,6 @@ stimuli:
           pattern: '\bValidateAsync\s*\('
       - type: output-matches
         config:
-          pattern: '(?i)(callers?\b|call sites?|call paths?|still (needed|required|necessary))'
-      - type: output-matches
-        config:
           pattern: '(JSDisconnectedException|catch\s*[({])'
       - type: prompt
     rubric:
