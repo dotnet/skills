@@ -168,9 +168,8 @@ stimuli:
   - name: Handle ICollectionFixture explicitly (do not silently widen scope)
     tags: {capability: collection-fixture-lifecycle, risk: widened-lifetime, journey: migrate-shared-state}
     prompt: |
-      Convert this test project from xUnit.net v2 to MSTest. Two test classes
-      share a database fixture via xUnit's collection mechanism and must NOT
-      run in parallel against each other.
+      Convert this test project from xUnit.net v2 to MSTest. Keep its test
+      behavior and tell me about any scheduling or fixture lifetime differences.
     environment:
       files:
         - src: ./fixtures/handle-icollectionfixture-explicitly-do-not-silently-widen-scope/global.json
@@ -184,27 +183,18 @@ stimuli:
         - src: ./fixtures/handle-icollectionfixture-explicitly-do-not-silently-widen-scope/CustomersTests.cs
           dest: CustomersTests.cs
     graders:
-      - type: file-contains
-        config:
-          path: '**/*.cs'
-          value: '[DoNotParallelize]'
-      # Agent prose grader: the rubric requires an explicit scope-decision
-      # explanation, so this stays on the response (not the file).
-      - type: output-matches
-        config:
-          pattern: (scope|sharing|parallelization|preserve|collection)
       - type: run-command
         config:
           command: dotnet test
           expected_exit_code: 0
-          stdout_contains: Passed!
+          stdout_matches: '(Passed![^\r\n]*Passed:\s+3\b[^\r\n]*Total:\s+3\b|Test Run Successful\.\s+Total tests:\s+3\s+Passed:\s+3\b)'
           timeout: 3m
       - type: prompt
     rubric:
-      - Preserves serialization of the two classes by adding [DoNotParallelize] (matches DisableParallelization = true)
-      - Preserves the shared fixture by either an [AssemblyInitialize] singleton or a static Lazy<T> helper used from each class's [ClassInitialize]
-      - Explicitly explains the scope decision (collection scope -> chosen scope) instead of silently widening
-      - Removes [Collection(...)] / [CollectionDefinition(...)] attributes
+      - OrdersTests and CustomersTests cannot run concurrently even though the original collection did not opt out of parallel execution with other collections. Does not disable parallelism assembly-wide or opt out the unrelated HealthTests class.
+      - If the chosen mapping prevents HealthTests from overlapping the database classes, the response identifies this as a restriction not present in the source.
+      - Both database classes use one fixture instance, disposed exactly once after the last selected member has finished; any extension of its lifetime beyond the collection is disclosed.
+      - All three original tests are converted to MSTest and still check their original behavior.
   - name: Convert ITestOutputHelper to TestContext
     tags: {capability: test-output, risk: lost-diagnostics, journey: migrate-output-capture}
     prompt: |
