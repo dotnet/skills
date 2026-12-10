@@ -529,9 +529,10 @@ steps:
       REPOSITORY: ${{ github.repository }}
     run: |
       set -euo pipefail
+      source eng/evaluation/weekly-eval-api.sh
       mkdir -p /tmp/gh-aw/data /tmp/gh-aw/eval-dashboard
       window_end="$(
-        gh api "repos/${REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+        weekly_eval_api_get "repos/${REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
           --jq .created_at
       )"
       if [ -z "${window_end}" ] || [ "${window_end}" = "null" ]; then
@@ -540,7 +541,7 @@ steps:
       fi
       window_start="$(date -u -d "${window_end} - 7 days" +%Y-%m-%dT%H:%M:%SZ)"
       data_sha="$(
-        gh api --method GET "repos/${REPOSITORY}/commits" \
+        weekly_eval_api_get "repos/${REPOSITORY}/commits" \
           -f sha=dashboard-eval-data -f "until=${window_end}" -f per_page=1 \
           --jq '.[0].sha'
       )"
@@ -550,7 +551,7 @@ steps:
       fi
       git fetch --no-tags --depth=1 origin "${data_sha}"
       git archive --format=tar FETCH_HEAD data/ | tar -xf - -C /tmp/gh-aw/eval-dashboard
-      gh api --method GET --paginate --slurp \
+      weekly_eval_api_get --paginate --slurp \
         "repos/${REPOSITORY}/actions/workflows/evaluation.yml/runs" \
         -f per_page=100 \
         -f event=schedule \
@@ -561,11 +562,11 @@ steps:
       jq -r '.[].workflow_runs[] | select(.conclusion == "failure") | .id' \
         /tmp/gh-aw/data/evaluation-run-pages.json |
         while read -r run_id; do
-          gh api --paginate \
+          weekly_eval_api_get --paginate \
             "repos/${REPOSITORY}/actions/runs/${run_id}/jobs?filter=latest&per_page=100" \
             --jq '.jobs[] | select(.conclusion == "failure") | .id' |
             while read -r job_id; do
-              gh api --paginate \
+              weekly_eval_api_get --paginate \
                 "repos/${REPOSITORY}/check-runs/${job_id}/annotations?per_page=100" \
                 --jq '.[] | select(.annotation_level == "failure") | .message' |
                 jq -R -s -c --argjson run "${run_id}" \
@@ -586,8 +587,9 @@ steps:
       REPOSITORY: ${{ github.repository }}
     run: |
       set -euo pipefail
+      source eng/evaluation/weekly-eval-api.sh
       issue_number="$(
-        gh api --method GET --paginate --slurp \
+        weekly_eval_api_get --paginate --slurp \
           "repos/${REPOSITORY}/issues" \
           -f state=open \
           -f per_page=100 \
@@ -611,7 +613,7 @@ steps:
       if [ -z "${issue_number}" ]; then
         printf '[]\n' > /tmp/gh-aw/data/prior-report-comment-pages.json
       else
-        gh api --paginate --slurp \
+        weekly_eval_api_get --paginate --slurp \
           "repos/${REPOSITORY}/issues/${issue_number}/comments?per_page=100" \
           | jq '
               [

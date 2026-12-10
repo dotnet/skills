@@ -581,6 +581,54 @@ test('week keys use the ISO week year', () => {
   assert.equal(isoWeekKey(new Date('2025-12-30T00:00:00Z')), '2026-W01');
 });
 
+test('weekly evidence reads retry transient errors without emitting failed pages', () => {
+  const { spawnSync } = require('node:child_process');
+  const helper = fs.readFileSync(path.join(__dirname, 'weekly-eval-api.sh'), 'utf8')
+    .replace(/\r\n/g, '\n');
+  const run = (scenario) => spawnSync('bash', ['-s', '--', scenario], {
+    encoding: 'utf8',
+    timeout: 30000,
+    input: `${helper}
+set -euo pipefail
+scenario="$1"
+retried=0
+gh() {
+  test "$*" = "api --method GET --paginate repos/example/project" || return 9
+  printf 'request\\n' >&2
+  if [ "$scenario" = forbidden ]; then
+    printf 'gh: Forbidden (HTTP 403)\\n' >&2
+    return 1
+  fi
+  if [ "$scenario" = persistent ] || [ "$retried" -eq 0 ]; then
+    printf 'partial page\\n'
+    printf 'stream error: stream ID 1; CANCEL; received from peer\\n' >&2
+    return 1
+  fi
+  printf 'complete pages\\n'
+}
+sleep() {
+  printf 'backoff %s\\n' "$1" >&2
+  retried=1
+}
+weekly_eval_api_get --paginate repos/example/project
+`,
+  });
+
+  for (const [scenario, status, requests, backoffs, output] of [
+    ['recover', 0, 2, ['backoff 2'], 'complete pages\n'],
+    ['persistent', 1, 3, ['backoff 2', 'backoff 4'], ''],
+    ['forbidden', 1, 1, [], ''],
+  ]) {
+    const result = run(scenario);
+    assert.ifError(result.error);
+    assert.equal(result.status, status, result.stderr);
+    assert.equal(result.stdout.replace(/\r\n/g, '\n'), output);
+    const lines = result.stderr.split(/\r?\n/);
+    assert.equal(lines.filter(line => line === 'request').length, requests);
+    assert.deepEqual(lines.filter(line => line.startsWith('backoff ')), backoffs);
+  }
+});
+
 test('collection and publication use the same attempt-stable workflow timestamp', () => {
   const workflow = fs.readFileSync(
     path.join(__dirname, '..', '..', '.github', 'workflows', 'weekly-eval-insights.md'),
@@ -589,7 +637,7 @@ test('collection and publication use the same attempt-stable workflow timestamp'
 
   assert.match(
     workflow,
-    /gh api "repos\/\$\{REPOSITORY\}\/actions\/runs\/\$\{GITHUB_RUN_ID\}"[\s\S]*--jq \.created_at/,
+    /weekly_eval_api_get "repos\/\$\{REPOSITORY\}\/actions\/runs\/\$\{GITHUB_RUN_ID\}"[\s\S]*--jq \.created_at/,
   );
   assert.match(workflow, /new Date\(currentRun\.data\.created_at\)/);
   assert.doesNotMatch(workflow, /currentRun\.data\.run_started_at|--jq \.run_started_at/);
