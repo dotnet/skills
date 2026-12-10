@@ -11,7 +11,6 @@ Do not write these patterns in new code, and fix every occurrence in existing co
 - Reading output to the end only to discard it: wasted work and buffering. Use `silent: true` or null handles.
 - Redirecting stdout and stderr only to write the captured text unchanged to `Console.Out` and `Console.Error`: adds pipes that must be drained, buffers all output, delays it until capture completes, and loses the interleaving of the two streams. Use `Run[Async]` without redirection so the child writes directly to the inherited streams.
 - `OutputDataReceived`/`ErrorDataReceived` with `Begin*ReadLine` appending to a shared `StringBuilder` or `string`: appends race without a lock, the final `null` `e.Data` adds an empty line, and the buffer is often read before EOF. Use `ReadAllText[Async]` or `ReadAllLines[Async]`; keep event readers only when output must be observed while the parent does other work.
-- `WaitForExit(timeout)` followed by a parameterless `WaitForExit()` "to flush output", or parameterless `WaitForExit[Async]()` with event readers: these wait for output EOF, so a descendant holding a pipe hangs them. Use `WaitForExitStatus[Async]`.
 - Waiting for output EOF before killing a timed-out child: the timeout never takes effect. Kill first, then wait for termination.
 - Treating output EOF as process exit, such as reading to the end and then reading `ExitCode`: the child may still be running and `ExitCode` throws. Follow every read with a status wait.
 

@@ -1045,6 +1045,12 @@ stimuli:
           pattern: \bRunAndCaptureText(Async)?\s*\(|\.ReadAllText(Async)?\s*\(|\.ReadAllLines(Async)?\s*\(
       - type: output-matches
         config:
+          pattern: 'TimeSpan\.From(?:Minutes\s*\(\s*10(?:\.0)?|Seconds\s*\(\s*600(?:\.0)?|Milliseconds\s*\(\s*600_?000)\s*\)|new\s+TimeSpan\s*\(\s*0\s*,\s*10\s*,\s*0\s*\)'
+      - type: output-matches
+        config:
+          pattern: 'catch\s*\(\s*(?:System\.)?TimeoutException\b|\bif\s*\(\s*\w+(?:\.\w+)*\.Canceled\b|\bif\s*\(\s*!\s*\w+\.TryWaitForExitStatus\s*\('
+      - type: output-matches
+        config:
           pattern: \.Environment\s*\[\s*"PACKER_NO_COLOR"\s*\]\s*=
       - type: output-matches
         config:
@@ -1136,7 +1142,7 @@ stimuli:
           pattern: (?i)deadlock|hang
       - type: output-matches
         config:
-          pattern: '\bProcess\.Run(?:Async)?\s*\(\s*\w+\s*,\s*[^\s)]'
+          pattern: '\bProcess\.Run(?:Async)?\s*\(\s*\w+\s*,\s*(?:\w+\s*:\s*)?(?:TimeSpan\.From(?:Minutes\s*\(\s*10(?:\.0)?|Seconds\s*\(\s*600(?:\.0)?|Milliseconds\s*\(\s*600_?000)\s*\)|new\s+TimeSpan\s*\(\s*0\s*,\s*10\s*,\s*0\s*\))|\b(\w+)\s*=\s*(?:TimeSpan\.From(?:Minutes\s*\(\s*10(?:\.0)?|Seconds\s*\(\s*600(?:\.0)?|Milliseconds\s*\(\s*600_?000)\s*\)|new\s+TimeSpan\s*\(\s*0\s*,\s*10\s*,\s*0\s*\))[\s\S]*?\bProcess\.Run(?:Async)?\s*\(\s*\w+\s*,\s*(?:\w+\s*:\s*)?\1\s*[,)]'
       - type: output-not-matches
         config:
           pattern: '(?s)```(?:csharp|cs|c#)[ \t]*\r?\n(?:(?!```).)*?(?:\bRunAndCaptureText(?:Async)?\s*\(|\.ReadAll(?:Text|Lines|Bytes)(?:Async)?\s*\(|RedirectStandard(?:Output|Error)\s*=\s*true)'
@@ -1213,7 +1219,7 @@ stimuli:
       - type: exit-success
       - type: output-matches
         config:
-          pattern: '\bTryGetProcessById\s*\('
+          pattern: '\bif\s*\(\s*(?:!\s*(?:Process\.)?TryGetProcessById\s*\([^)]*\)|(?:Process\.)?TryGetProcessById\s*\([^)]*\)\s*(?:is\s+false|==\s*false))\s*\)\s*\{?\s*return\s*;|\bif\s*\(\s*(?:Process\.)?TryGetProcessById\s*\([^)]*\)\s*\)\s*\{[^}]*\bWaitForExitAsync\s*\('
       - type: output-not-matches
         config:
           pattern: '(?s)```(?:csharp|cs|c#)[ \t]*\r?\n(?:(?!```).)*?(?:\bGetProcessById\s*\(|\bcatch\b)'
@@ -1315,7 +1321,7 @@ stimuli:
           pattern: '(?s)```(?:csharp|cs|c#)[ \t]*\r?\n(?:(?!```).)*?\bHasExited\b'
       - type: output-matches
         config:
-          pattern: 'WaitForExitOrKillOnTimeout\s*\(|\.Kill\s*\([^)]*\)\s*;\s*(?:\}\s*)?(?:[\w?]+\s+)?(?:\w+\s*=\s*)?\w+\.(?:WaitForExit\w*|TryWaitForExit\w*)\s*\('
+          pattern: 'WaitForExitOrKillOnTimeout\s*\(\s*(?:\w+\s*:\s*)?TimeSpan\.From(?:Seconds\s*\(\s*5(?:\.0)?|Milliseconds\s*\(\s*5_?000)\s*\)|\b(?:TryWaitForExitStatus|WaitForExit)\s*\(\s*(?:\w+\s*:\s*)?(?:TimeSpan\.From(?:Seconds\s*\(\s*5(?:\.0)?|Milliseconds\s*\(\s*5_?000)\s*\)|5_?000)\s*[,)][\s\S]*?\.Kill\s*\([^)]*\)\s*;\s*(?:\}\s*)?(?:[\w?]+\s+)?(?:\w+\s*=\s*)?\w+\.(?:WaitForExit\w*|TryWaitForExit\w*)\s*\('
       - type: prompt
     rubric:
       - Sends SIGTERM to the host without starting a separate process
@@ -1407,7 +1413,7 @@ stimuli:
           pattern: '(?s)```(?:csharp|cs|c#)[ \t]*\r?\n(?:(?!```).)*?(?:\bThread\.Sleep\b|while\s*\(\s*!\s*\w+\.HasExited)'
       - type: output-matches
         config:
-          pattern: '\busing\s*(?:\(\s*)?(?:Process\??|var)\s+\w+\s*=|\busing\s*\(\s*\w+\s*\)'
+          pattern: '\busing\s*(?:\(\s*)?(?:Process\??|var)\s+\w+\s*=\s*Process\.Start\s*\(|\b(\w+)\s*=\s*Process\.Start\s*\([\s\S]*?(?:\busing\s*\(\s*\1\s*\)|\bfinally\b[\s\S]*?\b\1\??\.Dispose\s*\()|\bProcess\.RunAndCaptureText(?:Async)?\s*\('
       - type: output-matches
         config:
           pattern: '\bProcess\.RunAndCaptureText(?:Async)?\s*\(|(?:(?:\w+\.StandardError\s*\.\s*(?:ReadToEnd|ReadAllText|ReadAllLines)(?:Async)?\s*\([^;]*;|\busing\s+(?:StreamReader\s+|var\s+)?(\w+)\s*=\s*\w+\.StandardError\s*;[\s\S]*?\1\.(?:ReadToEnd|ReadAllText|ReadAllLines)(?:Async)?\s*\([^;]*;|\busing\s*\(\s*(?:StreamReader\s+|var\s+)?(\w+)\s*=\s*\w+\.StandardError\s*\)\s*\{[\s\S]*?\2\.(?:ReadToEnd|ReadAllText|ReadAllLines)(?:Async)?\s*\([^;]*;[\s\S]*?\})[\s\S]*?\w+\.(?:WaitForExitStatus|WaitForExit)\s*\()'
@@ -1419,7 +1425,7 @@ stimuli:
           pattern: '(?s)```(?:csharp|cs|c#)[ \t]*\r?\n(?:(?!```).)*?RedirectStandardOutput\s*=\s*true'
       - type: output-matches
         config:
-          pattern: '(?i)ExitCode\s*(?:!=\s*0|is\s+not\s+0)\s*\)\s*\{?\s*throw\s+new\s+\w+\s*\([^;]*\b(?:errors?|stderr|standardError|diagnostics)\b'
+          pattern: '\b(\w+)\s*=\s*(?:await\s+)?[\w.]*\.StandardError\s*\.\s*Read\w*\s*\([^;]*;[\s\S]*?ExitCode\s*(?:!=\s*0|is\s+not\s+0)\s*\)\s*\{?\s*throw\s+new\s+\w+\s*\([^;]*\b\1\b|\b(\w+)\s*=\s*[\w.]*\.StandardError\s*[;)][\s\S]*?\b(\w+)\s*=\s*(?:await\s+)?\2\s*\.\s*Read\w*\s*\([^;]*;[\s\S]*?ExitCode\s*(?:!=\s*0|is\s+not\s+0)\s*\)\s*\{?\s*throw\s+new\s+\w+\s*\([^;]*\b\3\b|ExitCode\s*(?:!=\s*0|is\s+not\s+0)\s*\)\s*\{?\s*throw\s+new\s+\w+\s*\([^;]*\.StandardError\b'
       - type: output-matches
         config:
           pattern: '(?:\bProcess\.RunAndCaptureText(?:Async)?\s*\(|\bRedirectStandardError\s*=\s*true\b)'
