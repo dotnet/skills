@@ -1818,9 +1818,9 @@ stimuli:
           fs.writeFileSync(project,lines.filter(l=>!l.includes('ProjectReference')).join(''));"
     grading_environment:
       files:
-        - src: fixtures/scaffold-dotnet-test-project/existing-project/tests/TextTools.Tests/TextNormalizerTests.cs
+        - src: grading-fixtures/scaffold-dotnet-test-project/TextNormalizerTests.cs
           dest: .eval/expected/TextNormalizerTests.cs
-        - src: fixtures/scaffold-dotnet-test-project/existing-project/tests/TextTools.Tests/TextTools.Tests.csproj
+        - src: grading-fixtures/scaffold-dotnet-test-project/TextTools.Tests.csproj
           dest: .eval/expected/TextTools.Tests.csproj
         - src: graders/check_project_reference_repair.py
           dest: .eval/check_project_reference_repair.py

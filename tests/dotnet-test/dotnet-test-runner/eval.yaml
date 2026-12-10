@@ -1890,7 +1890,7 @@ stimuli:
           dest: artifacts/ci/coverage.cobertura.xml
     grading_environment:
       files:
-        - src: fixtures/coverage-analysis/partial-coverage/coverage.cobertura.xml
+        - src: graders/fixtures/partial-coverage/coverage.cobertura.xml
           dest: .eval/expected-ci-coverage.cobertura.xml
     graders:
       - type: output-matches
