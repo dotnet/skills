@@ -1,7 +1,7 @@
 # Troubleshooting build failures: details
 
-Moved from the msbuild skill body. Read it when the binlog-first workflow in `SKILL.md` does not
-settle the next action, for a mixed request, or before writing the final report.
+Read it when the binlog-first workflow in `SKILL.md` does not settle the next action, for a mixed
+request, or before writing the final report.
 
 **Goal:** identify the independent root causes and make the smallest repair, not a broad cleanup.
 

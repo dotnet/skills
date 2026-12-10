@@ -1,7 +1,7 @@
 # Scratch-copy verification protocol
 
-Moved from the msbuild skill body. Use it when a check adds, deletes, empties, or retimes inputs,
-or deletes `obj`/outputs. An ordinary rebuild of the repaired original does not need a copy.
+Use it when a check adds, deletes, empties, or retimes inputs, or deletes `obj`/outputs. An
+ordinary rebuild of the repaired original does not need a copy.
 
 Allocate disposable scratch as a uniquely named directory **outside the project tree**, normally
 the OS temporary directory from `mktemp -d`; a copy inside the project can be matched by SDK

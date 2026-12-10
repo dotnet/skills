@@ -1,7 +1,7 @@
 # Review build authoring
 
-Moved from the msbuild skill body. Read it before reviewing or editing `.props`/`.targets`/project
-files, imports, hooks, or a packaged NuGet build extension.
+Read it before reviewing or editing `.props`/`.targets`/project files, imports, hooks, or a
+packaged NuGet build extension.
 
 **Goal:** preserve build contracts, not implicitly migrate frameworks, packages, languages, or project systems.
 

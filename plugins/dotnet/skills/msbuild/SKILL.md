@@ -1,6 +1,6 @@
 ---
 name: msbuild
-description: "MSBuild build-infrastructure troubleshooting and authoring. Use when a build, restore or pack actually fails with MSBuild/SDK/NuGet errors (MSBxxxx, NETSDKxxxx, NUxxxx, or build-infra CS errors such as CS8002), when a .binlog is involved, for incremental-build or build-performance questions, or to review/repair MSBuild logic in .props/.targets/.proj or Directory.Build files (imports, hooks, conditions, custom targets, NuGet build/buildTransitive packaging). Do NOT load to run dotnet build/dotnet test to verify a change, for failing test assertions, ordinary code bugs, routine .csproj package edits, framework or SDK-style migrations, SDK installation, runtime profiling, or non-MSBuild builds."
+description: "MSBuild build-infrastructure troubleshooting and authoring. Use when a build, restore, pack or publish actually fails with MSBuild/SDK/NuGet errors (MSBxxxx, NETSDKxxxx, NUxxxx, or build-infra CS errors such as CS8002), when a binary log (.binlog) is involved or should be captured, for incremental-build or build-performance questions, or to review/repair MSBuild logic in .props/.targets/.proj or Directory.Build files (imports, hooks, conditions, custom targets, NuGet build/buildTransitive packaging). Do NOT load to run dotnet build/dotnet test to verify a change, for failing test assertions, ordinary code bugs or C# refactoring, routine .csproj package edits, framework or SDK-style migrations, SDK installation, runtime profiling, or non-MSBuild builds."
 license: MIT
 ---
 
@@ -19,8 +19,9 @@ read one only when its symptom below matches an unresolved question.
    `"-bl:<name>.binlog"` appended; keep its working directory, configuration, framework, and
    properties. Record the exit code and confirm the log is nonempty. For a capture-only request,
    report the path and exit code, then stop.
-3. **Analyze:** prefer the binlog MCP tools when available (overview/errors/diagnose, then targeted
-   searches); otherwise replay it with MSBuild. Never read a `.binlog` as text.
+3. **Analyze:** prefer the binlog MCP tools when available (overview and errors, then targeted
+   searches); otherwise replay it with MSBuild. Never read a `.binlog` as text. A successful
+   replay or query is not the recorded build's result.
 4. **Diagnose:** tie each error to its project instance, target, and task; separate root causes
    from cascading failures; check the values the failing task actually saw.
 5. **Repair and confirm:** make the smallest fix, then rerun the original failing command. With only
@@ -28,6 +29,17 @@ read one only when its symptom below matches an unresolved question.
    change SDKs, or disable diagnostics as generic fixes.
 
 Report the cause, the minimal change (or none), and which checks passed, failed, or were not run.
+
+## Performance advice from supplied measurements
+
+When only advice is requested, answer from the supplied numbers and this table: no reference
+reads, file inspection, commands, cache clearing, or stopping shared build servers.
+
+| Evidence | Verdict and next step |
+| --- | --- |
+| A parent target's total (for example `ResolveProjectReferences`) exceeds wall time | Parallel waits overlap; they prove neither exclusive cost nor CPU use. Keep references and parallelism. Follow the timeline to the dependency task consumers wait on (for `Csc`: inputs, analyzers/generators, whether compilation was expected), name the missing detail, and validate changes with equivalent successful builds and outputs. |
+| Commands, restore policy, Build/Rebuild, or starting states differ | Reject attribution to the setting, not a possible gain. Give one two-arm plan: the full original command, restore policy, configuration, and starting state in both arms; only `<setting>` old versus new differs (keep placeholders if unnamed). Alternate runs; compare medians, ranges, and outputs; scope to that workload. |
+| Repeated, alternated, matched successful runs with matching outputs | Accept the improvement for that workload: `100 * (old - new) / old` on the same statistic. Report sample count and ranges, then limits (small sample, one workload/machine/SDK); no checkout is needed to acknowledge it. |
 
 ## Symptom -> reference
 
@@ -41,5 +53,5 @@ Report the cause, the minimal change (or none), and which checks passed, failed,
 | Reviewing or editing `.props`/`.targets`/project files, evaluation order | [authoring-review](references/authoring-review.md) |
 | Stale outputs, incorrect skips, `Inputs`/`Outputs`, generated files | [incremental-repair](references/incremental-repair.md) (protocol and report), [incremental-build](references/incremental-build.md) |
 | Checks that add, delete, empty, or retime inputs, or delete `obj`/outputs | [scratch-copy-verification](references/scratch-copy-verification.md) |
-| Slow build or evaluation, timing comparisons, speedup claims | [build-performance](references/build-performance.md), then [build-perf-baseline](references/build-perf-baseline.md), [build-perf-diagnostics](references/build-perf-diagnostics.md), [eval-performance](references/eval-performance.md) |
+| Optimizing a slow build or evaluation, or running a timing experiment | [build-performance](references/build-performance.md), then [build-perf-baseline](references/build-perf-baseline.md), [build-perf-diagnostics](references/build-perf-diagnostics.md), [eval-performance](references/eval-performance.md) |
 | Copy-to-output I/O, unchanged copies, modified destinations | [copy-to-output-directory](references/copy-to-output-directory.md) |

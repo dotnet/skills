@@ -1,8 +1,8 @@
 # Incremental-build repair protocol
 
-Moved from the msbuild skill body. Read it before repairing stale outputs, incorrect skips, or a
-custom target's `Inputs`/`Outputs`, and before writing the repair report. Background on how
-MSBuild decides to skip: [incremental-build](incremental-build.md).
+Read it before repairing stale outputs, incorrect skips, or a custom target's `Inputs`/`Outputs`,
+and before writing the repair report. Background on how MSBuild decides to skip:
+[incremental-build](incremental-build.md).
 
 For build-wiring-only work, generator and source inputs are **read-only throughout**, not restored
 after tests; edit the original only as the requested repair requires. Run every scenario that

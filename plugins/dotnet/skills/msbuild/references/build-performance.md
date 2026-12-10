@@ -1,20 +1,12 @@
 # Diagnose and improve build performance
 
-Moved from the msbuild skill body. Read it for slow builds or evaluation, timing comparisons,
-or claims that a setting speeds up a build.
+Read it for optimization work or a timing experiment. Verdicts on supplied measurements are in
+the `SKILL.md` performance table; do not read this file to restate them.
 
-**Goal:** measure the original workload, not an easier replacement.
-
-For advice, give the verdict, decisive facts, and a concrete next step with equivalent successful
-builds and required outputs. Do not re-prove a supplied timeline or read references to restate it.
-Do not infer warm/no-op state or assign any part of a confounded timing gap to restore, cache, or
-setting effects without isolating that cause.
-
-| Supplied evidence | Decision | Smallest useful follow-up |
-| --- | --- | --- |
-| Parallel target totals include overlapping dependency waits | Keep required references and parallelism. Cumulative waits can exceed both wall time and the duration of one dependency task; they do not prove CPU utilization or healthy scheduling. | Follow the supplied timeline to the dependency task holding up consumers. For `Csc`, inspect compiler inputs and invocation, analyzer/source-generator timing, and whether compilation was expected for this workload. Measure CPU/node utilization or I/O contention if unknown; do not infer them from wait totals. Validate any change with equivalent successful builds and required outputs. |
-| Commands, restore policy, or starting input/output states differ | Reject attribution to the setting, not the possibility of a real gain. | Give one matched old-setting/new-setting experiment below, not a menu of different workloads or an invented setting name. |
-| Repeated successful runs have matched conditions and outputs | Accept the observed improvement for that workload; use the same summary statistic for both arms: `100 * (old - new) / old`. | Report sample count and observed elapsed-time ranges, not an invented percentage uncertainty interval. Then state residual limits: small sample, one workload/machine/SDK, what restored starting state does and does not control, and no independent rerun. Do not require a checkout to acknowledge the supplied result. |
+**Goal:** measure the original workload, not an easier replacement. Do not infer warm/no-op state
+or assign any part of a confounded timing gap to restore, cache, or setting effects without
+isolating that cause. Measure CPU/node utilization or I/O contention when it matters; do not infer
+it from cumulative target or wait totals.
 
 When a minimal attribution experiment is needed, return **one two-arm table**, not alternatives:
 
