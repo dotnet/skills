@@ -1,9 +1,9 @@
 ---
 name: process-api-net11
 description: >
-  Launch and supervise executable child processes on .NET 11 or later with System.Diagnostics.Process or SafeProcessHandle.
+  Launch and supervise executable child processes (not URLs or documents opened through the shell) on .NET 11 or later with System.Diagnostics.Process or SafeProcessHandle.
   DO NOT USE FOR: opening a help URL in the default browser or opening URLs/documents through operating-system shell associations, including `Process.Start` with `UseShellExecute = true`.
-  These are shell-opening requests, not executable child-process management, even when the request names .NET 11.
+  This applies even when the request names .NET 11.
   DO NOT USE FOR: projects that must remain on .NET 10 or earlier.
   USE FOR: launching executables; preventing redirected stdout/stderr pipe deadlocks; capturing text, bytes, or interleaved lines;
   waiting for exit status; cancellation and timeouts; redirecting standard handles to files, pipes, or the null device;
