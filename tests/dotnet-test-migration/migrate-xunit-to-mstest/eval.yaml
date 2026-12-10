@@ -182,6 +182,10 @@ stimuli:
           dest: OrdersTests.cs
         - src: ./fixtures/handle-icollectionfixture-explicitly-do-not-silently-widen-scope/CustomersTests.cs
           dest: CustomersTests.cs
+    # Grader-only files are staged after the agent finishes, so neither arm sees the
+    # expected contract and the agent cannot edit the checks it is graded against.
+    grading_environment:
+      files:
         - src: ./fixtures/handle-icollectionfixture-explicitly-do-not-silently-widen-scope/two-workers.runsettings
           dest: .eval/two-workers.runsettings
         - src: graders/icollection_contract.py
