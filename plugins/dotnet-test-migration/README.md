@@ -9,6 +9,7 @@ Skills and a GitHub Copilot orchestrator agent for migrating .NET test framework
 - **Convert xUnit to MSTest** — port xUnit (v2 or v3) projects to MSTest v4
 - **Convert NUnit to MSTest** — port NUnit (v3 or v4) projects to MSTest v4
 - **Adopt Microsoft.Testing.Platform** — migrate from the VSTest runner to MTP
+- **Replace .runsettings** — move test configuration into MTP's `testconfig.json`
 - **Orchestrate migrations** — auto-detect the current framework/version/platform and route to the right migration
 
 ## Skills
@@ -21,6 +22,7 @@ Skills and a GitHub Copilot orchestrator agent for migrating .NET test framework
 | **migrate-xunit-to-mstest** | Convert xUnit.net (v2 or v3) test projects to MSTest v4 — attributes, assertions, fixtures, lifecycle, output, parallelization |
 | **migrate-nunit-to-mstest** | Convert NUnit (v3 or v4) test projects to MSTest v4 — constraints, data sources, fixture lifecycle, namespace setup, output, parallelization |
 | **migrate-vstest-to-mtp** | Migrate from the VSTest runner to Microsoft.Testing.Platform |
+| **migrate-runsettings-to-testconfig** | Convert `.runsettings` configuration to MTP `testconfig.json` without losing behavior-changing settings |
 
 ## Agents
 
