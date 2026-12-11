@@ -174,7 +174,7 @@ function renderReport(evidence, dataSha, priorReports) {
     `**Current:** ${current.start} to ${current.end}. **Prior:** ${previous.start} to ${previous.end}.`,
     `**Scope:** ${current.plugins.length} plugins and ${current.skillFocus.skillCount} skills or custom agents. ` +
     `Skill evidence excludes the workflow package population. ${evidence.scope.workflowRuns}`);
-  const reportSections = [
+  const overview = [
     ...focusSections(current, previous, metricContract),
     section('Evaluation run health',
       `${workflowRuns.count} scheduled runs (${counts(workflowRuns.conclusions)}). ` +
@@ -189,6 +189,18 @@ function renderReport(evidence, dataSha, priorReports) {
       `${transitions.revisionUnknownPairs} had an unknown revision. Added coverage: ${comparison.added.length}; missing: ${comparison.missing.length}. ` +
       `A match holds plugin, skill, executor and judge constant, not the skill, scenario, grader, or harness revision. Transitions do not prove cause.`,
       table(['Transition', 'Pairs'], Object.entries(transitions.categories))),
+  ];
+  const methodology = collapsed('Methodology and evidence limits',
+    'Two seven-day windows from the official dashboard snapshot and scheduled evaluation runs in GitHub Actions. ' +
+    'Published results group by plugin, skill, executor and judge. Missing outputs and revisions limit coverage and repeatability.',
+    `${priorReports} prior published comments were available for context. They are not current evaluation evidence.`,
+    list([
+      metricContract.differentiation, metricContract.preferenceLoss, metricContract.completionRegression,
+      metricContract.publishedResultReliability, metricContract.passRate, metricContract.resourceDeduplication,
+      metricContract.insufficientReason, metricContract.aiCredits,
+    ].map(text)));
+  const reportSections = [
+    ...overview,
     collapsed('Most and least differentiated skills versus baseline',
       'Baseline runs the same task without the skill. W/T/L means wins/ties/losses.',
       ...[['Most differentiated', signals.mostDifferentiated], ['Least differentiated', signals.leastDifferentiated],
@@ -206,18 +218,11 @@ function renderReport(evidence, dataSha, priorReports) {
       ...[['Highest token overhead', signals.highestTokenOverhead], ['Lowest token overhead', signals.lowestTokenOverhead]]
         .flatMap(([title, items]) => [`**${title}**`, list(items.map(item => `${pairResult(item)}; paired samples T/B: ` +
           `${item.treatment.n}/${item.baseline.n}`))])),
-    collapsed('Methodology and evidence limits',
-      'Two seven-day windows from the official dashboard snapshot and scheduled evaluation runs in GitHub Actions. ' +
-      'Published results group by plugin, skill, executor and judge. Missing outputs and revisions limit coverage and repeatability.',
-      `${priorReports} prior published comments were available for context. They are not current evaluation evidence.`,
-      list([
-        metricContract.differentiation, metricContract.preferenceLoss, metricContract.completionRegression,
-        metricContract.publishedResultReliability, metricContract.passRate, metricContract.resourceDeduplication,
-        metricContract.insufficientReason, metricContract.aiCredits,
-      ].map(text))),
+    methodology,
   ];
   return {
     version: 1, weekKey, dataSha, windowEnd: current.end, intro, reportSections,
+    editorialBrief: [intro, ...overview, methodology].join('\n\n'),
     defaults: {
       executive_insights: `${current.valueSummary.favorablePairs} of ${current.valueSummary.decidedPairs} decided pairs show benefit. ` +
         `${current.skillFocus.needsAttentionTotal} skills have a completion, preference, or activation signal that needs investigation.`,
@@ -282,18 +287,19 @@ function assembleReport(output, template) {
 
 if (require.main === module) {
   const [command, ...args] = process.argv.slice(2);
-  if (command === 'render' && args.length === 4) {
-    const [evidencePath, dataSha, commentsPath, templatePath] = args;
+  if (command === 'render' && args.length === 5) {
+    const [evidencePath, dataSha, commentsPath, templatePath, briefPath] = args;
     const evidence = JSON.parse(fs.readFileSync(evidencePath, 'utf8'));
     const comments = JSON.parse(fs.readFileSync(commentsPath, 'utf8'));
     if (!Array.isArray(comments)) throw new Error('Invalid prior weekly report comments');
-    const template = renderReport(evidence, dataSha, comments.length);
+    const { editorialBrief, ...template } = renderReport(evidence, dataSha, comments.length);
     const largestField = `${'x'.repeat(299)}\n`.repeat(4) + 'x'.repeat(300);
     assembleReport({ items: [{
       type: 'publish_weekly_eval_report', executive_insights: largestField,
       recommendations: largestField, trends: largestField,
     }] }, template);
     fs.writeFileSync(templatePath, JSON.stringify(template));
+    fs.writeFileSync(briefPath, editorialBrief);
   } else if (command === 'assemble' && args.length === 2) {
     const [outputPath, templatePath] = args;
     const output = JSON.parse(fs.readFileSync(outputPath, 'utf8'));

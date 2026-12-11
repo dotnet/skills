@@ -272,6 +272,12 @@ test('renders complete ranked and per-skill tables that pass the scanner and pub
     ] },
     workflowRuns: [], windowEnd: WINDOW_END,
   });
+  const { editorialBrief } = renderReport(evidence, SNAPSHOT_SHA, 1);
+  assert.match(editorialBrief, /example\/z-first/);
+  assert.match(editorialBrief, /Evaluation run health/);
+  assert.match(editorialBrief, /Progress on matched pairs/);
+  assert.match(editorialBrief, /1 prior published comments/);
+  assert.doesNotMatch(editorialBrief, /Plugin and skill details|not-enough-data/);
   const f = assembledFixture(t, evidence, { executive_insights: 'Two skills show a benefit.' });
   await detect(f);
   const scanned = JSON.parse(fs.readFileSync(f.detectionPath, 'utf8')).items[0].body;
