@@ -184,6 +184,7 @@ stimuli:
       - Binds posted values through SupplyParameterFromForm and initializes only on the initial GET
       - Uses data annotations and field-level validation messages
       - Preserves the user's submitted values on an invalid post
+      - Keeps cross-site request forgery protection that matches the app's target framework in place for the POST and does not disable it
   - name: Isolate two static SSR forms on one page
     tags:
       feature: multiple-static-forms
@@ -238,6 +239,12 @@ stimuli:
       the submit button while saving and do not buffer the whole file in memory.
       Create a minimal DocumentService stub and register it so the project builds.
     environment: *interactive-server-project
+    # Grader-only: runs the built app on loopback, selects a PDF in a headless browser, and
+    # fails unless the page shows the selected file name (a static SSR file input cannot).
+    grading_environment:
+      files:
+        - src: fixtures/grading/check_interactive_route.py
+          dest: .grading/check_interactive_route.py
     graders:
       - type: file-exists
         config:
@@ -255,6 +262,11 @@ stimuli:
           command: dotnet build --no-restore
           expected_exit_code: 0
           timeout: 5m
+      - type: run-command
+        config:
+          command: python3 .grading/check_interactive_route.py /upload-document
+          expected_exit_code: 0
+          timeout: 6m
       - type: prompt
     rubric:
       - Enforces the PDF and 5 MB limits before handing the stream to the service

@@ -1,7 +1,7 @@
 ---
 license: MIT
 name: collect-user-input
-description: Build forms, validate data, and react to user input in Blazor. USE FOR adding forms, search boxes, filter panels, inline editing, data-entry UI, file uploads, validation (annotations or custom), handling form submissions, and binding input controls. Covers EditForm, built-in input components, DataAnnotationsValidator, custom validation, SSR form patterns (SupplyParameterFromForm, FormName, AntiforgeryToken, Enhance), and @bind for simple interactive controls. DO NOT USE for project scaffolding (see create-blazor-project) or prerendering issues (see support-prerendering).
+description: Build forms, validate data, and react to user input in Blazor. USE FOR adding forms, search boxes, filter panels, inline editing, data-entry UI, file uploads, validation (annotations or custom), handling form submissions, and binding input controls. Covers EditForm, built-in input components, DataAnnotationsValidator, custom validation, SSR form patterns (SupplyParameterFromForm, FormName, AntiforgeryToken, Enhance), and @bind for simple interactive controls. Owns any EditForm, validation, or field-error request even when it is phrased as building a component. DO NOT USE for display-only or reusable non-form components with no editable fields (see author-component), components where typing drives debounced or cancellable async work such as live search that abandons in-flight requests (see author-component), project scaffolding (see create-blazor-project), or prerendering issues (see support-prerendering).
 ---
 
 # Collect User Input
@@ -21,6 +21,8 @@ Check `AGENTS.md` for **Interactivity Mode** and **Interactivity Scope**. This d
 |-------|--------|
 | Global | All forms are interactive. `FormName` only needed when explicitly opting a page to static SSR. |
 | Per-page | Forms in static pages use `FormName` + `[SupplyParameterFromForm]`. Forms in `@rendermode` pages use `@bind-Value`. |
+
+If `AGENTS.md` is missing or silent, infer both from the project. `AddInteractive*Components()` and `AddInteractive*RenderMode()` in `Program.cs` only **enable** modes; they apply none. Pages use the render mode of the component that hosts the `Router`. The scope is Global when that component gets a mode — usually `<Routes @rendermode="InteractiveServer" />` in `App.razor`, sometimes through a render-mode variable. If no mode reaches the routed page (for example, a bare `<Routes />` and no `@rendermode` on the page), the page renders as static SSR. A page that needs interactivity (`@bind`, event handlers, `InputFile`) then needs its own `@rendermode`, with a mode that `Program.cs` enables. `InteractiveWebAssembly` and `InteractiveAuto` pages belong in the `.Client` project.
 
 ## EditForm Setup
 
@@ -159,8 +161,10 @@ Display errors with:
 
 For server-round-trip validation (uniqueness checks, business rules):
 
+Every path that changes the message store must call `NotifyValidationStateChanged()`, or `ValidationMessage`/`ValidationSummary` can keep showing a stale server error after the user edits the field. Do not rely on another validator to refresh the display for you. In `Dispose`, unsubscribe and clear your messages so they cannot block a form that outlives the validator.
+
 ```csharp
-public class CustomValidator : ComponentBase
+public class CustomValidator : ComponentBase, IDisposable
 {
     [CascadingParameter]
     private EditContext? EditContext { get; set; }
@@ -170,17 +174,30 @@ public class CustomValidator : ComponentBase
     protected override void OnInitialized()
     {
         messageStore = new ValidationMessageStore(EditContext!);
-        EditContext!.OnValidationRequested += (s, e) => messageStore.Clear();
-        EditContext!.OnFieldChanged += (s, e) => messageStore.Clear(e.FieldIdentifier);
+        EditContext!.OnValidationRequested += OnValidationRequested;
+        EditContext!.OnFieldChanged += OnFieldChanged;
+    }
+
+    private void OnValidationRequested(object? sender, ValidationRequestedEventArgs e)
+    {
+        messageStore!.Clear();
+        EditContext!.NotifyValidationStateChanged();
+    }
+
+    private void OnFieldChanged(object? sender, FieldChangedEventArgs e)
+    {
+        messageStore!.Clear(e.FieldIdentifier);
+        EditContext!.NotifyValidationStateChanged();
     }
 
     public void DisplayErrors(Dictionary<string, List<string>> errors)
     {
+        if (messageStore is null) return; // disposed; a late server response must not re-add errors
         foreach (var (field, messages) in errors)
         {
             foreach (var message in messages)
             {
-                messageStore!.Add(EditContext!.Field(field), message);
+                messageStore.Add(EditContext!.Field(field), message);
             }
         }
         EditContext!.NotifyValidationStateChanged();
@@ -190,6 +207,16 @@ public class CustomValidator : ComponentBase
     {
         messageStore?.Clear();
         EditContext?.NotifyValidationStateChanged();
+    }
+
+    public void Dispose()
+    {
+        if (EditContext is null) return;
+        EditContext.OnValidationRequested -= OnValidationRequested;
+        EditContext.OnFieldChanged -= OnFieldChanged;
+        messageStore?.Clear();
+        messageStore = null;
+        EditContext.NotifyValidationStateChanged();
     }
 }
 ```
@@ -209,10 +236,11 @@ Usage in a form:
 
     private async Task HandleSubmit()
     {
+        var validator = customValidator!; // capture before await; @ref can point to a new instance afterward
         var errors = await RegistrationService.ValidateAsync(Model!);
         if (errors.Count > 0)
         {
-            customValidator!.DisplayErrors(errors);
+            validator.DisplayErrors(errors);
             return;
         }
         // proceed
@@ -318,30 +346,88 @@ When using raw `<form>` instead of `EditForm` in SSR, add the antiforgery token 
 
 `EditForm` includes the antiforgery token automatically.
 
+### Antiforgery / CSRF for SSR posts — check `Program.cs` and the target framework
+
+| Target | Template default | What to do |
+|--------|------------------|------------|
+| `net8.0`–`net10.0` | `app.UseAntiforgery()` is present | Keep it. It is required for SSR form posts. If it is missing, add it after `UseRouting`/`UseAuthentication`/`UseAuthorization` and before endpoint mapping. |
+| `net11.0`+ | `app.UseAntiforgery()` is **not** in the template | SSR posts are protected by automatic header-based CSRF middleware. Add `UseAntiforgery()` only when you need token-based validation; never set `DisableCsrfProtection` without another defense. |
+
+`<AntiforgeryToken />` matters only when the app calls `UseAntiforgery()`. Antiforgery endpoint metadata applies to both protections: on `net11.0`+, `[RequireAntiforgeryToken(required: false)]` also opts the page out of the automatic CSRF check, so never use it on cookie-authenticated pages. In your final summary, state which CSRF protection the form relies on.
+
 ## File Upload
 
-`InputFile` works in **interactive modes only** — not in Static SSR.
+`InputFile` works in **interactive modes only** — not in Static SSR. If no mode reaches the upload page from the router host, the page needs its own `@rendermode`; without one the page renders static and `OnChange` never runs.
+
+- `OpenReadStream` defaults to a **500 KB** maximum and throws above `maxAllowedSize`. Always pass your real limit.
+- `IBrowserFile.Size`, `Name`, and `ContentType` are client-supplied. Use them for friendly early messages, but rely on `maxAllowedSize` for enforcement and never use `Name` as a storage path. An extension check does not prove the file type: where the type matters, check the file signature (the first bytes, for example `%PDF-`) where the stream is consumed.
+- Stream to the destination (`CopyToAsync` to a `FileStream`, blob client, or service). Don't buffer the whole file in a `MemoryStream` or byte array.
+- Guard the upload handler against re-entry, catch service and stream failures, and keep the selection so the user can retry.
 
 ```razor
-<InputFile OnChange="OnFileSelected" accept=".pdf,.jpg,.png" />
+@* Per-page scope: use a mode the project enables. *@
+@rendermode InteractiveServer
+
+<InputFile OnChange="OnFileSelected" accept=".pdf" disabled="@isUploading" />
+@if (selectedFile is not null)
+{
+    <p>@selectedFile.Name (@(selectedFile.Size / 1024) KB)</p>
+}
+@if (error is not null)
+{
+    <p class="text-danger" role="alert">@error</p>
+}
+<button @onclick="UploadAsync" disabled="@(isUploading || selectedFile is null)">
+    @(isUploading ? "Uploading..." : "Upload")
+</button>
 
 @code {
+    private const long MaxFileSize = 5 * 1024 * 1024;
     private IBrowserFile? selectedFile;
+    private bool isUploading;
+    private string? error;
 
-    private async Task OnFileSelected(InputFileChangeEventArgs e)
+    private void OnFileSelected(InputFileChangeEventArgs e)
     {
-        selectedFile = e.File;
+        error = null;
+        selectedFile = null;
+        if (e.FileCount == 0) return; // selection cleared; e.File throws when no file is supplied
+        var file = e.File;
+        if (!file.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) // friendly check only; verify the signature where the stream is read
+            error = "Select a PDF file.";
+        else if (file.Size > MaxFileSize)
+            error = "The file must be 5 MB or smaller.";
+        else
+            selectedFile = file;
+    }
 
-        // Read stream with size limit
-        await using var stream = selectedFile.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
-        // Process stream — save to disk, upload to storage, etc.
+    private async Task UploadAsync()
+    {
+        if (isUploading || selectedFile is null) return; // re-entry guard, not only the disabled button
+        isUploading = true;
+        error = null;
+        try
+        {
+            await using var stream = selectedFile.OpenReadStream(MaxFileSize);
+            await DocumentService.SaveAsync(stream, selectedFile.Name, CancellationToken.None);
+        }
+        catch (IOException)
+        {
+            error = "The file is larger than 5 MB or could not be read. Select it again.";
+        }
+        catch (Exception)
+        {
+            error = "Upload failed. Try again.";
+        }
+        finally
+        {
+            isUploading = false;
+        }
     }
 }
 ```
 
-Stream size limits:
-- **Server:** Default ~30 KB SignalR message size. Call `OpenReadStream(maxAllowedSize)` to increase. Large files stream over the circuit.
-- **WebAssembly:** File is read in the browser. No SignalR limit, but memory constrained.
+On Blazor Server, file bytes stream over the circuit in messages within the SignalR limit, but the first message lists all selected files and can exceed that limit when many files are selected. On WebAssembly, large uploads can fail unless the app uses request streaming, which needs a Chromium-based browser, HTTP/2, and HTTPS. Both obey `maxAllowedSize`.
 
 For multiple files:
 
@@ -349,12 +435,22 @@ For multiple files:
 <InputFile OnChange="OnFilesSelected" multiple />
 
 @code {
+    private const int MaxFiles = 10;
+
     private async Task OnFilesSelected(InputFileChangeEventArgs e)
     {
-        foreach (var file in e.GetMultipleFiles(maxAllowedFiles: 10))
+        if (e.FileCount > MaxFiles) return; // show "Select up to 10 files." — GetMultipleFiles throws above the limit
+        foreach (var file in e.GetMultipleFiles(maximumFileCount: MaxFiles))
         {
-            await using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
-            // Process each file
+            try
+            {
+                await using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+                // Process each file
+            }
+            catch (IOException)
+            {
+                // Too large or unreadable: report this file; an unhandled exception ends a Server circuit
+            }
         }
     }
 }
@@ -362,22 +458,33 @@ For multiple files:
 
 ## Prevent Double Submission
 
-Disable the submit button while processing:
+In interactive render modes, a disabled button alone is not enough: a second click can be dispatched before the re-render that disables it. Guard the handler, report failures, and keep the model so the user can retry. In static SSR, each POST creates a new component instance, so this flag cannot stop a repeat post; deduplicate on the server (for example, with an idempotency key).
 
 ```razor
+@if (submitError is not null)
+{
+    <p class="text-danger" role="alert">@submitError</p>
+}
 <button type="submit" disabled="@isSubmitting">
     @(isSubmitting ? "Saving..." : "Save")
 </button>
 
 @code {
     private bool isSubmitting;
+    private string? submitError;
 
     private async Task HandleSubmit()
     {
+        if (isSubmitting) return;
         isSubmitting = true;
+        submitError = null;
         try
         {
             await SaveService.SaveAsync(Model!);
+        }
+        catch (Exception)
+        {
+            submitError = "Saving failed. Your entries are kept — try again.";
         }
         finally
         {
@@ -386,6 +493,31 @@ Disable the submit button while processing:
     }
 }
 ```
+
+For operations that must not run twice (orders, payments), also send an idempotency key the service can deduplicate on.
+
+## Edit a Copy of a Parameter (Inline Editing)
+
+Never bind inputs to a `[Parameter]` object owned by the parent. Copy it into a private working model on Edit, validate the copy, and raise an `EventCallback` with the copy on Save. Use `OnParametersSet` to drop a stale draft when the parent supplies a different record during editing. Compare a stable key, not the object reference, so a parent re-render or reload of the same record keeps the user's edits:
+
+```csharp
+private InventoryItem? working;        // null = read-only mode
+private int? editingId;               // use the item's key type
+
+protected override void OnParametersSet()
+{
+    if (working is not null && Item.Id != editingId)
+        (working, editingId) = (null, null); // parent switched to another record; discard the stale draft
+}
+
+private void BeginEdit()
+{
+    editingId = Item.Id;
+    working = new InventoryItem { Id = Item.Id, Name = Item.Name, Quantity = Item.Quantity };
+}
+```
+
+Guard Save against re-entry the same way as submit (above).
 
 ## Custom Validation CSS
 
@@ -420,7 +552,10 @@ protected override void OnInitialized()
 - Don't forget `Model ??= new()` in `OnInitialized` — the model is null on GET, populated on POST.
 - Don't use `OnSubmit` together with `OnValidSubmit`/`OnInvalidSubmit` — they're mutually exclusive.
 - Don't omit `<DataAnnotationsValidator />` — validation attributes are silently ignored without it.
-- Don't omit `FormName` in SSR when a page has multiple forms — both forms will fire on any submission.
+- Don't omit `FormName` in static SSR, even for a single form — the POST is rejected with HTTP 400. Names must be unique within a `FormMappingScope`; an ambiguous name throws.
 - Don't use `InputFile` in Static SSR — it requires an interactive render mode.
 - Don't use both `Model` and `EditContext` on an `EditForm` — pick one.
-- Don't forget `<AntiforgeryToken />` in plain `<form>` elements — the server rejects the POST without it.
+- Don't forget `<AntiforgeryToken />` in plain `<form>` elements when the app calls `app.UseAntiforgery()` — the server rejects the POST without it.
+- Don't remove `app.UseAntiforgery()` from a `net8.0`–`net10.0` app, and don't add it to a `net11.0`+ app without a reason — check the target framework first.
+- Don't clear a `ValidationMessageStore` without calling `EditContext.NotifyValidationStateChanged()`.
+- Don't rely on a disabled button alone to prevent duplicate submissions — return early from the handler while a save is running.
