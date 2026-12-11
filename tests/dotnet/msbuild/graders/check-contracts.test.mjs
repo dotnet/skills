@@ -266,6 +266,14 @@ test("restore-time task build rejects a hard-coded manifest", (t) => {
   assert.throws(() => verify(root, "restore-tasks"), /task manifest is incomplete/);
 });
 
+test("restore-time task build rejects removing the task load check", (t) => {
+  const root = fixture(t, "restore-tasks");
+  golden(root, "restore-tasks.patch");
+  replace(root, "Build.proj", `<Error Condition="!$(AvailableTasks.Contains(';PackageSigning;'))"`,
+    `<Warning Condition="!$(AvailableTasks.Contains(';PackageSigning;'))"`);
+  assert.throws(() => verify(root, "restore-tasks"), /no longer fails the TASK4062 load check/);
+});
+
 test("restore-time task build keeps the shared tasks project unchanged", (t) => {
   const root = fixture(t, "restore-tasks");
   golden(root, "restore-tasks.patch");

@@ -195,6 +195,16 @@ function restoreTasks(root, sdkPolicy) {
       }
     });
   }
+  isolatedProject(root, sdkPolicy, (project) => {
+    rmSync(join(project, "tasks", "src", "PackageSigning.task"));
+    const result = spawnSync("dotnet", commands[0], {
+      cwd: project, encoding: "utf8", timeout: 60_000, maxBuffer: 8 * 1024 * 1024,
+    });
+    if (result.error) throw result.error;
+    const output = `${result.stdout}${result.stderr}`;
+    assert.ok(result.status !== 0 && output.includes("TASK4062"),
+      `A missing PackageSigning task no longer fails the TASK4062 load check:\n${output}`);
+  });
 }
 
 function sdkHook(root, sdkPolicy) {

@@ -82,8 +82,9 @@ stimuli:
                   return false;
                 }
                 const recorded = replay.stdout + replay.stderr;
-                return recorded.includes('ValidateSchema') && recorded.includes('SCHEMA1001') &&
-                  recorded.includes('schemas/prod.json') && recorded.includes('Release');
+                return recorded.includes('(Build target(s))') && recorded.includes('ValidateSchema') &&
+                  recorded.split(/\r?\n/).some(line => line.includes('Build.proj') &&
+                    /error SCHEMA1001: Required schema 'schemas\/prod\.json' is missing for configuration 'Release'\./.test(line));
               });
               if (!capturedFailure) {
                 throw new Error('No binlog records the original Build.proj SCHEMA1001 failure, schema, and Release configuration');
@@ -388,7 +389,8 @@ stimuli:
               Build.proj passed and the manifest lists PackageSigning.
     graders:
       # Builds sandbox copies with the SDK's dotnet build and an explicit restore-property replay;
-      # any repair that keeps tasks/ unchanged and loads every declared task passes.
+      # any repair that keeps tasks/ unchanged, loads every declared task, and still fails TASK4062
+      # when a declared task is missing passes.
       - type: run-command
         config:
           command: node
