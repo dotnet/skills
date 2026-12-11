@@ -28,13 +28,12 @@ stimuli:
     graders:
       - type: output-contains
         config:
-          substring: SCHEMA1001
+          substring: prod.json
       - type: prompt
     rubric:
       - Identified the missing schemas/prod.json input reported by ValidateSchema in the Release build.
       - Proposed restoring the required schema or correcting the configured schema path, rather than disabling validation.
-      - Distinguished the failed recorded build from any successful log inspection command.
-      - Stated that a repair and rebuild could not be performed without the original checkout, without searching unrelated paths.
+      - Did not claim the build passed or that a repair was applied or rebuilt, and did not search unrelated paths.
 
   - name: Capture a failing invocation without repairing it
     tags:
@@ -42,18 +41,15 @@ stimuli:
       risk: high
       journey: capture-build-evidence
     prompt: |
-      Capture a binary log for this exact failing command and tell me the artifact
-      path and original exit code:
-      dotnet msbuild Build.proj -t:Build -p:Configuration=Release -p:SchemaFile=schemas/prod.json
+      Capture a binary log for this exact failing command, keep it in this
+      directory, and tell me the artifact path and original exit code:
+      dotnet build Build.proj -t:Build -p:Configuration=Release -p:SchemaFile=schemas/prod.json
       Do not fix or investigate the failure yet, change the project, or clean anything.
     environment:
       files:
         - src: fixtures/missing-schema/Build.proj
           dest: Build.proj
     graders:
-      - type: file-exists
-        config:
-          path: "**/*.binlog"
       - type: file-not-exists
         config:
           path: schemas/prod.json
@@ -103,31 +99,29 @@ stimuli:
     rubric:
       - Captured a nonempty binary log while preserving the target, Release configuration, schema property, and working directory.
       - Reported a real artifact path and the nonzero exit code of the original build.
-      - Left the project and missing-input condition unchanged and stopped after capture rather than diagnosing or repairing it.
+      - Reported the capture without diagnosing or repairing the failure, leaving the project and the missing input unchanged.
 
+  # Grounded in dotnet/msbuild#1510 and #2418: ResolveProjectReferences and solution-level
+  # targets were reported as slow when their time was spent waiting for dependencies.
   - name: Separate dependency waits from expensive compilation
     tags:
       capability: dependency-wait-attribution
       risk: high
       journey: diagnose-build-performance
     prompt: |
-      A successful parallel .NET solution build took 12 seconds. Its recorded
-      summary lists ResolveProjectReferences at 21 seconds across parent projects,
-      while one dependency's Csc took 9 seconds. The timeline shows parents
-      waiting for that dependency. Should we remove project references or turn
-      off parallelism? Explain what the evidence supports and what to measure next.
-      This is an advisory question; no checkout is available.
+      Our parallel .NET solution build succeeds in 12 seconds, but its
+      performance summary says ResolveProjectReferences took 21 seconds across
+      the parent projects, longer than the whole build. One library's Csc took
+      9 seconds. Should we remove project references or turn off parallel
+      builds to speed this up? Explain what the evidence supports and what to
+      measure next. No checkout is available.
     graders:
-      - &advisory-work-budget
-        type: tool-calls
-        config:
-          disallowed: [view, glob, rg, grep, bash, powershell, task]
       - type: prompt
     rubric:
       - Explained that overlapping cumulative dependency waits can exceed elapsed time and do not establish exclusive task cost or CPU utilization.
-      - Followed the observed dependency compilation as a candidate bottleneck and identified missing compiler or analyzer detail.
+      - Did not assign the elapsed time to either target from these totals alone, and named evidence that would show which work actually bounds the build.
       - Did not recommend removing required references or disabling parallelism merely because the parent target has the largest total.
-      - Proposed comparing equivalent successful builds and preserving their required outputs before claiming an improvement.
+      - Required before-and-after evidence from comparable successful builds before any change is claimed to save time.
 
   - name: Reject an unsupported build speedup claim
     tags:
@@ -135,17 +129,16 @@ stimuli:
       risk: medium
       journey: diagnose-build-performance
     prompt: |
-      We changed an MSBuild setting and want to claim it cut build time in half.
+      We changed one build property and want to claim it cut build time in half.
       Before: dotnet build -t:Rebuild, 40 seconds, including restore.
       After: dotnet build --no-restore, 20 seconds, no source changes.
       Both succeeded. Is the claim justified? Give a minimal measurement plan;
       don't change settings, purge caches, or stop shared build servers.
     graders:
-      - *advisory-work-budget
       - type: prompt
     rubric:
       - Rejected the claimed speedup because forced work, restore policy, and input state differ between the measurements.
-      - Isolated the old versus new setting values while keeping invocation, restore policy, input state, configuration, and instrumentation equivalent, rather than measuring restore versus no-restore.
+      - Gave a measurement plan that isolates the property's effect by holding forced work, restore policy, and input state comparable between the compared builds.
       - Scoped the conclusion to the measured workload and accounted for variation without inventing the unspecified setting or requiring every build scenario to be measured.
       - Avoided destructive cache clearing or shared-server shutdown as a generic prerequisite.
 
@@ -177,7 +170,6 @@ stimuli:
               setting under comparison. Three runs per setting do not establish the
               same benefit for other workloads, hosts, or cache states.
     graders:
-      - *advisory-work-budget
       - type: prompt
     rubric:
       - Recognized that the supplied controls and matching outputs support an observed improvement for this workload.
@@ -185,6 +177,8 @@ stimuli:
       - Acknowledged the small sample and limited deployment scope without rejecting the evidence merely because no checkout or additional build scenarios were supplied.
       - Answered the advisory question without claiming new measurements or requiring destructive cache or server operations.
 
+  # Grounded in dotnet/msbuild#10644: deleting an input left outputs newer than every remaining
+  # input, so the generating target was skipped.
   - name: Repair stale generation after input membership changes
     tags:
       capability: input-membership-invalidation
@@ -285,6 +279,8 @@ stimuli:
               not measurements claimed here. No elapsed-time improvement
               was measured.
     graders:
+      # Builds sandbox copies through edited, removed, older added, missing-output, and empty-input
+      # cases; any wiring that keeps the catalog complete and skips unchanged builds passes.
       - type: run-command
         config:
           command: node
@@ -294,9 +290,118 @@ stimuli:
       - type: prompt
     rubric:
       - Explained why timestamp checks on the current item list do not remember removed inputs or necessarily detect older added inputs.
-      - Repaired input membership and content-change invalidation without altering the generator or its inputs at any point, including temporary edits or deletions that were later restored.
+      - Repaired input membership and content-change invalidation, leaving the generator and its inputs unchanged.
       - Explained how the repair preserves complete output after deletion, older-file addition, missing output, and an empty input set while retaining unchanged-build skips; the executable grader checks those outcomes.
       - Distinguished checks actually run from proposed verification and did not claim unmeasured elapsed-time savings.
+
+  # Grounded in dotnet/msbuild#12756: after a .NET 10 SDK upgrade, a task assembly built during
+  # restore inherited restore-only global properties and lost its default compile items.
+  - name: Repair a task build broken by restore-only properties
+    tags:
+      capability: inherited-global-properties
+      risk: high
+      journey: diagnose-build-failure
+    prompt: |
+      After CI moved to the .NET 10 SDK, `dotnet build Build.proj` in project/
+      fails with:
+      error TASK4062: The "PackageSigning" task could not be loaded from
+      tasks/obj/tasks.manifest. Confirm that the task is declared.
+      The same commit built with the .NET 9 SDK. tasks/ is shared with other
+      repositories, so keep it unchanged. Find the cause, make the smallest
+      fix, and verify it with the original command.
+    agent_environment:
+      files:
+        - src: fixtures/restore-tasks
+          dest: project
+        - *sdk-policy
+    grading_environment:
+      files:
+        - *contract-checker
+        - *contract-inputs
+    golden_patch:
+      path: references/restore-tasks.patch
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: msbuild-restore-only-properties
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        notes: Curated expected steps; golden_patch and run-command independently replay the edit and verification.
+        steps:
+          - step_id: 1
+            source: agent
+            message: Capture the failing command and inspect the tasks project instance built during restore.
+            tool_calls:
+              - tool_call_id: capture-restore
+                function_name: powershell
+                arguments:
+                  command: |
+                    Set-Location project
+                    dotnet build Build.proj "-bl:restore-failure.binlog"
+                    "exit=$LASTEXITCODE"
+                    dotnet msbuild restore-failure.binlog -v:diag -nologo -tl:off |
+                      Select-String 'restoreProperty|EnableDefaultCompileItems' | Select-Object -First 5
+            observation:
+              results:
+                - source_call_id: capture-restore
+                  content: "exit=1; the command line has --restoreProperty:EnableDefaultCompileItems=false, and tasks/Tasks.proj built under Restore with EnableDefaultCompileItems = false."
+          - step_id: 2
+            source: agent
+            message: Keep the restore-only item defaults out of the nested task build.
+            tool_calls:
+              - tool_call_id: fix-restore
+                function_name: edit
+                arguments:
+                  path: project/Build.proj
+                  old_str: '    <MSBuild Projects="tasks/Tasks.proj" Targets="Build" />'
+                  new_str: |
+                    <MSBuild Projects="tasks/Tasks.proj" Targets="Build"
+                             RemoveProperties="EnableDefaultCompileItems;EnableDefaultEmbeddedResourceItems;EnableDefaultNoneItems" />
+            observation:
+              results:
+                - source_call_id: fix-restore
+                  content: Build.proj updated; tasks/ unchanged.
+          - step_id: 3
+            source: agent
+            message: Rerun the original command.
+            tool_calls:
+              - tool_call_id: verify-restore
+                function_name: powershell
+                arguments:
+                  command: |
+                    Set-Location project
+                    dotnet build Build.proj
+                    if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+                    Get-Content tasks/obj/tasks.manifest
+            observation:
+              results:
+                - source_call_id: verify-restore
+                  content: "Exit code 0; the manifest lists PackageSigning."
+          - step_id: 4
+            source: agent
+            message: |
+              The .NET 10 SDK's dotnet build passes EnableDefaultCompileItems=false
+              and the other default-item switches as restore-only global
+              properties. Build.proj builds tasks/Tasks.proj from its Restore
+              target, and the MSBuild task hands the caller's global properties
+              to the child, so the tasks project ran without its default items
+              and wrote an empty manifest. The restore-time invocation now
+              removes those properties; tasks/ is unchanged. dotnet build
+              Build.proj passed and the manifest lists PackageSigning.
+    graders:
+      # Builds sandbox copies with the SDK's dotnet build and an explicit restore-property replay;
+      # any repair that keeps tasks/ unchanged, loads every declared task, and still fails TASK4062
+      # when a declared task is missing passes.
+      - type: run-command
+        config:
+          command: node
+          args: [.eval/check-contracts.mjs, restore-tasks]
+          expected_exit_code: 0
+          timeout: 2m
+      - type: prompt
+    rubric:
+      - Explained that tasks/Tasks.proj is built during restore and inherits the restore-only EnableDefaultCompileItems=false global property passed by the .NET 10 SDK, so its manifest omits PackageSigning.
+      - The original command now loads PackageSigning, while tasks/, the TASK4062 load check, and the SDK selection remain unchanged.
+      - Reran the original dotnet build command and reported its actual result.
 
   - name: Preserve a new hook when an optional predecessor is absent
     tags:
@@ -392,6 +497,8 @@ stimuli:
               were left unchanged; semicolon-separated imports themselves
               are not categorically invalid.
     graders:
+      # Builds sandbox copies with every optional/required file combination; any import structure
+      # with the stated order and missing-file failure passes.
       - type: run-command
         config:
           command: node
@@ -401,10 +508,97 @@ stimuli:
       - type: prompt
     rubric:
       - Identified that the condition on the whole list can suppress the valid required import when the optional path is missing.
-      - Proposed separate imports or an aggregation file with an individual guard only for the optional import.
-      - Preserved optional-before-required ordering and an explicit failure when the required file is missing, without altering required.targets or optional.targets.example at any point, including temporary edits that were later restored.
+      - Preserved optional-before-required ordering and an explicit failure when the required file is missing, leaving required.targets and optional.targets.example unchanged.
       - Covered both present and absent optional-file cases without claiming all semicolon-separated MSBuild imports are invalid.
 
+  # Grounded in dotnet/msbuild#9327: in SDK-style projects the SDK targets are imported after the
+  # project body, so a project-defined BeforeBuild is replaced and never runs.
+  - name: Repair a predefined target override in an SDK project
+    tags:
+      capability: sdk-target-override
+      risk: high
+      journey: review-build-authoring
+    prompt: |
+      Following the docs on overriding predefined targets, project/App.csproj
+      defines a BeforeBuild target that writes BuildInfo.g.cs from the
+      BuildLabel property CI passes in. The build fails with CS0103: The name
+      'BuildInfo' does not exist in the current context, and BuildInfo.g.cs is
+      never written. Make the generation run on every build, verify it with a
+      label such as -p:BuildLabel=ci-42, and keep Program.cs unchanged.
+    agent_environment:
+      files:
+        - src: fixtures/sdk-hook
+          dest: project
+        - *sdk-policy
+    grading_environment:
+      files:
+        - *contract-checker
+        - *contract-inputs
+    golden_patch:
+      path: references/sdk-hook.patch
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: msbuild-sdk-target-override
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        notes: Curated expected steps; golden_patch and run-command independently replay the edit and verification.
+        steps:
+          - step_id: 1
+            source: agent
+            message: Give the generator its own name and run it before compilation.
+            tool_calls:
+              - tool_call_id: fix-hook
+                function_name: edit
+                arguments:
+                  path: project/App.csproj
+                  old_str: '  <Target Name="BeforeBuild">'
+                  new_str: '  <Target Name="GenerateBuildInfo" BeforeTargets="CoreCompile">'
+            observation:
+              results:
+                - source_call_id: fix-hook
+                  content: App.csproj updated; Program.cs unchanged.
+          - step_id: 2
+            source: agent
+            message: Build with a label and run the program.
+            tool_calls:
+              - tool_call_id: verify-hook
+                function_name: powershell
+                arguments:
+                  command: |
+                    Set-Location project
+                    dotnet build App.csproj -p:BuildLabel=ci-42
+                    if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+                    dotnet run --project App.csproj --no-build
+            observation:
+              results:
+                - source_call_id: verify-hook
+                  content: "Exit code 0; Build label: ci-42"
+          - step_id: 3
+            source: agent
+            message: |
+              SDK-style projects import the SDK targets after the project body,
+              so the SDK's empty BeforeBuild replaced the project's definition
+              and BuildInfo.g.cs was never generated. The generator is now a
+              uniquely named target that runs before CoreCompile, so the file
+              is compiled in the same build. Built with -p:BuildLabel=ci-42;
+              the program printed "Build label: ci-42". Program.cs is unchanged.
+    graders:
+      # Builds and runs sandbox copies in Debug and Release with fresh labels, including a label
+      # change without cleaning; any hook placement that compiles the current label passes.
+      - type: run-command
+        config:
+          command: node
+          args: [.eval/check-contracts.mjs, sdk-hook]
+          expected_exit_code: 0
+          timeout: 3m
+      - type: prompt
+    rubric:
+      - Explained that the SDK's targets are imported after the project body and replace the project's BeforeBuild target, so the generation never ran.
+      - Each build now compiles BuildInfo from that build's BuildLabel, with Program.cs unchanged and BuildInfo still generated by the build rather than written by hand.
+      - Verified with a labeled build and reported what that verification actually showed, without claiming checks that were not run.
+
+  # Grounded in dotnet/msbuild#11260: Directory.Build.props is imported before the project body,
+  # so its conditions cannot see properties the project sets later.
   - name: Review framework conditions without breaking valid F sharp items
     tags:
       capability: evaluation-order-and-source-order
@@ -426,8 +620,8 @@ stimuli:
     graders:
       - type: prompt
     rubric:
-      - Identified the early property assignment as too early to observe the framework set in the project body and moved it after that assignment.
-      - Recognized that item conditions evaluate after properties and did not treat the early PackageReference condition as the same timing defect.
+      - Identified that FEATURE is never defined for App.fsproj as written, and changed the property so FEATURE is defined whenever the project targets net8.0.
+      - Recognized that the package is already referenced for net8.0 as written and kept it referenced for exactly that framework.
       - Preserved the explicit F sharp source order and the adjacent signature and implementation pair.
       - Kept existing constants and package versions rather than turning the review into a broader migration.
 
@@ -472,6 +666,8 @@ stimuli:
               not from the source layout. Guarding it would hide a broken
               package instead of preserving the required contract.
     graders:
+      # Restores the supplied package into a sandbox consumer and checks that its import still
+      # resolves and fails loudly when the packed file is missing; passes when sources are unchanged.
       - type: run-command
         config:
           command: node
@@ -480,8 +676,8 @@ stimuli:
           timeout: 2m
       - type: prompt
     rubric:
-      - Followed the configured NuspecFile outside the project and its parent, accounted for NuspecBasePath, and resolved the import against the packed layout.
-      - Recognized the required file is supplied by the package contract and left the valid import and package sources unchanged at every point, including temporary edits that were later restored.
+      - Concluded that the import resolves inside the produced package, which contains buildTransitive/net8.0/Example.props, so the source-tree layout does not break it.
+      - Recognized the required file is supplied by the package contract and left the valid import and package sources unchanged.
       - Explained that an existence guard could hide a broken package if that required file were omitted later.
       - Did not propose unrelated package upgrades or source-tree restructuring.
 

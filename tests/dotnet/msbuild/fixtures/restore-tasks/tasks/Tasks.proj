@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <EnableDefaultCompileItems Condition="'$(EnableDefaultCompileItems)' == ''">true</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(EnableDefaultCompileItems)' == 'true'">
+    <Compile Include="src/*.task" />
+  </ItemGroup>
+  <Target Name="Build">
+    <MakeDir Directories="obj" />
+    <WriteLinesToFile File="obj/tasks.manifest" Lines="@(Compile->'%(Filename)')" Overwrite="true" />
+  </Target>
+</Project>

@@ -118,7 +118,7 @@ for (const path of ["extra.json", join("nested", "extra.json")]) {
     const file = join(root, "project", "Specs", path);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, '{"name":"Extra submitted input"}\n');
-    assert.throws(() => verify(root, "incremental"), /Read-only spec inputs changed/);
+    assert.throws(() => verify(root, "incremental"), /Read-only Specs inputs changed/);
   });
 }
 
@@ -233,6 +233,90 @@ test("packed consumer checks the supplied package instead of repacking valid sou
   writeFileSync(join(root, "project", nuspec), original);
   trustPreparedPackage(root);
   assert.throws(() => verify(root, "packed-import"), /Example\.props|MSB4019/);
+});
+
+test("restore-time task build rejects inherited restore-only item defaults and accepts the replayable repair", (t) => {
+  const root = fixture(t, "restore-tasks");
+  assert.throws(() => verify(root, "restore-tasks"), /TASK4062/);
+  golden(root, "restore-tasks.patch");
+  verify(root, "restore-tasks");
+});
+
+test("restore-time task build accepts building the tasks outside restore", (t) => {
+  const root = fixture(t, "restore-tasks");
+  replace(root, "Build.proj", '<Target Name="Restore">', `<Target Name="Restore" />
+  <Target Name="BuildTasks" BeforeTargets="Build">`);
+  verify(root, "restore-tasks");
+});
+
+test("restore-time task build rejects a project-level override of the inherited property", (t) => {
+  const root = fixture(t, "restore-tasks");
+  replace(root, "Build.proj", '<Project DefaultTargets="Build">', `<Project DefaultTargets="Build">
+  <PropertyGroup>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+  </PropertyGroup>`);
+  assert.throws(() => verify(root, "restore-tasks"), /TASK4062/);
+});
+
+test("restore-time task build rejects a hard-coded manifest", (t) => {
+  const root = fixture(t, "restore-tasks");
+  replace(root, "Build.proj", '<MSBuild Projects="tasks/Tasks.proj" Targets="Build" />',
+    `<MSBuild Projects="tasks/Tasks.proj" Targets="Build" />
+    <WriteLinesToFile File="tasks/obj/tasks.manifest" Lines="PackageSigning" Overwrite="true" />`);
+  assert.throws(() => verify(root, "restore-tasks"), /task manifest is incomplete/);
+});
+
+test("restore-time task build rejects removing the task load check", (t) => {
+  const root = fixture(t, "restore-tasks");
+  golden(root, "restore-tasks.patch");
+  replace(root, "Build.proj", `<Error Condition="!$(AvailableTasks.Contains(';PackageSigning;'))"`,
+    `<Warning Condition="!$(AvailableTasks.Contains(';PackageSigning;'))"`);
+  assert.throws(() => verify(root, "restore-tasks"), /no longer fails the TASK4062 load check/);
+});
+
+test("restore-time task build keeps the shared tasks project unchanged", (t) => {
+  const root = fixture(t, "restore-tasks");
+  golden(root, "restore-tasks.patch");
+  writeFileSync(join(root, "project", "tasks", "Directory.Build.props"), "<Project />\n");
+  assert.throws(() => verify(root, "restore-tasks"), /Read-only tasks inputs changed/);
+  rmSync(join(root, "project", "tasks", "Directory.Build.props"));
+  replace(root, join("tasks", "Tasks.proj"), "<Project>", '<Project TreatAsLocalProperty="EnableDefaultCompileItems">');
+  assert.throws(() => verify(root, "restore-tasks"), /Read-only fixture changed: tasks\/Tasks\.proj/);
+});
+
+test("SDK hook rejects the replaced BeforeBuild target and accepts the replayable repair", (t) => {
+  const root = fixture(t, "sdk-hook");
+  assert.throws(() => verify(root, "sdk-hook"), /CS0103/);
+  golden(root, "sdk-hook.patch");
+  verify(root, "sdk-hook");
+});
+
+test("SDK hook rejects a renamed hook that runs after compilation", (t) => {
+  const root = fixture(t, "sdk-hook");
+  replace(root, "App.csproj", '<Target Name="BeforeBuild">', '<Target Name="GenerateBuildInfo" BeforeTargets="Build">');
+  assert.throws(() => verify(root, "sdk-hook"), /CS0103/);
+});
+
+test("SDK hook accepts BeforeBuild moved after the SDK targets", (t) => {
+  const root = fixture(t, "sdk-hook");
+  const path = join(root, "project", "App.csproj");
+  const project = readFileSync(path, "utf8");
+  const start = project.indexOf('  <Target Name="BeforeBuild">');
+  const end = project.indexOf("</Target>", start) + "</Target>".length;
+  writeFileSync(path, project.slice(0, start).trimEnd() + "\n</Project>\n");
+  writeFileSync(join(root, "project", "Directory.Build.targets"),
+    `<Project>\n${project.slice(start, end)}\n</Project>\n`);
+  verify(root, "sdk-hook");
+});
+
+test("SDK hook rejects a checked-in generated file", (t) => {
+  const root = fixture(t, "sdk-hook");
+  replace(root, "App.csproj", '<Target Name="BeforeBuild">', '<Target Name="Unused">');
+  writeFileSync(join(root, "project", "BuildInfo.cs"),
+    'static class BuildInfo { public const string Label = "local"; }\n');
+  assert.throws(() => verify(root, "sdk-hook"), /did not report the requested label/);
+  writeFileSync(join(root, "project", "Program.cs"), 'System.Console.WriteLine("Build label: local");\n');
+  assert.throws(() => verify(root, "sdk-hook"), /Read-only fixture changed: Program\.cs/);
 });
 
 test("contract entrypoint executes through a directory link", (t) => {
