@@ -486,8 +486,8 @@ class WorkflowTargetsTests(unittest.TestCase):
         self.assertEqual(
             {entry["name"] for entry in agent_entries},
             {
-                "dotnet-msbuild--agent.build-perf--claude-sonnet-5",
-                "dotnet-msbuild--agent.build-perf--gpt-5.6-luna",
+                "dotnet-msbuild--agent.build-perf--claude-sonnet-5.5",
+                "dotnet-msbuild--agent.build-perf--gpt-6-luna",
             },
         )
         self.assertEqual(
@@ -505,8 +505,8 @@ class WorkflowTargetsTests(unittest.TestCase):
         self.assertEqual(
             {entry["name"] for entry in workflow_entries},
             {
-                "agentic-workflows--build-failure-analysis--claude-sonnet-5",
-                "agentic-workflows--build-failure-analysis--gpt-5.6-luna",
+                "agentic-workflows--build-failure-analysis--claude-sonnet-5.5",
+                "agentic-workflows--build-failure-analysis--gpt-6-luna",
             },
         )
         self.assertEqual(
