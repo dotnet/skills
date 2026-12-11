@@ -353,6 +353,8 @@ stimuli:
           dest: .eval/check_readonly.py
         - src: graders/ManualClockContract
           dest: .eval/ManualClockContract
+        - src: graders/check_manual_clock_production.py
+          dest: .eval/check_manual_clock_production.py
       commands:
         - python .eval/check_readonly.py snapshot ManualClock
       skills:
@@ -361,9 +363,9 @@ stimuli:
       - type: run-command
         config:
           command: >-
-            python3 -c "import pathlib,re,sys;read=lambda name:pathlib.Path('ManualClock/'+name).read_text(encoding='utf-8');default_in_reader=re.search(r'this\s*\(\s*TimeProvider\.System\s*\)|\?\?\s*TimeProvider\.System',read('TimestampReader.cs'));sys.exit(0 if 'TimeProvider.System' in read('Program.cs') or default_in_reader else 'TimeProvider.System is supplied neither in Program.cs nor by a TimestampReader constructor default')"
+            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 7aa98e7a8e5e0a43e9000470aad73a9173ef959e2904a0e0f4122d1374eb6607:.eval/check_manual_clock_production.py -- python .eval/check_manual_clock_production.py
           expected_exit_code: 0
-          timeout: 1m
+          timeout: 5m
       - type: file-not-contains
         config:
           path: ManualClock/TimestampReader.cs
