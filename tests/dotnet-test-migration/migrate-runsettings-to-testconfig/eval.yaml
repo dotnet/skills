@@ -26,21 +26,12 @@ stimuli:
       - type: run-command
         config:
           command: >-
-            python3 .grading/check_testconfig.py mstest parallelism.enabled 'true|<absent>'
-            parallelism.workers 4 parallelism.scope 'method|methodlevel'
+            python3 .grading/check_testconfig.py settings OrderService.Tests.csproj
+            mstest.parallelism.enabled 'true|<absent>' mstest.parallelism.workers 4 mstest.parallelism.scope 'method|methodlevel'
+            mstest.timeout.test 60000 mstest.timeout.useCooperativeCancellation true
+            mstest.execution.mapInconclusiveToFailed true mstest.output.captureTrace 'false|none'
           expected_exit_code: 0
-      - type: run-command
-        config:
-          command: >-
-            python3 .grading/check_testconfig.py mstest timeout.test 60000
-            timeout.useCooperativeCancellation true
-          expected_exit_code: 0
-      - type: run-command
-        config:
-          command: >-
-            python3 .grading/check_testconfig.py mstest execution.mapInconclusiveToFailed true
-            output.captureTrace 'false|none'
-          expected_exit_code: 0
+          timeout: 5m
       - type: file-not-contains
         config:
           path: OrderService.Tests.csproj
@@ -79,17 +70,15 @@ stimuli:
     grading_environment:
       files: *check-testconfig
     graders:
-      # MSTest defaults to class-level scope when workers are set, so an omitted scope is equivalent.
       - type: run-command
         config:
           command: >-
-            python3 .grading/check_testconfig.py mstest parallelism.enabled 'true|<absent>'
-            parallelism.workers 3 parallelism.scope 'class|classlevel|<absent>'
+            python3 .grading/check_testconfig.py settings Notifications.Tests.csproj
+            mstest.parallelism.enabled 'true|<absent>' mstest.parallelism.workers 3 mstest.parallelism.scope 'class|classlevel|<absent>'
+            mstest.execution.mapInconclusiveToFailed true mstest.timeout.test 20000
+            mstest.execution.treatDiscoveryWarningsAsErrors false
           expected_exit_code: 0
-      - type: run-command
-        config:
-          command: python3 .grading/check_testconfig.py mstest execution.mapInconclusiveToFailed true
-          expected_exit_code: 0
+          timeout: 5m
       - type: run-command
         config:
           command: dotnet test
@@ -99,7 +88,7 @@ stimuli:
       - type: prompt
     rubric:
       - Explains that MSTest refuses to load MSTest settings from both files at once
-      - Carries the remaining MSTest settings (3 class-level workers, inconclusive-to-failed, discovery warnings setting) into testconfig.json instead of dropping them
+      - Preserves 3 class-level workers, the 20-second timeout, inconclusive-to-failed, and nonfatal discovery warnings
       - Keeps the SmtpHost test run parameter available to the tests
       - Runs the tests and reports that they pass
 
@@ -116,6 +105,8 @@ stimuli:
       files:
         - src: ./fixtures/mstest-runconfiguration
           dest: .
+    grading_environment:
+      files: *check-testconfig
     graders:
       - type: file-not-exists
         config:
@@ -124,6 +115,13 @@ stimuli:
         config:
           path: Inventory.Tests.csproj
           value: --settings
+      - type: run-command
+        config:
+          command: >-
+            python3 .grading/check_testconfig.py settings Inventory.Tests.csproj
+            mstest.timeout.test 30000 mstest.execution.mapInconclusiveToFailed true
+          expected_exit_code: 0
+          timeout: 5m
       - type: run-command
         config:
           command: "! cat ./*testconfig.json | grep -Eiq '\"(maxCpuCount|targetPlatform|treatNoTestsAsError)\"'"
@@ -173,8 +171,11 @@ stimuli:
       # Tests never hang, so the run below cannot prove hang dumps stay configured.
       - type: run-command
         config:
-          command: python3 .grading/check_testconfig.py hangdump 600 mini
+          command: >-
+            python3 .grading/check_testconfig.py settings Billing.Tests.csproj mstest.execution.mapInconclusiveToFailed true &&
+            python3 .grading/check_testconfig.py hangdump Billing.Tests.csproj 600 mini
           expected_exit_code: 0
+          timeout: 5m
       - type: run-command
         config:
           command: >-
@@ -204,15 +205,16 @@ stimuli:
       files:
         - src: ./fixtures/xunit-v3-settings
           dest: .
+    grading_environment:
+      files: *check-testconfig
     graders:
       - type: run-command
         config:
-          command: cat ./*testconfig.json | grep -Eiq '"xunit"[[:space:]]*:'
+          command: >-
+            python3 .grading/check_testconfig.py settings Localization.Tests.csproj
+            xunit.parallelizeTestCollections false xunit.diagnosticMessages true xunit.methodDisplay method
           expected_exit_code: 0
-      - type: run-command
-        config:
-          command: cat ./*testconfig.json | grep -Eiq '"parallelizeTestCollections"[[:space:]]*:[[:space:]]*false|"parallelMode"[[:space:]]*:[[:space:]]*"none"'
-          expected_exit_code: 0
+          timeout: 5m
       - type: run-command
         config:
           command: dotnet test
@@ -238,11 +240,14 @@ stimuli:
       files:
         - src: ./fixtures/nunit-settings
           dest: .
+    grading_environment:
+      files: *check-testconfig
     graders:
       - type: run-command
         config:
-          command: "! cat ./*testconfig.json 2>/dev/null | grep -Eiq '\"nunit\"[[:space:]]*:'"
+          command: python3 .grading/check_testconfig.py nunit Shipping.Tests.csproj Carrier=contoso-freight
           expected_exit_code: 0
+          timeout: 5m
       - type: run-command
         config:
           command: dotnet test
@@ -252,8 +257,8 @@ stimuli:
       - type: prompt
     rubric:
       - Recognizes that the NUnit section has no testconfig.json equivalent
-      - Keeps excluding the Nightly category and keeps two test workers, either by retaining those NUnit settings or with a verified equivalent
-      - Keeps the Carrier test parameter available to the tests
+      - Keeps excluding the Nightly category and retains the two-worker setting in the active NUnit runsettings
+      - Migrates the Carrier test parameter to the selected testconfig.json and keeps it available to the tests
       - Runs the tests and reports that exactly the two non-Nightly tests pass
 
   - name: Decline the conversion while the project stays on VSTest
@@ -310,6 +315,8 @@ stimuli:
       files:
         - src: ./fixtures/shared-runsettings
           dest: .
+    grading_environment:
+      files: *check-testconfig
     graders:
       - type: file-not-exists
         config:
@@ -325,7 +332,15 @@ stimuli:
           expected_exit_code: 0
       - type: run-command
         config:
-          command: dotnet test --solution Contoso.slnx
+          command: >-
+            projects="$(dotnet sln Contoso.slnx list | tr '\\' '/')" &&
+            printf '%s\n' "$projects" | grep -Fxq 'tests/Orders.Tests/Orders.Tests.csproj' &&
+            printf '%s\n' "$projects" | grep -Fxq 'tests/Payments.Tests/Payments.Tests.csproj' &&
+            python3 .grading/check_testconfig.py settings tests/Orders.Tests/Orders.Tests.csproj
+            mstest.timeout.test 30000 mstest.execution.mapInconclusiveToFailed true &&
+            python3 .grading/check_testconfig.py settings tests/Payments.Tests/Payments.Tests.csproj
+            mstest.timeout.test 30000 mstest.execution.mapInconclusiveToFailed true &&
+            dotnet test --solution Contoso.slnx
           expected_exit_code: 0
           stdout_matches: Passed!
           timeout: 5m

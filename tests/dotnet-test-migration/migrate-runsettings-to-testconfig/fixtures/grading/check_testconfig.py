@@ -1,21 +1,25 @@
 """Grader-only assertions over the migrated Microsoft.Testing.Platform configuration.
 
 Usage:
-  check_testconfig.py mstest KEY EXPECTED [KEY EXPECTED ...]
-      KEY is a dotted path under the "mstest" section (case-insensitive). EXPECTED is a
+  check_testconfig.py settings PROJECT KEY EXPECTED [KEY EXPECTED ...]
+      KEY is a case-insensitive dotted JSON path. EXPECTED is a
       '|'-separated list of accepted values compared case-insensitively; '<absent>' accepts a
       missing key.
-  check_testconfig.py hangdump TIMEOUT_SECONDS TYPE
+  check_testconfig.py hangdump PROJECT TIMEOUT_SECONDS TYPE
       Requires hang dumps enabled with the given timeout and dump type, configured in
       testconfig.json (commandLineOptions / commandLineOptionDefaults) or in
-      TestingPlatformCommandLineArguments of a project or props file.
+      the project's evaluated TestingPlatformCommandLineArguments.
+  check_testconfig.py nunit PROJECT PARAMETER
+      Requires the parameter in the active JSON file and two workers in active NUnit settings.
 """
 
-import glob
 import json
 import re
 import shlex
+import subprocess
 import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
 
 ABSENT = "<absent>"
 
@@ -56,23 +60,42 @@ def lower_keys(value):
     return value
 
 
-def merge(into, other):
-    for k, v in other.items():
-        if isinstance(v, dict) and isinstance(into.get(k), dict):
-            merge(into[k], v)
-        else:
-            into[k] = v
+def runner_inputs(project):
+    project = Path(project).resolve(strict=True)
+    result = subprocess.run(
+        ["dotnet", "msbuild", project.name, "-restore", "-target:Build", "-nologo",
+         "-getProperty:TargetPath,TestingPlatformCommandLineArguments"],
+        cwd=project.parent, capture_output=True, text=True, encoding="utf-8",
+    )
+    if result.returncode:
+        sys.exit(f"FAIL: could not build {project.name}\n{result.stdout}{result.stderr}")
+    properties = json.loads(result.stdout)["Properties"]
+    output = Path(properties["TargetPath"])
+    lexer = shlex.shlex(properties["TestingPlatformCommandLineArguments"], posix=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    lexer.escape = ""
+    tokens = list(lexer)
+    return project.parent, output.with_suffix(".testconfig.json"), tokens
 
 
-def load_config(required=True):
-    paths = sorted(set(glob.glob("testconfig.json") + glob.glob("*.testconfig.json")))
-    if not paths and required:
-        sys.exit("FAIL: no testconfig.json or <AssemblyName>.testconfig.json next to the project")
-    config = {}
-    for path in paths:
-        with open(path, encoding="utf-8-sig") as f:
-            merge(config, lower_keys(json.loads(strip_jsonc(f.read()))))
-    return config
+def option_value(tokens, option):
+    if option not in tokens:
+        return None
+    index = tokens.index(option) + 1
+    if index == len(tokens) or tokens[index].startswith("--"):
+        sys.exit(f"FAIL: {option} has no argument")
+    return tokens[index]
+
+
+def load_config(project_dir, default, tokens, required=True):
+    selected = option_value(tokens, "--config-file")
+    path = project_dir / selected if selected is not None else default
+    if not path.is_file():
+        if required or selected is not None:
+            sys.exit(f"FAIL: configuration selected by the runner does not exist: {path}")
+        return {}
+    return lower_keys(json.loads(strip_jsonc(path.read_text(encoding="utf-8-sig"))))
 
 
 def normalize(value):
@@ -83,19 +106,20 @@ def normalize(value):
     return str(value).strip().lower()
 
 
-def check_mstest(args):
-    if len(args) % 2:
-        sys.exit("usage: mstest KEY EXPECTED [KEY EXPECTED ...]")
-    node = load_config().get("mstest", {})
+def check_settings(args):
+    project, *pairs = args
+    if not pairs or len(pairs) % 2:
+        sys.exit(__doc__)
+    node = load_config(*runner_inputs(project))
     failures = []
-    for key, expected in zip(args[::2], args[1::2]):
+    for key, expected in zip(pairs[::2], pairs[1::2]):
         value = node
         for part in key.lower().split("."):
             value = value.get(part, ABSENT) if isinstance(value, dict) else ABSENT
         accepted = [e.lower() for e in expected.split("|")]
         actual = ABSENT if value == ABSENT else normalize(value)
         if actual not in accepted:
-            failures.append(f"mstest.{key} = {actual!r}, expected one of {accepted}")
+            failures.append(f"{key} = {actual!r}, expected one of {accepted}")
     if failures:
         sys.exit("FAIL: " + "; ".join(failures))
 
@@ -122,33 +146,27 @@ def to_seconds(text):
     return None
 
 
-def collect_hangdump_options():
+def config_options(config):
     options = {}
-    config = load_config(required=False)
     for section in ("commandlineoptiondefaults", "commandlineoptions"):
         for name, value in config.get(section, {}).items():
             options[name.lstrip("-")] = value
-    for path in glob.glob("**/*.csproj", recursive=True) + glob.glob("**/*.props", recursive=True):
-        if re.search(r"(^|[\\/])(bin|obj)[\\/]", path):
-            continue
-        with open(path, encoding="utf-8-sig") as f:
-            text = f.read()
-        pattern = r"<TestingPlatformCommandLineArguments[^>]*>(.*?)</TestingPlatformCommandLineArguments>"
-        for args in re.findall(pattern, text, re.S):
-            tokens = shlex.split(args.replace("$(TestingPlatformCommandLineArguments)", ""))
-            for i, token in enumerate(tokens):
-                if token.lower().startswith("--hangdump"):
-                    has_value = i + 1 < len(tokens) and not tokens[i + 1].startswith("--")
-                    options[token.lower().lstrip("-")] = tokens[i + 1] if has_value else True
     return options
 
 
 def check_hangdump(args):
-    timeout_seconds, dump_type = float(args[0]), args[1].lower()
-    options = collect_hangdump_options()
+    project, seconds_arg, dump_type = args
+    timeout_seconds = float(seconds_arg)
+    project_dir, default, tokens = runner_inputs(project)
+    config = load_config(project_dir, default, tokens, required=False)
+    options = config_options(config)
+    for option in ("--hangdump-timeout", "--hangdump-type"):
+        if option in tokens:
+            options[option[2:]] = option_value(tokens, option)
     failures = []
-    enabled = options.get("hangdump", ABSENT)
-    if enabled == ABSENT or normalize(enabled) in ("false", "", "[]"):
+    # Passive defaults can supply arguments but cannot enable a flag.
+    enabled = "--hangdump" in tokens or config.get("commandlineoptions", {}).get("hangdump") is True
+    if not enabled:
         failures.append("hang dump collection is not enabled")
     timeout = options.get("hangdump-timeout", ABSENT)
     seconds = None if timeout == ABSENT else to_seconds(normalize(timeout))
@@ -161,8 +179,25 @@ def check_hangdump(args):
         sys.exit("FAIL: " + "; ".join(failures))
 
 
+def check_nunit(args):
+    project, expected_parameter = args
+    project_dir, default, tokens = runner_inputs(project)
+    config = load_config(project_dir, default, tokens)
+    if "nunit" in config:
+        sys.exit("FAIL: the NUnit adapter ignores the nunit JSON section")
+    parameters = config_options(config).get("test-parameter", [])
+    if expected_parameter not in (parameters if isinstance(parameters, list) else [parameters]):
+        sys.exit(f"FAIL: expected test-parameter {expected_parameter!r} in the selected JSON")
+    settings = option_value(tokens, "--settings")
+    if settings is None:
+        sys.exit("FAIL: no --settings file selected for the NUnit worker count")
+    workers = ET.parse(project_dir / settings).findtext("NUnit/NumberOfTestWorkers")
+    if workers is None or workers.strip() != "2":
+        sys.exit(f"FAIL: expected two NUnit workers, got {workers!r}")
+
+
 if __name__ == "__main__":
-    commands = {"mstest": check_mstest, "hangdump": check_hangdump}
+    commands = {"settings": check_settings, "hangdump": check_hangdump, "nunit": check_nunit}
     if len(sys.argv) < 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     commands[sys.argv[1]](sys.argv[2:])

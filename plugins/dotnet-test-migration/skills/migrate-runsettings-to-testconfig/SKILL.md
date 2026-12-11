@@ -59,10 +59,21 @@ Search the workspace (not only the `.runsettings` file itself) for:
 
 ### Step 2: Gate on platform, framework, and versions
 
-Determine the runner per project (`EnableMSTestRunner`, `MSTest.Sdk` without `UseVSTest`,
-`EnableNUnitRunner`, `xunit.v3*` / `YTest.MTP.XUnit2`, `global.json` `test.runner`). If any
-project is on VSTest and the user did not ask to switch: **stop**, keep the runsettings, and say
-why. Do not create `testconfig.json` and do not delete anything.
+Determine which runner **the existing command actually executes** for each consumer. Check the
+SDK and `global.json` selected by that command and evaluate the final project properties
+(`dotnet msbuild <project> -getProperty:UseVSTest,EnableMSTestRunner,EnableNUnitRunner,UseMicrosoftTestingPlatformRunner,TestingPlatformDotnetTestSupport,OutputType`).
+Runner-capable packages or properties alone do not prove MTP execution:
+
+- Native MTP `dotnet test` (`test.runner: Microsoft.Testing.Platform` on .NET 10+) needs a
+  compatible MTP executable and no VSTest opt-out.
+- `dotnet test` in VSTest command mode (including on SDK 8/9) reaches an MTP executable only
+  when its framework runner is enabled and `TestingPlatformDotnetTestSupport=true`.
+- If CI launches the executable directly, verify that executable uses MTP; the `dotnet test`
+  bridge does not apply.
+
+Confirm ambiguous cases against the actual invocation's runner output; a runsettings conflict
+can fail an MTP run without making it a VSTest run. If a consumer is on VSTest and the user did
+not ask to switch, or MTP execution is unconfirmed: **stop**, keep the runsettings, and say why.
 
 Read the resolved versions from `obj/project.assets.json` (restore first if missing), because they
 decide where each setting can go:
