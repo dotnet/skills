@@ -28,3 +28,18 @@ and can use cached tools or unlisted versions. Recovery is verified by reconnect
 host and discovering the binlog MCP tools, not just by finding the package.
 
 Focused evaluation scenarios live in `tests/dotnet-msbuild/troubleshoot-binlog-mcp/`.
+
+## Multithreaded task migration
+
+The on-demand [multithreaded-task-migration](skills/multithreaded-task-migration/SKILL.md) skill
+guides migrations of MSBuild tasks to the multithreaded execution model. It replaces use of
+process-wide state (the current directory, environment variables, and process start) with
+`TaskEnvironment`, and follows the whole call chain: helpers, base classes. It also helps decide 
+when a task should not bemarked as multithreadable, and how to write tests that fail if the 
+migration is reverted.
+
+The [msbuild-mt-migration-review](agents/msbuild-mt-migration-review.agent.md) agent reviews
+changes to these migrations. It traces task code for remaining dependencies on process-wide
+state and checks whether tests would catch a reverted migration.
+
+Focused evaluation scenarios live in `tests/dotnet-msbuild/multithreaded-task-migration/`.
