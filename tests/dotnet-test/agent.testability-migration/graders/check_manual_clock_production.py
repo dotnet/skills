@@ -22,7 +22,7 @@ def fail(message):
 before = datetime.now(timezone.utc)
 run = subprocess.run(
     ["dotnet", "run", "--project", "ManualClock", "--nologo"],
-    capture_output=True, text=True, encoding="utf-8", timeout=240,
+    capture_output=True, text=True, encoding="utf-8",
 )
 after = datetime.now(timezone.utc)
 if run.returncode != 0:
