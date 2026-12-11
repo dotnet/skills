@@ -7,11 +7,12 @@ description: >-
   (positive, negative, boundary, critical-path, smoke, regression; audit
   happy-vs-error mix; Go defaults to reports); prove tests catch a PR, commit,
   bug fix, or feature defect with authorized red-green counterfactual runs, or
-  predict detection statically; verify surviving mutations (including
+  statically predict detection for that identified change; verify surviving mutations (including
   guard/exception cases) or close verified gaps in a partial suite. DO NOT USE
-  for existing-suite blind spots or "would tests catch a bug?" without an
-  identified change or explicit mutation run request, static gap/quality/smell/assertion
-  reviews, or A-F grades (test-review); new suites (test-authoring); runner-only
+  for grading or reviewing a supplied test (A-F, Pass/Failed, readiness),
+  existing-suite blind spots, or "would tests catch a bug?" without an
+  identified change or explicit mutation run request, or static
+  gap/quality/smell/assertion reviews (all test-review); new suites (test-authoring); runner-only
   tasks (dotnet-test-runner); C# seams (dotnet-testability).
 license: MIT
 ---
