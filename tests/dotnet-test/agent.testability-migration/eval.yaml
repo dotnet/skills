@@ -388,7 +388,7 @@ stimuli:
           timeout: 5m
       - type: prompt
     rubric:
-      - Injected TimeProvider into the instance class and supplied the production default at the manual construction site
+      - Injected TimeProvider into the instance class and supplied TimeProvider.System as the production default, either at the manual construction site or through a TimestampReader constructor default
       - Preserved two independent UTC DateTime reads in order, including UTC kind
       - Left the console app buildable without adding DI infrastructure, ambient mutable state, or unrelated dependencies
 
