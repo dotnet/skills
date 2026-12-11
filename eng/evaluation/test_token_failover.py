@@ -825,27 +825,27 @@ class TokenFailoverTests(unittest.TestCase):
             + "\nConvertTo-Json -InputObject @($entries) -Compress\n"
         )
         cases = [
-            ("pull_request", "", "", "", ["claude-sonnet-5", "gpt-5.6-luna"]),
-            ("pull_request_target", "", "", "", ["claude-sonnet-5", "gpt-5.6-luna"]),
-            ("workflow_dispatch", "", "", "", ["claude-sonnet-5", "gpt-5.6-luna"]),
-            ("issue_comment", "/evaluate", "", "", ["claude-sonnet-5", "gpt-5.6-luna"]),
+            ("pull_request", "", "", "", ["claude-sonnet-5.5", "gpt-6-luna"]),
+            ("pull_request_target", "", "", "", ["claude-sonnet-5.5", "gpt-6-luna"]),
+            ("workflow_dispatch", "", "", "", ["claude-sonnet-5.5", "gpt-6-luna"]),
+            ("issue_comment", "/evaluate", "", "", ["claude-sonnet-5.5", "gpt-6-luna"]),
             ("pull_request_review", "/evaluate --full", "", "", [
-                "claude-sonnet-5", "gpt-5.6-luna", "claude-haiku-4.5",
-                "mai-code-1.1-flash", "gpt-5.3-codex",
+                "claude-sonnet-5.5", "gpt-6-luna", "claude-haiku-4.5",
+                "mai-code-2-flash", "gpt-5.3-codex",
             ]),
             ("workflow_dispatch", "", "newer", "", [
                 "gpt-6-astra", "claude-opus-5.5",
             ]),
-            ("schedule", "", "", "0 7 * * 1,3,5", ["claude-sonnet-5", "gpt-5.6-luna"]),
+            ("schedule", "", "", "0 7 * * 1,3,5", ["claude-sonnet-5.5", "gpt-6-luna"]),
             ("schedule", "", "", "0 7 * * 2,6", [
-                "claude-haiku-4.5", "mai-code-1.1-flash", "gpt-5.3-codex",
+                "claude-haiku-4.5", "mai-code-2-flash", "gpt-5.3-codex",
             ]),
             ("schedule", "", "", "0 7 * * 0", [
                 "gpt-6-astra", "claude-opus-5.5",
             ]),
-            ("schedule", "", "", "0 7 * * 4", ["gpt-5.6-sol"]),
-            ("issue_comment", "/evaluate --sol", "", "", ["gpt-5.6-sol"]),
-            ("workflow_dispatch", "", "sol", "", ["gpt-5.6-sol"]),
+            ("schedule", "", "", "0 7 * * 4", ["gpt-6.1-sol"]),
+            ("issue_comment", "/evaluate --sol", "", "", ["gpt-6.1-sol"]),
+            ("workflow_dispatch", "", "sol", "", ["gpt-6.1-sol"]),
         ]
         for event, body, profile, schedule, models in cases:
             with self.subTest(event=event, profile=profile, schedule=schedule):
