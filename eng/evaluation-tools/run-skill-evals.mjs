@@ -362,7 +362,8 @@ async function execute({ root, env, plugin, skill, workers, session }) {
         "--retry-output-dir", join(groupDir, "retries"),
         "--summary", retrySummary,
         "--vally", command, "--workers", workers,
-        "--max-groups", "3", "--max-attempts-per-group", "2",
+        "--max-groups", "6", "--max-attempts-per-group", "2",
+        "--systemic-slot-ratio", "0.5", "--time-budget-minutes", "40",
       ], context, 45);
       if (retryStatus !== 0) {
         console.error(`Executor retry exited ${retryStatus}; transient executor errors may remain unrecovered.`);

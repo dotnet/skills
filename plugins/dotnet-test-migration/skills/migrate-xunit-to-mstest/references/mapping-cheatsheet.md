@@ -311,20 +311,35 @@ xUnit v2 has no equivalent of `TestContext.Current.CancellationToken` -- skip th
 | `[Collection("Db")]` (forces serial within the collection) | `[DoNotParallelize]` on each member class |
 | `[CollectionDefinition("Db", DisableParallelization = true)]` | Same -- `[DoNotParallelize]` on each member class |
 
-> Do not use `ExecutionScope.MethodLevel` to "match xUnit". MethodLevel parallelizes methods *within* a class, which xUnit never does.
+> Do not use `ExecutionScope.MethodLevel` to match xUnit's collection mode: it parallelizes methods *within* a class. For xUnit v3 4.0+ `all` mode, report that MSTest has no exact equivalent rather than silently selecting ClassLevel or MethodLevel.
 
 ### `xunit.runner.json`
 
-Delete `xunit.runner.json` after porting the settings that affect behavior:
+Delete `xunit.runner.json` after porting the settings that affect behavior. Two settings control different scopes and must be translated independently:
+
+- `parallelizeAssembly` controls whether the runner overlaps **different test assemblies**. It never changes scheduling inside an assembly, so it never decides whether `[assembly: Parallelize]` is emitted.
+- VSTest `MaxCpuCount` and MTP `--max-parallel-test-modules` apply to the entire invocation. Change the invocation's concurrency only if it preserves the effective scheduling policy of all participating modules. An assembly's `true` is consent to overlap, not permission to override another module's opt-out. If a shared invocation cannot preserve those policies, keep its settings and report the gap. A single-module invocation needs no cross-assembly setting.
+- `parallelizeTestCollections` (plus `maxParallelThreads`) controls concurrency **inside** the assembly. For each omitted JSON setting, first use the corresponding assembly-level `[CollectionBehavior]` policy when present; otherwise use the xUnit runner default. In particular, omitted `parallelizeTestCollections` is not equivalent to explicitly enabling it when `[CollectionBehavior(DisableTestParallelization = true)]` is present. Resolve the effective enablement and thread limit before deciding whether to emit `[assembly: Parallelize]` and what `Workers` value to use.
+
+With xUnit v3 4.0+ and a supporting runner, resolve the effective mode and thread limit before applying the legacy rows below. An explicit runner override takes precedence; in JSON, `parallelMode` wins over `parallelizeTestCollections` (whose `true` and `false` map to `collections` and `none`). Without a configured override, use assembly-level `[Parallelization(Mode = ..., MaxThreads = ...)]` before defaults (`collections` and processor count). `none` stays serial; `collections` uses the class-level mapping below, accounting for named collections; `all` requires a reported gap. Resolve the thread limit independently: use configured `maxParallelThreads` when supplied, otherwise assembly-level `MaxThreads`, then the default.
 
 | xUnit setting | MSTest equivalent |
 |---|---|
-| `"parallelizeAssembly": false` | MSTest's serial default; omit `[assembly: Parallelize]` |
-| `"parallelizeTestCollections": false` | MSTest's serial default; omit `[assembly: Parallelize]` |
-| `"maxParallelThreads": N` | `[assembly: Parallelize(Workers = N, Scope = ExecutionScope.ClassLevel)]` |
+| `"parallelizeAssembly": false` | Cross-assembly, runner-level. When serial module execution preserves the shared invocation's policy, use MTP `dotnet test` (.NET 10+ SDK MTP mode) `--max-parallel-test-modules 1` or VSTest `.runsettings` `MaxCpuCount=1` for one invocation over multiple test DLLs. If there is no equivalent, report the gap. Resolve in-assembly scheduling independently |
+| `"parallelizeAssembly": true` | Cross-assembly. When all participating modules permit overlap and the source invocation enables it, preserve it using VSTest `.runsettings` `MaxCpuCount=0` (available processors) or the intended MTP `--max-parallel-test-modules` limit. Do not add `[assembly: Parallelize]` for this setting alone |
+| Effective `"parallelizeTestCollections": true` | `[assembly: Parallelize(Workers = 0, Scope = ExecutionScope.ClassLevel)]` (use the effective `maxParallelThreads` value for `Workers` when set) -- even when `parallelizeAssembly` is `false` |
+| Effective `"parallelizeTestCollections": false` | MSTest's serial default; omit `[assembly: Parallelize]` |
+| Omitted `"parallelizeTestCollections"` / `"maxParallelThreads"` | Resolve each omitted setting from assembly-level `[CollectionBehavior]` first, then xUnit defaults. Apply the resulting enablement and thread limit using the rows above; do not assume omitted `parallelizeTestCollections` means `true` or omitted `maxParallelThreads` means `Workers = 0` when the assembly policy specifies otherwise |
+| Effective `"maxParallelThreads": N` | `[assembly: Parallelize(Workers = N, Scope = ExecutionScope.ClassLevel)]` (unless effective `parallelizeTestCollections` is `false`) |
 | `"diagnosticMessages": true` | Use diagnostic CLI output or `.runsettings` verbosity |
-| `"longRunningTestSeconds": N` | `[Timeout(N * 1000)]` on affected tests |
+| `"longRunningTestSeconds": N` | A positive value reports a non-failing diagnostic after N seconds of waiting when `diagnosticMessages` is enabled; `0` disables it. Preserve a non-failing diagnostic if the target runner supports one. Otherwise, report the loss of the warning without changing test outcomes. |
 | `"methodDisplay"` / `"preEnumerateTheories"` / `"appDomain"` | No direct equivalent; document the behavior change |
+
+Example: `{ "parallelizeAssembly": false, "parallelizeTestCollections": true }` becomes `[assembly: Parallelize(Workers = 0, Scope = ExecutionScope.ClassLevel)]` **plus** a runner-level setting (or reported gap) that keeps assemblies from overlapping. Do not collapse it into a fully serial assembly.
+
+If `[assembly: CollectionBehavior(DisableTestParallelization = true)]` is present and the JSON contains only `{ "parallelizeAssembly": false }`, omit `[assembly: Parallelize]`; the omitted collection setting inherits the assembly policy, not xUnit's parallel default.
+
+Do not convert `longRunningTestSeconds` to `[Timeout]` or a runner option that fails or aborts tests. Reserve `[Timeout]` for a source failure deadline such as `[Fact(Timeout = ...)]` or an explicitly requested failure policy. General diagnostic verbosity does not by itself preserve the threshold-triggered warning.
 
 ## 8. Assembly-level attributes
 
@@ -333,6 +348,7 @@ xUnit assembly attributes split into two groups: a few have direct MSTest equiva
 | xUnit | Disposition |
 |---|---|
 | `[assembly: CollectionBehavior(...)]` | Remove -- replaced by `[assembly: Parallelize(...)]` (Section 7) |
+| `[assembly: Parallelization(...)]` (xUnit v3 4.0+) | Remove after translating the effective mode and thread limit or reporting an unsupported mode (Section 7) |
 | `[assembly: TestCaseOrderer(...)]` | Remove + reimplement with MSTest extensibility if needed (flag for manual) |
 | `[assembly: TestCollectionOrderer(...)]` | Remove + flag for manual |
 | `[assembly: TestFramework(...)]` | Remove |

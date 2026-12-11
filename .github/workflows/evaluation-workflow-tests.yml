@@ -8,6 +8,9 @@ on:
       - ".github/workflows/evaluation-workflow-tests.yml"
       - ".github/workflows/fork-infra-check.yml"
       - ".github/workflows/pr-triage.yml"
+      - ".github/workflows/pr-checklist.yml"
+      - ".github/workflows/pr-checklist-signal.yml"
+      - ".github/workflows/skill-coverage.yml"
       - ".github/aw/actions-lock.json"
       - ".github/aw/shared/devops-health.lock.md"
       - ".github/aw/shared/devops-investigate.lock.md"
@@ -30,6 +33,9 @@ on:
       - "eng/evaluation/test_workflow_targets.py"
       - "eng/evaluation/weekly-eval-insights.js"
       - "eng/evaluation/weekly-eval-insights.test.js"
+      - "eng/evaluation/weekly-eval-publishing.test.js"
+      - "eng/evaluation/weekly-eval-followups.js"
+      - "eng/evaluation/weekly-eval-followups.test.js"
       - "eng/dashboard/**"
       - "eng/vally-adapter/**"
       - "eng/skill-validator/src/**"
@@ -44,6 +50,9 @@ on:
       - ".github/workflows/evaluation-workflow-tests.yml"
       - ".github/workflows/fork-infra-check.yml"
       - ".github/workflows/pr-triage.yml"
+      - ".github/workflows/pr-checklist.yml"
+      - ".github/workflows/pr-checklist-signal.yml"
+      - ".github/workflows/skill-coverage.yml"
       - ".github/aw/actions-lock.json"
       - ".github/aw/shared/devops-health.lock.md"
       - ".github/aw/shared/devops-investigate.lock.md"
@@ -66,6 +75,9 @@ on:
       - "eng/evaluation/test_workflow_targets.py"
       - "eng/evaluation/weekly-eval-insights.js"
       - "eng/evaluation/weekly-eval-insights.test.js"
+      - "eng/evaluation/weekly-eval-publishing.test.js"
+      - "eng/evaluation/weekly-eval-followups.js"
+      - "eng/evaluation/weekly-eval-followups.test.js"
       - "eng/dashboard/**"
       - "eng/vally-adapter/**"
       - "eng/skill-validator/src/**"
@@ -91,12 +103,19 @@ jobs:
         with:
           node-version: 22
 
+      - name: Load pinned publication normalizer
+        uses: github/gh-aw-actions/setup@53d0749e19424a918acd82b4d140264ce48f2f14
+
       - name: Run adapter fault-injection and report tests
+        env:
+          GH_AW_ACTIONS_DIR: ${{ runner.temp }}/gh-aw/actions
         run: >-
           node --test
           eng/vally-adapter/*.test.mjs
           eng/dashboard/*.test.js
           eng/evaluation/weekly-eval-insights.test.js
+          eng/evaluation/weekly-eval-publishing.test.js
+          eng/evaluation/weekly-eval-followups.test.js
 
       - name: Run eval grader-script regression tests
         run: node --test tests/*/*/fixtures/grading/*.test.mjs
@@ -136,6 +155,9 @@ jobs:
 
       - name: Test SDK startup ordering without model calls
         run: node --test eng/evaluation-tools/*.test.mjs
+
+      - name: Test PR checklist automation
+        run: node --test .github/scripts/pr-checklist.test.cjs
 
   token-failover:
     runs-on: ubuntu-latest

@@ -11,7 +11,12 @@ on:
     types: [created]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name == 'issue_comment' &&
+    !(github.event.comment.body == '/skill-coverage' ||
+    startsWith(github.event.comment.body, '/skill-coverage ') ||
+    startsWith(github.event.comment.body, '/skill-coverage\n')) &&
+    format('ignored-{0}', github.run_id) || github.event.pull_request.number || github.event.issue.number || github.ref }}
   cancel-in-progress: true
 
 permissions: {}
