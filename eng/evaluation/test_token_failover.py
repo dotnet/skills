@@ -4215,13 +4215,13 @@ esac
             "plugins/dotnet-test/plugin.json",
             "plugins/dotnet-test/agents/test-quality-auditor.agent.md",
             "plugins/dotnet-test/custom-agents/helper.agent.md",
-            "plugins/dotnet-test/skills/test-smell-detection/SKILL.md",
+            "plugins/dotnet-test/skills/test-review/SKILL.md",
             "tests/dotnet-test/agent.test-quality-auditor/eval.yaml",
-            "tests/dotnet-test/test-smell-detection/eval.yaml",
+            "tests/dotnet-test/test-review/eval.yaml",
             "tests/agentic-workflows/RESULT_SCHEMA.md",
             "tests/agentic-workflows/test_graders.py",
             "tests/agentic-workflows/graders/check_result.py",
-            "plugins/dotnet-test/skills/test-smell-detection/references/helper.md",
+            "plugins/dotnet-test/skills/test-review/references/helper.md",
             "plugins/dotnet-test/README.md",
         ]
         expected = changed_files[1:-1]
@@ -4309,7 +4309,7 @@ esac
             matrix_script,
         )
         self.assertIn(
-            '"dotnet-test" = "writing-mstest-tests"',
+            '"dotnet-test" = "dotnet-test-runner"',
             matrix_script,
         )
         self.assertNotIn("Get-Random", matrix_script)

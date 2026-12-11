@@ -78,7 +78,7 @@ test("tool-calls required and disallowed lists affect trajectory results", async
   assert.equal((await grade(required, completedToolCall("view"))).passed, false);
 
   const disallowedSpec = await loadEvalSpec(
-    join("tests", "dotnet-test", "test-value-evidence", "eval.yaml"),
+    join("tests", "dotnet-test", "test-evidence", "eval.yaml"),
   );
   const disallowed = disallowedSpec.stimuli[0].graders.find(
     (grader) => grader.type === "tool-calls",
@@ -88,47 +88,37 @@ test("tool-calls required and disallowed lists affect trajectory results", async
 });
 
 test("read-only test-quality evals reject shell and file-mutation tools", async () => {
-  for (const path of [
-    join("tests", "dotnet-test", "assertion-quality", "eval.yaml"),
-    join("tests", "dotnet-test", "grade-tests", "eval.yaml"),
-  ]) {
-    const spec = await loadEvalSpec(path);
-    const graders = spec.stimuli.flatMap((item) => item.graders ?? [])
-      .filter((grader) => grader.type === "tool-calls"
-        && grader.config?.disallowed?.includes("bash"));
-    assert.ok(graders.length > 0, `${path} must retain read-only tool guards`);
+  const path = join("tests", "dotnet-test", "test-review", "eval.yaml");
+  const spec = await loadEvalSpec(path);
+  const graders = spec.stimuli.flatMap((item) => item.graders ?? [])
+    .filter((grader) => grader.type === "tool-calls"
+      && grader.config?.disallowed?.includes("bash"));
+  assert.ok(graders.length > 0, `${path} must retain read-only tool guards`);
 
-    for (const grader of graders) {
-      for (const tool of [
-        "bash", "powershell", "execute", "shell", "run_shell_command",
-        "local_shell", "edit", "create", "delete", "remove", "apply_patch",
-      ]) {
-        assert.ok(
-          grader.config.disallowed.includes(tool),
-          `${path} must disallow ${tool}`,
-        );
-        assert.equal(
-          (await grade(grader, completedToolCall(tool))).passed,
-          false,
-          `${path} must reject ${tool}`,
-        );
-      }
+  for (const grader of graders) {
+    for (const tool of [
+      "bash", "powershell", "execute", "shell", "run_shell_command",
+      "local_shell", "edit", "create", "delete", "remove", "apply_patch",
+    ]) {
+      assert.ok(
+        grader.config.disallowed.includes(tool),
+        `${path} must disallow ${tool}`,
+      );
+      assert.equal(
+        (await grade(grader, completedToolCall(tool))).passed,
+        false,
+        `${path} must reject ${tool}`,
+      );
     }
   }
 });
 
 test("predictable-output reviews reject additional file-mutation aliases", async () => {
   const spec = await loadEvalSpec(
-    join("tests", "dotnet-test", "assertion-quality", "eval.yaml"),
+    join("tests", "dotnet-test", "test-review", "eval.yaml"),
   );
   const names = [
-    "Review generated registry verification",
-    "Review embedded result payload verification",
-    "Review provider information verification",
     "Review summary and option diagnostic verification",
-    "Review forwarded stream record verification",
-    "Review filtered acceptance run verification",
-    "Preserve intentionally partial and variable output contracts",
   ];
   for (const name of names) {
     const item = spec.stimuli.find((entry) => entry.name === name);

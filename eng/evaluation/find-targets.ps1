@@ -288,7 +288,7 @@ if ("$env:GATE_PR_NUMBER" -ne "") {
     $infraCanarySkills = [ordered]@{
       "dotnet" = "csharp-refactoring"
       "dotnet-msbuild" = "build-perf-diagnostics"
-      "dotnet-test" = "writing-mstest-tests"
+      "dotnet-test" = "dotnet-test-runner"
     }
     $infraCanaryPlugins = @($infraCanarySkills.Keys)
     $entries = @($infraCanarySkills.GetEnumerator() | ForEach-Object {
@@ -298,6 +298,22 @@ if ("$env:GATE_PR_NUMBER" -ne "") {
         -plugin $plugin -contentRoot $contentRoot -selectedSkills @($skill))
       if ($skillEntries.Count -ne 1) {
         throw "Infrastructure canary '$plugin/$skill' does not resolve to exactly one skill evaluation entry."
+      }
+      if ($plugin -eq "dotnet-test") {
+        $skillEntries[0].canary_stimuli = @(
+          "Preserve the runner for a classic packages.config project",
+          "Exclude slow integration tests on VSTest MSTest",
+          "Keep MTP coverage arguments behind the separator in SDK 10 VSTest mode",
+          "Enable diagnostic logs for a native MTP project",
+          "Filter xUnit v3 tests by class on MTP",
+          "Exclude a TUnit category with treenode-filter",
+          "Use the repository unit-test entry point",
+          "SDK 10 VSTest mode bridges to an MSTest.Sdk MTP project",
+          "SDK 9 runner without bridge remains on VSTest",
+          "Negative: VSTest project cannot use MTP hot reload",
+          "Distinguish partially covered branches from covered lines",
+          "Recompute complexity instead of trusting a stale source comment"
+        )
       }
       $skillEntries
     })
@@ -593,7 +609,7 @@ if ($matrixProfile -in @('default','mid','sol','full','newer')) {
     foreach ($m in $models) {
       $route = $judgeRoutes[$m]
       if (-not $route) { throw "No judge route defined for model '$m'" }
-      $expanded += @{
+      $entry = @{
         name        = "$($e.name)--$m"
         plugin      = $e.plugin
         target_kind = if ($e.target_kind) { $e.target_kind } else { "skill" }
@@ -604,6 +620,10 @@ if ($matrixProfile -in @('default','mid','sol','full','newer')) {
         model       = $m
         judge       = $route.judge
       }
+      if ($e.ContainsKey("canary_stimuli")) {
+        $entry.canary_stimuli = $e.canary_stimuli
+      }
+      $expanded += $entry
     }
   }
   $entries = $expanded

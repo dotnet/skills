@@ -33,7 +33,7 @@ Target framework throughout: **MSTest v4** (the few v3-only spellings are explic
 | xUnit | MSTest |
 |---|---|
 | *(no class attribute)* | `[TestClass]` (required) |
-| *(no class modifier)* | Preserve the original hierarchy. Do **not** add `sealed` mechanically -- base/derived test classes are common in xUnit and sealing would break them. `writing-mstest-tests` can apply `sealed` as a follow-up where appropriate. |
+| *(no class modifier)* | Preserve the original hierarchy. Do **not** add `sealed` mechanically -- base/derived test classes are common in xUnit and sealing would break them. After parity, see the MSTest reference in `test-authoring` for when `sealed` is appropriate. |
 | `[Fact]` | `[TestMethod]` |
 | `[Theory]` | `[TestMethod]` (MSTest 3+ unified; `[DataTestMethod]` still works but is not needed) |
 | `[Fact(DisplayName = "x")]` | MSTest 4: `[TestMethod(DisplayName = "x")]`; MSTest 3: `[TestMethod("x")]` |
@@ -43,7 +43,7 @@ Target framework throughout: **MSTest v4** (the few v3-only spellings are explic
 | `[Trait("Category", "Unit")]` | `[TestCategory("Unit")]` |
 | `[Trait("Owner", "alice")]` | `[Owner("alice")]` on each affected test method (`Owner` targets methods only; expand xUnit v3 class/assembly owner traits to their tests). `Owner` is a reserved VSTest property and is rejected by `TestPropertyAttribute` |
 | `[Collection("Db")]` | Step 8 + Step 11: `[DoNotParallelize]` (serialization) + `[ClassInitialize]` (sharing) -- preserve scope explicitly |
-| Custom `FactAttribute` subclass | Custom `TestMethodAttribute` subclass overriding `ExecuteAsync` (MSTest v4). See `writing-mstest-tests` and `migrate-mstest-v3-to-v4` for `CallerInfo` constructor pattern |
+| Custom `FactAttribute` subclass | Custom `TestMethodAttribute` subclass overriding `ExecuteAsync` (MSTest v4). See `migrate-mstest-v3-to-v4` for the `CallerInfo` constructor pattern |
 | Custom `TheoryAttribute` subclass | Same -- subclass `TestMethodAttribute`; expose data via `ITestDataSource` |
 
 > Both `[TestCategory]` and `[TestProperty]` are **filterable** at runtime:
@@ -225,7 +225,7 @@ These xUnit assertions have no MSTest equivalent. Convert each manually:
 | `IAsyncLifetime.InitializeAsync()` | `[TestInitialize] public async Task InitAsync()` |
 | `IAsyncLifetime.DisposeAsync()` | `[TestCleanup] public async Task CleanupAsync()` |
 
-> Per `writing-mstest-tests`: prefer the constructor for sync initialization (it allows `readonly` fields and works correctly with nullability). Use `[TestInitialize]` only for async setup or when `TestContext` is needed but you have not adopted constructor injection.
+> Prefer the constructor for sync initialization (it allows `readonly` fields and works correctly with nullability). Use `[TestInitialize]` only for async setup or when `TestContext` is needed but you have not adopted constructor injection.
 
 ### Class-level fixtures (shared across tests in one class)
 
@@ -259,19 +259,15 @@ public sealed class OrderTests
 
 ### Cross-class fixtures (`ICollectionFixture<T>` / `[CollectionDefinition]`)
 
-xUnit collections do two things at once: (1) share a fixture instance across multiple test classes, **and** (2) serialize execution of those classes (no parallel execution within a collection). MSTest decouples these:
+xUnit shares one `ICollectionFixture<T>` instance among a collection's members and disposes it when the collection finishes. A collection-specific static `Lazy<T>` can share the instance, but only its initialization is synchronized. Use a single cleanup owner; per-class cleanup must not dispose a fixture that another class may still need. MSTest has no built-in collection cleanup hook. Use `[AssemblyInitialize]` only for genuinely assembly-wide setup. If you dispose a lazily created collection fixture in `[AssemblyCleanup]`, guard against creating it during cleanup and disclose that disposal is delayed to assembly end. If collection-end disposal is required, arrange explicit collection-scoped lifecycle management or flag it for manual migration.
 
-- **Sharing** -> `[AssemblyInitialize]` (genuinely process-wide) **or** static `Lazy<T>` shared helper referenced by each class's `[ClassInitialize]`
-- **Serialization** -> `[DoNotParallelize]` on each member class
-
-Map deliberately:
-
-| xUnit collection setup | MSTest equivalent |
+| xUnit collection setup | MSTest scheduling with class-level parallelism |
 |---|---|
-| `[CollectionDefinition("Db")]` + `ICollectionFixture<DbFixture>`, member classes have `[Collection("Db")]`, parallelization default | Static `Lazy<DbFixture>` helper + `[ClassInitialize]` per class. No `[DoNotParallelize]` needed |
-| Same but `[CollectionDefinition("Db", DisableParallelization = true)]` | Same as above + `[DoNotParallelize]` on each member class |
-| Genuinely process-wide singleton (e.g., `WebApplicationFactory` for a TestServer the whole assembly hits) | `[AssemblyInitialize]` + `[AssemblyCleanup]` in a dedicated `AssemblySetup` class -- with the user's explicit acknowledgement that scope widens to the whole assembly |
+| Multi-class collection in the default `collections` mode | `[DoNotParallelize]` on each member class preserves member serialization, but also prevents those classes from overlapping unrelated tests. Keep unrelated classes eligible for parallelism with one another. |
+| `[CollectionDefinition("Db", DisableParallelization = true)]` | `[DoNotParallelize]` on each member class, even when the collection has only one member. The source already barred overlap with other collections. |
 | Custom `ITestCollectionOrderer` | **Manual** -- MSTest's `[TestMethodAttribute]` ordering model is different; flag for review |
+
+If the assembly already runs serially, no additional scheduling attribute is needed. If the source allows overlap with other collections and that overlap is required, `[DoNotParallelize]` is not equivalent: use a collection-scoped scheduling strategy or flag it for manual migration.
 
 ### Assembly-level fixtures
 
@@ -305,11 +301,11 @@ xUnit v2 has no equivalent of `TestContext.Current.CancellationToken` -- skip th
 
 | xUnit default | MSTest equivalent |
 |---|---|
-| Parallel across test classes, serial within a class | `[assembly: Parallelize(Workers = 0, Scope = ExecutionScope.ClassLevel)]` |
+| Parallel across collections, serial within a collection | `[assembly: Parallelize(Workers = 0, Scope = ExecutionScope.ClassLevel)]` plus the collection restrictions below |
 | xUnit + `[CollectionBehavior(DisableTestParallelization = true)]` | Omit `[assembly: Parallelize]` |
 | xUnit + `[CollectionBehavior(MaxParallelThreads = N)]` | `[assembly: Parallelize(Workers = N, Scope = ExecutionScope.ClassLevel)]` |
-| `[Collection("Db")]` (forces serial within the collection) | `[DoNotParallelize]` on each member class |
-| `[CollectionDefinition("Db", DisableParallelization = true)]` | Same -- `[DoNotParallelize]` on each member class |
+| Multiple classes in `[Collection("Db")]` in `collections` mode | With class-level parallelism, `[DoNotParallelize]` on each member class also prevents overlap with unrelated tests; disclose this difference |
+| `[CollectionDefinition("Db", DisableParallelization = true)]` | With class-level parallelism, `[DoNotParallelize]` on each member class preserves the source's lack of overlap with other collections |
 
 > Do not use `ExecutionScope.MethodLevel` to match xUnit's collection mode: it parallelizes methods *within* a class. For xUnit v3 4.0+ `all` mode, report that MSTest has no exact equivalent rather than silently selecting ClassLevel or MethodLevel.
 

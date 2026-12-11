@@ -204,8 +204,8 @@ configuration, discovery, attribute-inheritance, and custom data-source details.
 
 ## Related Skills
 
-- `writing-mstest-tests` -- for modern MSTest v4 assertion APIs and test authoring best practices
-- `run-tests` -- for running tests after migration
+- `test-authoring` -- after migration validation, use its `references/writing-mstest-tests.md` for further MSTest v4 authoring
+- `dotnet-test-runner` -- when the post-migration test command or options are unclear
 
 ## Common Pitfalls
 
