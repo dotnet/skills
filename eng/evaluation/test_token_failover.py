@@ -3887,10 +3887,12 @@ esac
             "retry-executor-timeouts.mjs",
             run_script,
         )
-        self.assertIn(
-            '--max-groups 3',
-            run_script,
-        )
+        for argument in (
+            '--max-groups 6',
+            '--systemic-slot-ratio 0.5',
+            '--time-budget-minutes 40',
+        ):
+            self.assertIn(argument, run_script)
         self.assertIn(
             '--max-attempts-per-group 2',
             run_script,
@@ -4213,13 +4215,13 @@ esac
             "plugins/dotnet-test/plugin.json",
             "plugins/dotnet-test/agents/test-quality-auditor.agent.md",
             "plugins/dotnet-test/custom-agents/helper.agent.md",
-            "plugins/dotnet-test/skills/test-smell-detection/SKILL.md",
+            "plugins/dotnet-test/skills/test-review/SKILL.md",
             "tests/dotnet-test/agent.test-quality-auditor/eval.yaml",
-            "tests/dotnet-test/test-smell-detection/eval.yaml",
+            "tests/dotnet-test/test-review/eval.yaml",
             "tests/agentic-workflows/RESULT_SCHEMA.md",
             "tests/agentic-workflows/test_graders.py",
             "tests/agentic-workflows/graders/check_result.py",
-            "plugins/dotnet-test/skills/test-smell-detection/references/helper.md",
+            "plugins/dotnet-test/skills/test-review/references/helper.md",
             "plugins/dotnet-test/README.md",
         ]
         expected = changed_files[1:-1]
@@ -4307,7 +4309,7 @@ esac
             matrix_script,
         )
         self.assertIn(
-            '"dotnet-test" = "writing-mstest-tests"',
+            '"dotnet-test" = "dotnet-test-runner"',
             matrix_script,
         )
         self.assertNotIn("Get-Random", matrix_script)
@@ -5467,7 +5469,7 @@ jq() { printf '{"schemaVersion":1}\\n'; }
                         {"value": "old"},
                     )
 
-    def test_successful_fallback_reports_the_replay_outage_as_failure(self) -> None:
+    def test_successful_fallback_reports_the_replay_outage_as_warning(self) -> None:
         step = self.steps["Report unavailable replay source"]
         self.assertEqual(
             step["if"], "steps.check-replay.outputs.source_unavailable == 'true'"
@@ -5490,8 +5492,9 @@ jq() { printf '{"schemaVersion":1}\\n'; }
                 text=True,
                 timeout=30,
             )
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("::error title=Replay viewer update unavailable::", result.stdout)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("::warning title=Replay viewer update unavailable::", result.stdout)
+            self.assertNotIn("::error", result.stdout)
             self.assertIn(
                 "Dashboard deployment completed with the existing viewer.",
                 summary.read_text(encoding="utf-8"),

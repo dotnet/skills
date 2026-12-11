@@ -38,16 +38,20 @@ agent surface.
 Evaluation-infrastructure changes run one fixed Vally sentinel from each
 representative plugin: `dotnet/csharp-refactoring`,
 `dotnet-msbuild/build-perf-diagnostics`, and
-`dotnet-test/writing-mstest-tests`, the native-agent sentinel
+`dotnet-test/dotnet-test-runner`, the native-agent sentinel
 `dotnet-msbuild/agent.build-perf`, and the agentic-workflow sentinel
-`agentic-workflows/build-failure-analysis`. This exercises the Vally baseline,
-isolated, plugin, comparison, and adaptation path, the native custom-agent
-adapter, and the workflow-prompt SDK lane without making infrastructure
-validation depend on every unrelated eval in those plugins. Discovery fails if
-any sentinel is unavailable. Valid version-only root manifest changes do not
-run model evaluations; repository versioning and manifest checks validate
-those mechanical edits. Skill, agent, test, and semantic manifest changes
-still select their normal targeted plugin evaluation surface.
+`agentic-workflows/build-failure-analysis`. The runner sentinel uses a fixed
+list of at most 15 named stimuli from `eng/evaluation/find-targets.ps1` and
+fails if any name is missing or ambiguous. The full runner eval is unchanged
+for skill changes, scheduled runs, and manual skill evaluations. Together, the
+sentinels exercise the Vally baseline, isolated, plugin, comparison, and
+adaptation path, the native custom-agent adapter, and the workflow-prompt SDK
+lane without making infrastructure validation depend on unrelated evals in
+those plugins. Discovery fails if any sentinel is unavailable. Valid
+version-only root manifest changes do not run model evaluations; repository
+versioning and manifest checks validate those mechanical edits. Skill, agent,
+test, and semantic manifest changes still select their normal targeted plugin
+evaluation surface.
 
 The native agent parser stages `stimuli[].environment.files`, not a shared
 suite-level `environment.files` block. Declare required authentication helpers
@@ -222,15 +226,17 @@ startup calls can create multiple transports. Supported versions through SDK 1.0
 session creation to wait until the filesystem provider is ready. The trusted
 `eng/evaluation-tools/vally.mjs` launcher loads a version-checked startup guard.
 For those older supported versions, it shares startup per client and waits for
-readiness before creating or resuming sessions. SDK 1.0.29 fixes both races, so
-the guard accepts that version without patching its native methods. Unknown
-versions still fail explicitly until their startup behavior has been reassessed.
+readiness before creating or resuming sessions. SDK 1.0.29 fixed both races, and
+SDK 1.0.34 retains those fixes, so the guard accepts both versions without
+patching their native methods. Unknown versions still fail explicitly until their
+startup behavior has been reassessed.
 The guard does not reduce trial concurrency or suppress startup failures.
 Both evaluation and comparison commands use this launcher through `PATH`.
 When updating the SDK, reassess the guard and run
 `node --test eng/evaluation-tools/*.test.mjs` before changing the supported
-versions or removing it. On SDK 1.0.29, these tests exercise native startup and
-session ordering and verify that the guard leaves the methods unchanged.
+versions or removing it. On SDK 1.0.29 or 1.0.34, these tests exercise native
+startup and session ordering and verify that the guard leaves the methods
+unchanged.
 
 ### Investigation steps
 
@@ -304,7 +310,8 @@ comparison as unknown rather than guessing.
 If the replay viewer's source is unavailable, the deployment checks the
 existing viewer and staged evaluation data before publishing without replacing
 the viewer. The job summary records the retained viewer revision and the job
-fails after deployment to keep the source outage visible. A missing viewer or
+emits a warning after deployment to keep the source outage visible without
+failing the run. A missing viewer or
 evaluation data stops deployment. Session-data publication is separate and can
 still fail.
 
@@ -630,9 +637,14 @@ bounded SDK transport class. The summary is written before and after every
 retry so an outer watchdog termination still leaves the active attempt and the
 last completed accounting for diagnosis. The merged record retains the original
 experiment provenance; `executorRetry.retryRunId` identifies the successful
-retry run. Persistent transient failures, other executor failures, or more than
-three affected eval/variant groups remain measurement-invalid and keep the
-matrix leg red. The optional whole-plugin arm is report-only telemetry and is
+retry run. Up to six eval/variant groups are retried, whole evals first by
+failed slots; groups above that budget appear in `deferredGroups`. Recovery is
+skipped (`skippedReason`) only when more than six groups are affected and more
+than half of all baseline and skilled slots failed. No pass starts after the
+40-minute budget, and a group whose last pass no longer fits the remaining time
+is skipped while shorter groups continue (`timeBudgetExhausted`). Persistent transient failures, other
+executor failures, deferred groups, and skipped recovery remain
+measurement-invalid and keep the matrix leg red. The optional whole-plugin arm is report-only telemetry and is
 not retried.
 
 If Vally writes a JSON record that cannot satisfy the comparison schema, the
@@ -642,6 +654,8 @@ quality result.
 
 For comparison-judge failures, inspect `errors[].code`. Known codes include
 `judge_session_idle_timeout`, `judge_organization_disabled`,
+`judge_authorization_failed` (the judge rejected its credential, for example
+`Authorization error. Your credentials may be expired or invalid.`),
 `judge_rate_limited`, and `judge_service_error`. The adapter makes one targeted retry. It keeps every
 successful first-attempt judgment fixed and replaces only errored slots. A
 recovered transient appears in `recoveredErrors[]`; an unresolved failure stays
@@ -667,7 +681,8 @@ preserved executor trajectories for exactly that stimulus and trial. Read
 ```
 
 Only a slot that is still errored after the slice retry and whose latest
-classification is transient is eligible, so `judge_organization_disabled` and
+classification is transient is eligible, so `judge_organization_disabled`,
+`judge_authorization_failed`, and
 unrecognized codes are never re-judged. If the coarse slice retry process
 crashed before it produced a report, the narrower pass may still use the
 original transient classification, but only when the preserved baseline and

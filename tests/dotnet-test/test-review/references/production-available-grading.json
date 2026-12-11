@@ -1,0 +1,16 @@
+{
+  "schema_version": "ATIF-v1.6",
+  "session_id": "grading-existing-calibration",
+  "agent": {
+    "name": "reference",
+    "version": "1.0.0",
+    "model_name": "curated"
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "source": "agent",
+      "message": "## Summary\n**Result: Failed** — 4 Failed, 1 Uncertain, 1 Pass. Replace swallowed exceptions and self-comparisons with meaningful outcomes.\n\n## Per-test table\n| Test | Result | Quality | Notes | How to improve |\n|------|--------|---------|-------|----------------|\n| `Banking.Tests.BankAccountTests.Deposit_NonPositiveAmount_HandledGracefully` | Failed | F (0–59) | Swallows exceptions and asserts nothing. | Replace try/catch with Assert.ThrowsException<ArgumentOutOfRangeException>(() => account.Deposit(-5m)). |\n| `Banking.Tests.BankAccountTests.Withdraw_SufficientFunds_LeavesBalanceUnchangedFromItself` | Failed | D (60–69) | Balance is compared with itself. | Assert.AreEqual(60m, account.Balance) after withdrawing 40m from 100m. |\n| `Banking.Tests.BankAccountTests.ApplyInterest_RateDependsOnTier_UpdatesBalance` | Failed | D (60–69) | Conditional assertions select their own expected outcome. | Arrange an explicit Standard tier and 0.01m rate, then assert 1010m without branching on account.Tier. |\n| `Banking.Tests.BankAccountTests.Deposit_PositiveAmount_UpdatesBalance` | Failed | A (90–100) | Leftover debug output is actionable, not a quality deduction. | Remove Console.WriteLine after Deposit(25m); retain the balance and tier assertions. |\n| `Banking.Tests.BankAccountTests.Withdraw_AlreadyClosed_Throws` | Uncertain | — | The named method is not in the supplied test file. | Supply its body or confirm the method name. |\n| `Banking.Tests.BankAccountTests.Withdraw_AmountExceedsBalance_ThrowsInsufficientFunds` | Pass | A (90–100) | Checks the promised exception and message. | None |\n\nPseudo-mutation evidence: Candidate survivor (unverified). Omitting Balance -= amount makes Withdraw(40m) from 100m leave 100m instead of 60m; the self-comparison still passes. The existing D rubric already accounts for the tautology in its prescribed dimensions; mutation evidence adds no deduction.\nLikely killed (inferred): removing the insufficient-funds guard lets an overdraw proceed without the exception asserted by the insufficient-funds test.\n"
+    }
+  ]
+}

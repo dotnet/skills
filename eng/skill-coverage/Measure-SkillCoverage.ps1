@@ -20,7 +20,7 @@
     Plugin directory name (e.g., "dotnet-test").
 
 .PARAMETER SkillName
-    Skill directory name (e.g., "writing-mstest-tests").
+    Skill directory name (e.g., "dotnet-test-runner").
 
 .PARAMETER All
     Analyze all skills across all plugins.
@@ -36,7 +36,7 @@
     Repository root path. Auto-detected from script location by default.
 
 .EXAMPLE
-    ./Measure-SkillCoverage.ps1 -PluginName dotnet-test -SkillName writing-mstest-tests
+    ./Measure-SkillCoverage.ps1 -PluginName dotnet-test -SkillName dotnet-test-runner
 .EXAMPLE
     ./Measure-SkillCoverage.ps1 -All
 .EXAMPLE
