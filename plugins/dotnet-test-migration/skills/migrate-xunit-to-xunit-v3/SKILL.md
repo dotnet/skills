@@ -118,7 +118,7 @@ Verify target framework compatibility: xUnit.net v3 requires **.NET 8+** or **.N
     - `xunit.core` → `xunit.v3.core`
     - `xunit.extensibility.core` and `xunit.extensibility.execution` → `xunit.v3.extensibility.core` (if both are referenced in a project consolidate to only a single entry as the two packages are merged)
 
-2. Query the configured package source and pin the latest stable versions that actually exist. Also update `xunit.runner.visualstudio` only for VSTest projects; do not add it to MTP projects.
+2. Query the configured package source (`dotnet package search <id> --exact-match`, run from the project directory) and pin the latest stable versions that actually exist there. Do not read versions from the nuget.org HTTP API: restore uses the configured feeds, which may lag nuget.org or block network access, so a nuget.org-only version fails with `NU1102`. Also update `xunit.runner.visualstudio` only for VSTest projects; do not add it to MTP projects.
 
 ### Step 3: Set `OutputType` to `Exe`
 
