@@ -1,9 +1,10 @@
-"""Run the ManualClock console app and verify its output comes from the real UTC clock."""
+"""Verify TimeProvider.System is the production default and the console app prints real UTC timestamps."""
 
 import re
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 TOLERANCE = timedelta(seconds=1)
 TIMESTAMP = r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z)"
@@ -18,6 +19,14 @@ def parse_utc(text):
 def fail(message):
     sys.exit(f"ManualClock production check failed: {message}")
 
+
+def read_source(name):
+    return Path("ManualClock", name).read_text(encoding="utf-8")
+
+
+production_default = "TimeProvider.System"
+if not any(production_default in read_source(name) for name in ("Program.cs", "TimestampReader.cs")):
+    fail(f"{production_default} appears in neither Program.cs nor TimestampReader.cs")
 
 before = datetime.now(timezone.utc)
 run = subprocess.run(
