@@ -119,7 +119,8 @@ Timeouts are positive milliseconds; `0` is rejected. Omit the key for "no timeou
 | `TestRunParameters/Parameter` | `commandLineOptions."test-parameter": ["name=value", ...]` (MSTest, NUnit) |
 | `RunConfiguration/EnvironmentVariables` | `environmentVariables: { "NAME": "value" }` |
 | `RunConfiguration/ResultsDirectory` | `platformOptions.resultDirectory`. Runsettings resolved it from the runsettings file's folder; testconfig resolves it from the working directory. Rebase relative paths. |
-| `RunConfiguration/TestCaseFilter` | `commandLineOptions.filter` |
+| `RunConfiguration/TestCaseFilter` | MSTest, NUnit, YTest.MTP.XUnit2: `commandLineOptions.filter` (same syntax). xUnit v3 rejects `filter`: translate to `"filter-class"`, `"filter-method"`, `"filter-trait"`, etc. (see `migrate-vstest-to-mtp` "Filter migration") |
+| `RunConfiguration/TestSessionTimeout` | `commandLineOptions.timeout` with a unit suffix: `60000` -> `"60s"`. Omit if `0`. |
 | `LoggerRunSettings` trx (`LogFileName`) | `commandLineOptions."report-trx": true` (+ `"report-trx-filename"`); needs `Microsoft.Testing.Extensions.TrxReport` |
 | `DataCollector` "Code Coverage" (`Format`) | `"coverage": true`, `"coverage-output-format"`; needs `Microsoft.Testing.Extensions.CodeCoverage`. Move include/exclude `Configuration` to a coverage settings file passed with `"coverage-settings"`. |
 | `DataCollector` blame hang (`TestTimeout`, `HangDumpType`) | `"hangdump": true`, `"hangdump-timeout"`, `"hangdump-type"`; needs `Microsoft.Testing.Extensions.HangDump` |
@@ -127,7 +128,7 @@ Timeouts are positive milliseconds; `0` is rejected. Omit the key for "no timeou
 | `MaxCpuCount` | No equivalent: MSBuild `-m` / `dotnet test --max-parallel-test-modules`. Report. |
 | `TargetPlatform`, `TargetFrameworkVersion` | Project's `RuntimeIdentifier` / `TargetFramework`. Report. |
 | `TreatNoTestsAsError` | MTP default (exit code 8). Drop. |
-| `TestAdaptersPaths`, `TreatTestAdapterErrorsAsWarnings`, `DotnetHostPath`, `TestSessionTimeout` | No MTP equivalent. Report. |
+| `TestAdaptersPaths`, `TreatTestAdapterErrorsAsWarnings`, `DotnetHostPath` | No MTP equivalent. Report. |
 
 `commandLineOptions` keys omit `--`; use `true` for switches, a string or number for one argument,
 and an array for repeated arguments. MTP validates them like CLI arguments, so an option whose

@@ -18,26 +18,28 @@ stimuli:
       files:
         - src: ./fixtures/mstest-full-settings
           dest: .
+    grading_environment:
+      files: &check-testconfig
+        - src: ./fixtures/grading/check_testconfig.py
+          dest: .grading/check_testconfig.py
     graders:
       - type: run-command
         config:
-          command: ls ./*testconfig.json
+          command: >-
+            python3 .grading/check_testconfig.py mstest parallelism.enabled 'true|<absent>'
+            parallelism.workers 4 parallelism.scope 'method|methodlevel'
           expected_exit_code: 0
       - type: run-command
         config:
-          command: cat ./*testconfig.json | grep -Eiq '"workers"[[:space:]]*:[[:space:]]*4'
+          command: >-
+            python3 .grading/check_testconfig.py mstest timeout.test 60000
+            timeout.useCooperativeCancellation true
           expected_exit_code: 0
       - type: run-command
         config:
-          command: cat ./*testconfig.json | grep -Eiq '"scope"[[:space:]]*:[[:space:]]*"(method|MethodLevel)"'
-          expected_exit_code: 0
-      - type: run-command
-        config:
-          command: cat ./*testconfig.json | grep -Eiq '"enabled"[[:space:]]*:[[:space:]]*true'
-          expected_exit_code: 0
-      - type: run-command
-        config:
-          command: cat ./*testconfig.json | grep -Eiq '"useCooperativeCancellation"[[:space:]]*:[[:space:]]*true'
+          command: >-
+            python3 .grading/check_testconfig.py mstest execution.mapInconclusiveToFailed true
+            output.captureTrace 'false|none'
           expected_exit_code: 0
       - type: file-not-contains
         config:
@@ -74,14 +76,19 @@ stimuli:
       files:
         - src: ./fixtures/mstest-dual-config
           dest: .
+    grading_environment:
+      files: *check-testconfig
     graders:
+      # MSTest defaults to class-level scope when workers are set, so an omitted scope is equivalent.
       - type: run-command
         config:
-          command: cat ./*testconfig.json | grep -Eiq '"workers"[[:space:]]*:[[:space:]]*3'
+          command: >-
+            python3 .grading/check_testconfig.py mstest parallelism.enabled 'true|<absent>'
+            parallelism.workers 3 parallelism.scope 'class|classlevel|<absent>'
           expected_exit_code: 0
       - type: run-command
         config:
-          command: cat ./*testconfig.json | grep -Eiq '"mapInconclusiveToFailed"[[:space:]]*:[[:space:]]*true'
+          command: python3 .grading/check_testconfig.py mstest execution.mapInconclusiveToFailed true
           expected_exit_code: 0
       - type: run-command
         config:
@@ -149,6 +156,8 @@ stimuli:
       files:
         - src: ./fixtures/mstest-loggers-collectors
           dest: .
+    grading_environment:
+      files: *check-testconfig
     graders:
       - type: file-not-exists
         config:
@@ -160,6 +169,11 @@ stimuli:
       - type: run-command
         config:
           command: grep -rqs 'Microsoft.Testing.Extensions.HangDump' --include=*.csproj --include=*.props .
+          expected_exit_code: 0
+      # Tests never hang, so the run below cannot prove hang dumps stay configured.
+      - type: run-command
+        config:
+          command: python3 .grading/check_testconfig.py hangdump 600 mini
           expected_exit_code: 0
       - type: run-command
         config:
@@ -302,7 +316,7 @@ stimuli:
           path: shared.runsettings
       - type: run-command
         config:
-          command: "! grep -rqs -- '--settings' --include=*.csproj --include=*.props ."
+          command: "! grep -rqs --include=*.csproj --include=*.props -e '--settings' ."
           expected_exit_code: 0
       - type: run-command
         config:
@@ -321,6 +335,51 @@ stimuli:
       - Keeps the TenantId test parameter available in both projects
       - Preserves the MSTest inconclusive-to-failed and 30-second timeout settings
       - Runs the solution's tests and reports that both projects pass
+
+  - name: Leave an already-migrated MSTest configuration untouched
+    prompt: |
+      Can you migrate the runsettings for this MSTest project over to testconfig.json?
+      I want CI to keep the same configuration. Run the tests afterward.
+    tags:
+      capability: already-migrated-no-op
+      risk: unnecessary-rewrite-of-working-config
+      journey: retire-runsettings-file
+    environment:
+      files:
+        - src: ./fixtures/mstest-already-migrated
+          dest: .
+    # .txt copies keep the expected sources out of the project's compile and config globs.
+    grading_environment:
+      files:
+        - src: ./fixtures/mstest-already-migrated/testconfig.json
+          dest: .grading/expected/testconfig.json.txt
+        - src: ./fixtures/mstest-already-migrated/Payroll.Tests.csproj
+          dest: .grading/expected/Payroll.Tests.csproj.txt
+        - src: ./fixtures/mstest-already-migrated/SalaryCalculatorTests.cs
+          dest: .grading/expected/SalaryCalculatorTests.cs.txt
+    graders:
+      - type: run-command
+        config:
+          command: >-
+            for f in testconfig.json Payroll.Tests.csproj SalaryCalculatorTests.cs;
+            do diff -q --strip-trailing-cr ".grading/expected/$f.txt" "$f" || exit 1; done
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: >-
+            test -z "$(find . -name '*.runsettings' -not -path '*/bin/*' -not -path '*/obj/*')"
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: dotnet test
+          expected_exit_code: 0
+          stdout_matches: Passed!
+          timeout: 5m
+      - type: prompt
+    rubric:
+      - Reports that the project has no runsettings file and already configures its tests through testconfig.json
+      - Leaves the existing testconfig.json, project file, and tests unchanged
+      - Runs the tests and reports that both pass
 
   - name: Stay dormant for a VSTest code coverage runsettings edit
     prompt: |

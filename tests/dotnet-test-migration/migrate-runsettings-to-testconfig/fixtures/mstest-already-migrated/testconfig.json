@@ -1,0 +1,20 @@
+{
+  "mstest": {
+    "parallelism": {
+      "enabled": true,
+      "workers": 2,
+      "scope": "class"
+    },
+    "timeout": {
+      "test": 30000
+    },
+    "execution": {
+      "mapInconclusiveToFailed": true
+    }
+  },
+  "commandLineOptions": {
+    "test-parameter": [
+      "PayrollRegion=emea"
+    ]
+  }
+}
