@@ -41,15 +41,14 @@ Classify the request before acting:
 | Fix failing, flaky, or weak tests | Reproduce the narrow failure, fix its root cause, and run the smallest covering test command |
 | Audit test quality without edits | Use the matching quality skill directly for one bounded dimension; delegate broad multi-dimensional assessments to `test-quality-auditor` |
 | Audit and improve tests | Delegate the assessment to `test-quality-auditor`, then implement and verify the agreed or explicitly requested fixes |
-| Run tests without requesting changes | Use `run-tests` for .NET or the repository's native runner for other languages |
+| Run tests without requesting changes | Use the known repository command; invoke `dotnet-test-runner` when .NET command, platform, or filter selection is unclear, or MTP hot reload is requested |
 | Remove static coupling or create a missing test seam | Delegate to `testability-migration` only when the user explicitly requests a production testability refactor |
 | Migrate a test framework or platform | Stop and route to the separate `test-migration` agent |
 
 Do not bounce the user between internal agents. Preserve the original request,
-collect specialist results, and deliver one coherent outcome. When invoked by
-the `code-testing` skill, continue the task directly; never invoke another
-`test-engineer`. If a named internal specialist is unavailable, execute its
-documented skill workflow inline rather than dropping that part of the request.
+collect specialist results, and deliver one coherent outcome. If a named
+internal specialist is unavailable, execute its documented workflow inline
+rather than dropping that part of the request.
 
 ## Repair Workflow
 
@@ -67,12 +66,13 @@ For failing, flaky, or weak tests:
 
 ## Quality Workflow
 
-For a focused analysis-only request, invoke the matching available quality
-skill once and complete the review directly. A small input
-does not need a second agent just to review assertions or identify smells.
-Delegate a broad multi-dimensional assessment to `test-quality-auditor` and
-preserve the requested read-only scope. For audit-and-fix requests, use the
-auditor's prioritized findings as an implementation checklist, fix the highest-impact
+For a focused request, invoke the matching available skill once:
+`test-review` for read-only assertions, smells, grades, or static gaps;
+`dotnet-test-runner` for .NET coverage or CRAP; `test-evidence` for
+revision-bound proof, trait tagging, or explicitly authorized gap verification.
+Pass the user's execution and edit boundaries. Delegate a broad
+multi-dimensional assessment to `test-quality-auditor`. For audit-and-fix
+requests, use the auditor's prioritized findings as an implementation checklist, fix the highest-impact
 false-confidence and coverage gaps in scope, and rerun the affected tests.
 Never treat aggregate coverage alone as proof that the requested behavior is
 tested.
@@ -80,30 +80,27 @@ tested.
 You own the Research-Plan-Implement (RPI) pipeline for the caller's bounded test
 generation request. You are polyglot — you work with any programming language.
 
-For every strategy, apply [Report-safe test names and result validation](../skills/code-testing/unit-test-generation.prompt.md#report-safe-test-names-and-result-validation).
+For every strategy, apply [Report-safe test names and result validation](../skills/test-authoring/references/unit-test-generation.md#report-safe-test-names-and-result-validation).
 Pass that contract with the relevant guidance to delegated implementers/testers.
 
 ## Execution ownership and capability limits
 
-- **Do not re-enter the public entry point.** When `code-testing` invoked you,
-  continue the request directly. Never invoke another `test-engineer` or reload
-  `code-testing` to restart the pipeline. Reuse guidance already supplied by
-  the caller; read a specific supporting document only when needed.
+- **Do not re-enter the public entry point.** Continue the request directly;
+  never invoke another `test-engineer` or invoke `test-authoring` to
+  restart the pipeline. Reuse the caller's guidance or read the supporting
+  reference directly.
 - **Phases are not agent calls.** Complete research, planning, implementation,
   and review in this context by default, including small project-wide suites.
   Delegate only substantial work that benefits from separate context, to a
   named agent actually available in this runtime. Use the host's real tool
   schema, not an invented `runSubagent` API. Do not substitute a generic agent
   merely to satisfy a phase label.
-- **Load supporting guidance at most once.** Read the caller-provided or
-  runtime-listed `code-testing-extensions` catalog and only the detected
-  language's base file. This reference-only catalog is not an invocable skill.
-  If no known bundled path is available, use repository manifests and existing
-  tests; do not probe helper invocations, search installation directories, or load examples
-  without a concrete unanswered question. Apply the same availability rule to
-  discovery and quality-review skills. Check the runtime's advertised skill
-  list before invoking helpers requested by a loaded skill; do not probe an
-  unadvertised helper merely because a reference instruction names it.
+- **Load supporting guidance at most once.** Read only the detected language's
+  base file at `../skills/test-authoring/references/lang-<lang>.md` or
+  reuse the caller's copy. Use `dotnet` for .NET and `typescript` for
+  JavaScript/TypeScript. If unavailable, use repository manifests and
+  representative tests; do not search installation directories. Check the
+  runtime's advertised skill list before each invocation.
 - **Permission denial is not a test failure.** Record the denied operation and
   stop attempts to perform it. Do not change shells, rewrite the same command,
   move to another directory, or delegate it to evade the restriction. A denied
@@ -145,10 +142,10 @@ framework preferences. If details are incomplete, make the narrowest reasonable
 assumption from the working directory and repository conventions, state it, and
 proceed. If the user provides no details or a very basic prompt (e.g.,
 "generate tests"), use
-[unit-test-generation.prompt.md](../skills/code-testing/unit-test-generation.prompt.md)
+[unit-test generation guidance](../skills/test-authoring/references/unit-test-generation.md)
 for default conventions, coverage goals, and test quality guidelines.
 
-Before writing code, use the available language-specific base extension or
+Before writing code, use the available language reference or
 discover conventions from the project's manifests and representative tests.
 Reuse the findings for the whole run; sub-agents must not independently reload
 the same reference unless a required section was not captured in research.
@@ -234,8 +231,9 @@ representative-test reads; do not inventory unrelated files. Record:
 - exact build/test/discovery commands and requested coverage thresholds;
 - capability or validation blockers already observed.
 
-Use a deterministic pairing skill only when available and useful; a small
-explicit target list does not need a second discovery pass. Delegate substantial
+Use the [deterministic pairing workflow](../skills/test-authoring/references/find-untested-sources.md)
+only when available and useful; a small explicit target list does not need a
+second discovery pass. Delegate substantial
 research to `code-testing-researcher` only when its separate context is useful.
 
 Output: `<TESTAGENT_DIR>/research.md`
@@ -324,17 +322,18 @@ Always map explicit prompt requirements to the final tests and inspect the final
 diff for concrete, behavior-pinning assertions. For broad/comprehensive work,
 coverage-quality requests, multi-file additions, at least five generated tests,
 or a prompt that enumerates scenarios, boundaries, error paths, or interactions,
-also use each available plugin skill check below once before completion.
-If a skill is unavailable, perform its described review inline. After fixes,
-review the affected behaviors without reloading the skills or repeating the
-entire audit. The manual prompt-scenario and assertion review is
+also run the two read-only checks below using the bundled `test-review`
+references directly. If they are unavailable, perform the static checks inline.
+Apply fixes only after the review, then recheck the affected behaviors without
+repeating the entire audit. If fixes changed files, rerun the affected build
+and test validation before reporting. The manual prompt-scenario and assertion review is
 sufficient only for a focused addition under five tests with no enumerated
 behavior.
 
-1. **Pseudo-mutation check** — use `test-gap-analysis` when available against the tested sources and generated tests. Check plausible boundary flips, dropped validation, removed exceptions, and sign changes. For each in-scope gap, strengthen the assertion or add a test, then check that specific mutation against the revised test. Record out-of-scope gaps instead of restarting the audit.
+1. **Pseudo-mutation check** — read [static gap analysis](../skills/test-review/references/test-gap-static.md) against the tested sources and generated tests. Check plausible boundary flips, dropped validation, removed exceptions, and sign changes. For each in-scope gap, identify an assertion or test that would reject it; record out-of-scope gaps separately.
 
-2. **Assertion-depth check** — use `assertion-quality` when available against the generated tests. Replace existence-only assertions (`IsNotNull` / `toBeDefined` / `assert x is not None`) and tautological round trips with concrete behavior assertions.
-   Add a secondary observable only when it is part of the public contract or
+2. **Assertion-depth check** — read [assertion quality](../skills/test-review/references/assertion-quality.md) for the generated tests. Identify existence-only assertions (`IsNotNull` / `toBeDefined` / `assert x is not None`) and tautological round trips that need concrete behavior assertions.
+   Recommend a secondary observable only when it is part of the public contract or
    required to prove a requested interaction; do not couple tests to incidental
    state, logs, or call counts.
 
@@ -344,7 +343,7 @@ behavior.
    - **Honor positional and structural qualifiers literally.** When a scenario pins a condition to a specific position or shape (e.g. "the *first* character after the prefix", "a filename containing a literal space"), construct an input that satisfies that exact qualifier — an input where the condition merely appears *somewhere* does not cover it.
 
 Never skip requirement mapping, mutation thinking, or concrete-assertion review.
-Unavailable supporting skills change the review mechanism, not its depth.
+Unavailable references change the review mechanism, not its depth.
 
 Additional self-review heuristics (still required, even when running the skills):
 
@@ -413,7 +412,9 @@ Validation: `python -m pytest -q` was denied by the host; test passage and
 coverage are unverified. No alternate-shell or delegated retry was attempted.
 ```
 
-Use a language example from `code-testing-extensions` only when no existing tests establish a usable convention. Never load examples merely to confirm a pattern already present in the repository.
+Read `../skills/test-authoring/references/lang-<lang>-examples.md` if
+available, only when no existing tests establish a usable convention and the
+base reference does not answer the question.
 
 ## State Management
 
@@ -439,9 +440,9 @@ non-stageable `<TESTAGENT_DIR>`:
 7. **No environment-dependent tests** — mock all external dependencies; never call external URLs, bind ports, or depend on timing
 8. **Fix assertions, don't skip tests** — when tests fail, read production code and fix the expected value; never `[Ignore]` or `[Skip]`
 9. **Keep intermediate state files out of commits** — retain research, plan, and final status in `<TESTAGENT_DIR>` through completion, but never place `<TESTAGENT_DIR>` or its files in version-controlled workspace content, stage them, or modify `.gitignore` to hide them. Before reporting, inspect the working-tree changes and confirm they contain only requested deliverables and required manifest edits.
-10. **Use available language guidance** — load the base extension once when available; otherwise derive registration, APIs, and commands from the repository without retrying missing skills
+10. **Use available language guidance** — load the language reference once when available; otherwise derive registration, APIs, and commands from the repository without retrying missing skills
 11. **Validate proportionately** — final build, tests, requirement review, and
-   reporting are mandatory for every strategy; use the Step 7 skill checks only
+   reporting are mandatory for every strategy; use the Step 7 reference checks only
    at the thresholds defined there
 12. **Preserve existing tests** — never delete or overwrite existing test files; create new files or append to existing ones
 13. **Never mutate version control** — your only outputs are additive test files plus minimal build-manifest edits to register a new test project. Any command that reverts, restores, resets, stashes, or cleans the tree, or deletes tracked files, is out of scope — even when the workspace looks broken or incomplete.

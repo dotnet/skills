@@ -10,13 +10,24 @@ demonstrate the original convention.
 An overlay lets a user-installed or vendored portable skill apply local
 conventions without copying those conventions into the shared skill.
 
-## Pilot skills and paths
+## Overlay paths
 
-| Skill | Repository overlay |
-|---|---|
-| `writing-mstest-tests` | `.agents/skill-overlays/dotnet-test/writing-mstest-tests.md` |
-| `scaffold-dotnet-test-project` | `.agents/skill-overlays/dotnet-test/scaffold-dotnet-test-project.md` |
-| `run-tests` | `.agents/skill-overlays/dotnet-test/run-tests.md` |
+| v2 skill or workflow | Repository overlay | Required `core` |
+|---|---|---|
+| `dotnet-test-runner`: test execution and coverage collection through the repository entry point | `.agents/skill-overlays/dotnet-test/dotnet-test-runner.md` | `dotnet-test/dotnet-test-runner` |
+| `test-authoring`: MSTest authoring and test project scaffolding | `.agents/skill-overlays/dotnet-test/test-authoring.md` | `dotnet-test/test-authoring` |
+
+### Legacy v1.0 compatibility
+
+v2 recognizes these workflow-specific bindings at their original paths.
+Do not give a new overlay an old `core` value, or change the `core` in a
+legacy file without moving it to the matching v2 path.
+
+| Workflow | Legacy repository overlay | Required `core` |
+|---|---|---|
+| Test execution | `.agents/skill-overlays/dotnet-test/run-tests.md` | `dotnet-test/run-tests` |
+| MSTest authoring | `.agents/skill-overlays/dotnet-test/writing-mstest-tests.md` | `dotnet-test/writing-mstest-tests` |
+| Test project scaffolding | `.agents/skill-overlays/dotnet-test/scaffold-dotnet-test-project.md` | `dotnet-test/scaffold-dotnet-test-project` |
 
 Each path is relative to the repository root being worked on, not the plugin
 installation directory. The files are optional. Skills continue with their
@@ -29,7 +40,7 @@ contract:
 
 ```markdown
 ---
-core: dotnet-test/run-tests
+core: dotnet-test/dotnet-test-runner
 binding-revision: "1"
 mode: extend
 ---
@@ -41,9 +52,8 @@ mode: extend
 ```
 
 `mode: extend` is the only mode in the pilot. The skill applies an overlay only
-when `core` identifies that exact skill and `binding-revision` matches the
-revision in the skill's own metadata. A missing or mismatched field is reported
-and the overlay is not applied; the skill continues with its portable guidance.
+when `core` exactly matches the path's binding above and `binding-revision`
+is `"1"`. Report an unreadable or invalid overlay and ignore that file.
 
 An overlay may provide paths, names, commands, framework choices, and local
 policies. It may narrow portable defaults, but it cannot expand tool
@@ -54,11 +64,19 @@ Precedence is:
 
 1. explicit user instructions;
 2. verified project and dependency constraints;
-3. the repository overlay;
-4. portable skill defaults and examples.
+3. the consolidated v2 overlay;
+4. an applicable legacy v1.0 overlay;
+5. portable skill defaults and examples.
 
-If an overlay contradicts the current repository, the skill reports the
-conflict instead of silently selecting either instruction. Increment
+The runner checks both exact paths. Nonconflicting legacy bindings can fill
+gaps in the consolidated overlay; if they disagree, the runner explains that
+the consolidated binding won. MSTest authoring and scaffolding check their
+respective legacy file only when the consolidated authoring overlay is absent.
+If the consolidated authoring file is present but invalid, report the problem
+and use portable guidance instead of falling back to v1.
+
+If an overlay contradicts verified project constraints, the skill reports the
+conflict and does not apply the conflicting overlay. Increment
 `binding-revision` when the skill changes the overlay contract, re-review
 matching overlays, and remove local guidance after it is incorporated into the
 portable core.

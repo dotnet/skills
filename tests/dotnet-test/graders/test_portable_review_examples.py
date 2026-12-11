@@ -9,7 +9,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[3]
-EXTENSIONS = ROOT / "plugins/dotnet-test/skills/code-testing-extensions/extensions"
+REFERENCES = ROOT / "plugins/dotnet-test/skills/test-authoring/references"
 
 
 class PortableReviewExamplesTests(unittest.TestCase):
@@ -28,7 +28,7 @@ class PortableReviewExamplesTests(unittest.TestCase):
         self.assertEqual(
             prerequisite.returncode, 0, prerequisite.stdout + prerequisite.stderr,
         )
-        text = (EXTENSIONS / "powershell-examples.md").read_text(encoding="utf-8")
+        text = (REFERENCES / "lang-powershell-examples.md").read_text(encoding="utf-8")
         blocks = re.findall(r"```powershell\n(.*?)```", text, re.S)
         module = next(block for block in blocks if block.startswith("# src/"))
         tests = next(block for block in blocks if block.startswith("# Tests/"))
@@ -62,7 +62,7 @@ class PortableReviewExamplesTests(unittest.TestCase):
             self.assertRegex(report, rf"\|\s*{metric}\s*\|\s*{count}\s*\|")
 
     def test_kotlin_missing_invoice_matches_plan_and_nine_invocations(self):
-        text = (EXTENSIONS / "kotlin-examples.md").read_text(encoding="utf-8")
+        text = (REFERENCES / "lang-kotlin-examples.md").read_text(encoding="utf-8")
         tests = re.findall(r"```kotlin\n(.*?)```", text, re.S)[1]
         ordinary = len(re.findall(r"(?m)^\s*@Test\s*$", tests))
         rows = re.search(r"(?s)@CsvSource\((.*?)\)", tests).group(1)
@@ -75,7 +75,7 @@ class PortableReviewExamplesTests(unittest.TestCase):
         self.assert_missing_plan_and_report(text, "markAsPaid", ordinary + 3)
 
     def test_pester_missing_invoice_matches_plan_and_nine_invocations(self):
-        text = (EXTENSIONS / "powershell-examples.md").read_text(encoding="utf-8")
+        text = (REFERENCES / "lang-powershell-examples.md").read_text(encoding="utf-8")
         tests = re.findall(r"```powershell\n(.*?)```", text, re.S)[1]
         self.assertEqual(len(re.findall(r"(?m)^\s*It '", tests)), 7)
         self.assertEqual(len(re.findall(r"@\{ Name =", tests)), 3)
@@ -88,7 +88,7 @@ class PortableReviewExamplesTests(unittest.TestCase):
         self.assert_missing_plan_and_report(text, "Set-InvoicePaid", 6 + 3)
 
     def test_ruby_missing_invoice_matches_plan_and_ten_examples(self):
-        text = (EXTENSIONS / "ruby-examples.md").read_text(encoding="utf-8")
+        text = (REFERENCES / "lang-ruby-examples.md").read_text(encoding="utf-8")
         tests = re.findall(r"```ruby\n(.*?)```", text, re.S)[1]
         self.assertEqual(len(re.findall(r"(?m)^\s*it '", tests)), 10)
         case = tests.split("it 'raises KeyError and does not update a missing invoice'", 1)[1].split("    end", 1)[0]
@@ -98,7 +98,7 @@ class PortableReviewExamplesTests(unittest.TestCase):
         self.assert_missing_plan_and_report(text, "mark_as_paid", 10)
 
     def ruby_harness_discovery(self):
-        text = (EXTENSIONS / "ruby.md").read_text(encoding="utf-8")
+        text = (REFERENCES / "lang-ruby.md").read_text(encoding="utf-8")
         section = text.split("### Harness Discovery Check", 1)[1].split("## Rule #1", 1)[0]
         return section, re.findall(r"```bash\n(.*?)```", section, re.S)
 
@@ -153,7 +153,7 @@ class PortableReviewExamplesTests(unittest.TestCase):
         self.run_ruby_harness_with_synthetic_runner(23)
 
     def test_rust_missing_invoice_matches_plan_and_eight_tests(self):
-        text = (EXTENSIONS / "rust-examples.md").read_text(encoding="utf-8")
+        text = (REFERENCES / "lang-rust-examples.md").read_text(encoding="utf-8")
         tests = re.findall(r"```rust\n(.*?)```", text, re.S)[1]
         self.assertEqual(tests.count("#[test]"), 8)
         case = tests.split("fn mark_as_paid_missing_invoice_returns_not_found_without_update()", 1)[1].split("    }", 1)[0]
@@ -162,7 +162,7 @@ class PortableReviewExamplesTests(unittest.TestCase):
         self.assert_missing_plan_and_report(text, "mark_as_paid", 8)
 
     def test_cpp_sample_has_all_nine_planned_sections(self):
-        text = (EXTENSIONS / "cpp-examples.md").read_text(encoding="utf-8")
+        text = (REFERENCES / "lang-cpp-examples.md").read_text(encoding="utf-8")
         tests = re.findall(r"```cpp\n(.*?)```", text, re.S)[1]
         self.assertEqual(len(re.findall(r'\bSECTION\("', tests)), 9)
         self.assertIn("#include <catch2/catch_approx.hpp>", tests)
@@ -173,7 +173,7 @@ class PortableReviewExamplesTests(unittest.TestCase):
         )
 
     def test_discovery_does_not_hide_exit_status_or_select_mode_by_sdk_alone(self):
-        text = (EXTENSIONS / "dotnet.md").read_text(encoding="utf-8")
+        text = (REFERENCES / "lang-dotnet.md").read_text(encoding="utf-8")
         section = text.split("### Harness Discovery Check\n", 1)[1].split("## Test Framework", 1)[0]
         for command in (
             "dotnet test <solution> --list-tests --no-build",
@@ -186,7 +186,7 @@ class PortableReviewExamplesTests(unittest.TestCase):
         self.assertIn("alone does not select", section)
 
     def test_python_required_regressions_are_retained(self):
-        text = (EXTENSIONS / "python.md").read_text(encoding="utf-8")
+        text = (REFERENCES / "lang-python.md").read_text(encoding="utf-8")
         self.assertNotIn("delete that test", text)
         self.assertNotIn("Green Suite or Remove", text)
         self.assertIn("do not delete, skip, or xfail", text)
@@ -194,7 +194,7 @@ class PortableReviewExamplesTests(unittest.TestCase):
         self.assertIn("For an explicitly requested target", text)
 
     def test_scaffolding_separates_runner_enablement_and_bridge(self):
-        text = (ROOT / "plugins/dotnet-test/skills/scaffold-dotnet-test-project/SKILL.md").read_text(encoding="utf-8")
+        text = (REFERENCES / "scaffold-dotnet-test-project.md").read_text(encoding="utf-8")
         self.assertIn("<UseMicrosoftTestingPlatformRunner>true", text)
         self.assertIn("only for the VSTest-command-mode", text)
         self.assertIn("dotnet test --project <test-project>", text)

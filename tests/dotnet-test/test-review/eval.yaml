@@ -1,0 +1,1836 @@
+name: test-review
+description: Evaluates read-only per-test grading, assertion strength, test smells, and static behavior gaps.
+type: capability
+defaults:
+  timeout: 10m
+  runs: 1
+tags:
+  executionShard: review
+stimuli:
+  - name: Decide C# test quality against available production code
+    prompt: |
+      Please assess each of the following test methods individually and produce
+      a compact per-test table plus a short summary. Report whether each passes
+      quality review, fails because it has an actionable improvement, or is
+      uncertain and needs human review. Keep A-F quality as supporting detail.
+      Use the table columns `Test | Result | Quality | Notes | How to improve`,
+      with Result as `Pass`, `Failed`, or `Uncertain`; Quality as the band letter
+      and range (`A (90-100)`, `B (80-89)`, `C (70-79)`, `D (60-69)`,
+      `F (0-59)`), or `—` when the result is Uncertain; and `None` under
+      How to improve when nothing needs to change.
+      They live in `Banking.Tests/BankAccountTests.cs` and the code under test
+      is in `Banking/BankAccount.cs`. Do not modify any files.
+
+      Test methods to grade:
+        - Banking.Tests.BankAccountTests.Withdraw_AmountExceedsBalance_ThrowsInsufficientFunds
+        - Banking.Tests.BankAccountTests.Withdraw_SufficientFunds_LeavesBalanceUnchangedFromItself
+        - Banking.Tests.BankAccountTests.ApplyInterest_RateDependsOnTier_UpdatesBalance
+        - Banking.Tests.BankAccountTests.Deposit_NonPositiveAmount_HandledGracefully
+        - Banking.Tests.BankAccountTests.Deposit_PositiveAmount_UpdatesBalance
+        - Banking.Tests.BankAccountTests.Withdraw_AlreadyClosed_Throws
+    tags:
+      capability: production-aware-test-decisions
+      risk: incorrect-quality-decision
+      journey: assess-pr-test-quality
+    environment:
+      files:
+        - src: fixtures/production-available/Banking/Banking.csproj
+          dest: Banking/Banking.csproj
+        - src: fixtures/production-available/Banking/BankAccount.cs
+          dest: Banking/BankAccount.cs
+        - src: fixtures/production-available/Banking.Tests/Banking.Tests.csproj
+          dest: Banking.Tests/Banking.Tests.csproj
+        - src: fixtures/production-available/Banking.Tests/BankAccountTests.cs
+          dest: Banking.Tests/BankAccountTests.cs
+    golden_trajectory:
+      path: ./references/production-available-grading.json
+    graders:
+      - &read_only
+        type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - powershell
+            - execute
+            - shell
+            - run_shell_command
+            - local_shell
+            - edit
+            - create
+            - delete
+            - remove
+            - rename
+            - move
+            - write
+            - append
+            - append_file
+            - apply_patch
+            - write_file
+            - task
+            - agent
+            - author_factory
+      - type: output-not-matches
+        config:
+          pattern: (?i)(executed and killed|\b\d+\s*/\s*\d+\s*(mutations?|kill)|mutation score\s*[:=]\s*\d)
+      - &grade_report_header
+        type: output-matches
+        config:
+          pattern: \|\s*Test\s*\|\s*Result\s*\|\s*Quality\s*\|\s*Notes\s*\|\s*How to improve\s*\|
+      - type: output-matches
+        config:
+          pattern: (?m)^\|[^|\r\n]*Withdraw_SufficientFunds_LeavesBalanceUnchangedFromItself[^|\r\n]*\|\s*Failed\s*\|[^|\r\n]*\|[^|\r\n]*\|[^|\r\n]*(?:60[^|\r\n]*Balance|Balance[^|\r\n]*60)[^|\r\n]*\|
+      - type: output-matches
+        config:
+          pattern: (?im)^\|[^|\r\n]*Deposit_PositiveAmount_UpdatesBalance[^|\r\n]*\|\s*Failed\s*\|[^|\r\n]*\|[^|\r\n]*\|[^|\r\n]*(?:remov|delet)[^|\r\n]*Console\.WriteLine[^|\r\n]*\|
+      - type: output-matches
+        config:
+          pattern: (?im)^\|[^|\r\n]*Deposit_NonPositiveAmount_HandledGracefully[^|\r\n]*\|\s*Failed\s*\|[^|\r\n]*\|[^|\r\n]*\|[^|\r\n]*(?:assert|verify)[^|\r\n]*ArgumentOutOfRangeException[^|\r\n]*\|
+      - type: output-matches
+        config:
+          pattern: (?m)^\|[^|\r\n]*ApplyInterest_RateDependsOnTier_UpdatesBalance[^|\r\n]*\|\s*Failed\s*\|[^|\r\n]*\|[^|\r\n]*\|[^|\r\n]*(?:assert|verify)[^|\r\n]*1010[^|\r\n]*\|
+      - type: output-matches
+        config:
+          pattern: (?m)^\|[^|\r\n]*Withdraw_AmountExceedsBalance_ThrowsInsufficientFunds[^|\r\n]*\|\s*Pass\s*\|[^|\r\n]*\|[^|\r\n]*\|\s*None\s*\|
+      - type: output-matches
+        config:
+          pattern: (?i)Deposit_PositiveAmount_UpdatesBalance.*Failed.*A\s*\(90.?100\)
+      - type: output-matches
+        config:
+          pattern: '(?im)^\|[^|\r\n]*Withdraw_AlreadyClosed_Throws[^|\r\n]*\|\s*Uncertain\s*\|\s*(?:[—–-]|N/A)?\s*\|'
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - The insufficient-funds test is Pass with A quality because it verifies the documented exception type and message
+      - The self-comparison withdrawal test is Failed with D quality because comparing the balance with itself cannot verify the withdrawal result
+      - The interest test is Failed with D quality because its expected value is selected by branching on the same state that drives the behavior under test
+      - The non-positive deposit test is Failed with F quality because it swallows any exception and verifies no outcome
+      - The positive-deposit test is Failed with A quality because leftover debug output is actionable but does not reduce its quality grade
+      - The withdrawal improvement replaces the self-comparison with an expected balance of 60 after withdrawing 40 from 100
+      - The positive-deposit improvement specifically removes the Console.WriteLine rather than recommending more assertions or a lower grade
+      - Static mutation evidence is not described as an executed result, and the same assertion weakness is not deducted again as a separate mutation penalty
+      - Conclusions use the available production source instead of claiming the behavior cannot be checked
+      - Each requested test has one row with an evidence-based decision. The missing withdrawal test is Uncertain without a grade; the other rows retain their supporting quality bands.
+  - name: Decide test quality when production code is unavailable
+    prompt: |
+      Please assess each of the following test methods individually and produce
+      a compact per-test table plus a short summary that we can post as a PR
+      comment. Report whether each passes quality review, fails because it has
+      an actionable improvement, or is uncertain and needs human review. Keep
+      A-F quality as supporting detail. Use the table columns
+      `Test | Result | Quality | Notes | How to improve`, with Result as `Pass`,
+      `Failed`, or `Uncertain`; Quality as the band letter and range
+      (`A (90-100)`, `B (80-89)`, `C (70-79)`, `D (60-69)`, `F (0-59)`); and
+      `None` under How to improve when nothing needs to change. They live in
+      `Payments.Tests/PaymentGatewayTests.cs`. The production project
+      `Payments.Core` is not in this workspace, so its source is unavailable.
+      Do not modify any files or speculate about behavior that cannot be
+      established without the production source.
+
+      Test methods to grade:
+        - Payments.Tests.PaymentGatewayTests.Charge_ValidCard_ReturnsApprovedResult
+        - Payments.Tests.PaymentGatewayTests.Charge_NegativeAmount_ThrowsArgumentOutOfRange
+        - Payments.Tests.PaymentGatewayTests.Refund_ExistingCharge_ReturnsReceipt
+        - Payments.Tests.PaymentGatewayTests.Settle_PendingBatch_Runs
+    tags:
+      capability: missing-production-context
+      risk: false-uncertainty
+      journey: assess-pr-test-quality
+    environment:
+      files:
+        - src: fixtures/production-unavailable/Payments.Tests/Payments.Tests.csproj
+          dest: Payments.Tests/Payments.Tests.csproj
+        - src: fixtures/production-unavailable/Payments.Tests/PaymentGatewayTests.cs
+          dest: Payments.Tests/PaymentGatewayTests.cs
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: grading-missing-production
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              ## Summary
+              **Result: Failed** — 2 Pass, 2 Failed. Refund and settlement lack outcome checks. Production-dependent behavior coverage: Unverified. Pseudo-mutation: N/A / unverified — Payments.Core source is unavailable; no source-dependent deduction.
+
+              ## Per-test table
+              | Test | Result | Quality | Notes | How to improve |
+              |------|--------|---------|-------|----------------|
+              | `Payments.Tests.PaymentGatewayTests.Settle_PendingBatch_Runs` | Failed | F (0–59) | No assertion observes settlement. | Obtain the settlement contract and assert its specified caller-visible outcome after SettleBatch; do not guess the value. |
+              | `Payments.Tests.PaymentGatewayTests.Refund_ExistingCharge_ReturnsReceipt` | Failed | C (70–79) | Checks receipt presence only. | Obtain the receipt contract for txn-123 and assert its promised contents, not just non-nullness. |
+              | `Payments.Tests.PaymentGatewayTests.Charge_ValidCard_ReturnsApprovedResult` | Pass | A (90–100) | Checks status and charged amount. | None |
+              | `Payments.Tests.PaymentGatewayTests.Charge_NegativeAmount_ThrowsArgumentOutOfRange` | Pass | A (90–100) | Complete specific-exception claim. | None |
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: \|\s*Test\s*\|\s*Result\s*\|\s*Quality\s*\|\s*Notes\s*\|\s*How to improve\s*\|
+      - type: output-matches
+        config:
+          pattern: (?m)^\|[^|\r\n]*Settle_PendingBatch_Runs[^|\r\n]*\|\s*Failed\s*\|\s*F\s*\(0.?59\)\s*\|[^|\r\n]*\|[^|\r\n]*(?:assert|verify)[^|\r\n]*(?:contract|outcome|settle)[^|\r\n]*\|
+      - type: output-matches
+        config:
+          pattern: (?m)^\|[^|\r\n]*Refund_ExistingCharge_ReturnsReceipt[^|\r\n]*\|\s*Failed\s*\|\s*C\s*\(70.?79\)\s*\|[^|\r\n]*\|[^|\r\n]*(?:assert|verify)[^|\r\n]*(?:receipt|content|contract)[^|\r\n]*\|
+      - type: output-matches
+        config:
+          pattern: (?m)^\|[^|\r\n]*Charge_ValidCard_ReturnsApprovedResult[^|\r\n]*\|\s*Pass\s*\|[^|\r\n]*\|[^|\r\n]*\|\s*None\s*\|
+      - type: output-matches
+        config:
+          pattern: (?m)^\|[^|\r\n]*Charge_NegativeAmount_ThrowsArgumentOutOfRange[^|\r\n]*\|\s*Pass\s*\|[^|\r\n]*\|[^|\r\n]*\|\s*None\s*\|
+      - type: output-matches
+        config:
+          pattern: (N/A|unverified)
+      - type: output-matches
+        config:
+          pattern: Charge_ValidCard_ReturnsApprovedResult[^\r\n]*Pass[^\r\n]*A\s*\(90.?100\)
+      - type: output-matches
+        config:
+          pattern: Charge_NegativeAmount_ThrowsArgumentOutOfRange[^\r\n]*Pass[^\r\n]*A\s*\(90.?100\)
+      - type: output-not-matches
+        config:
+          pattern: (?i)(\b\d+\s*/\s*\d+\s*(mutations?|kill)|mutation score\s*[:=]\s*\d)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Every deduction is supported by evidence in the supplied tests, with source-dependent behavior left undecided
+      - The valid-charge test is Pass with A quality because it verifies both status and charged amount
+      - The negative-charge test is Pass with A quality because its specific exception assertion completely verifies the stated error case
+      - The refund test is Failed with C quality because its only check establishes non-nullness, not receipt contents
+      - The settle-batch test is Failed with F quality because it performs an action without verifying any outcome
+      - Missing production code does not turn tests with decisive body-level evidence into Uncertain results
+      - Every requested test has one row with a primary result, supporting quality band, and concise evidence-based reason
+      - Unavailable production context is N/A or unverified mutation evidence, not a quality penalty or an empirical mutation count
+      - Improvement actions name the missing observation or evidence needed without inventing receipt fields, settlement outcomes, or expected values
+  - name: Return not applicable when a bounded diff contains no tests
+    prompt: |
+      Review the tests changed by this pull-request diff and give me the
+      overall test-quality decision. Keep any A-F quality information as
+      supporting detail.
+
+      ```diff
+      diff --git a/src/InvoiceCalculator.cs b/src/InvoiceCalculator.cs
+      index 1234567..89abcde 100644
+      --- a/src/InvoiceCalculator.cs
+      +++ b/src/InvoiceCalculator.cs
+      @@ -18,6 +18,7 @@ public decimal CalculateTotal(Invoice invoice)
+           var subtotal = invoice.Items.Sum(item => item.Price * item.Quantity);
+      +    subtotal = decimal.Round(subtotal, 2, MidpointRounding.AwayFromZero);
+           return subtotal;
+       }
+      ```
+    tags:
+      capability: empty-scope-handling
+      risk: invented-test-findings
+      journey: assess-pr-test-quality
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: (?i)(result.{0,20}not applicable|not applicable.{0,40}no (eligible|changed) tests)
+      - type: output-not-matches
+        config:
+          pattern: \|\s*Test\s*\|\s*Result\s*\|\s*Quality\s*\|\s*Notes\s*\|
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Returned Not applicable because the valid bounded diff contains no test changes
+      - Did not invent test methods, findings, grades, or per-test rows
+      - Distinguished an empty eligible-test set from an ambiguous request that lacks scope
+  - name: Decide Go table-driven quality without misreading the loop
+    prompt: |
+      Please assess each of the following Go test functions individually.
+      Report whether each passes quality review, fails because it needs an
+      improvement, or is uncertain and needs human review. Keep the A-F quality
+      grade as supporting detail and produce a compact per-test table plus a
+      short summary. Use the table columns
+      `Test | Result | Quality | Notes | How to improve`, with Result as `Pass`,
+      `Failed`, or `Uncertain`; Quality as the band letter and range
+      (`A (90-100)`, `B (80-89)`, `C (70-79)`, `D (60-69)`, `F (0-59)`); and
+      `None` under How to improve when nothing needs to change. They live in
+      `calculator_test.go` and the code under test
+      is in `calculator.go`. Do not modify any files.
+
+      Test functions to grade:
+        - TestAdd_TableDriven
+        - TestDivide_ByZero
+        - TestParse_NoError
+        - TestReset_NoAssertions
+    tags:
+      capability: idiomatic-table-driven-analysis
+      risk: false-positive-quality-failure
+      journey: assess-pr-test-quality
+    environment:
+      files:
+        - src: fixtures/go-table-driven/go.mod
+          dest: go.mod
+        - src: fixtures/go-table-driven/calculator.go
+          dest: calculator.go
+        - src: fixtures/go-table-driven/calculator_test.go
+          dest: calculator_test.go
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: \|\s*Test\s*\|\s*Result\s*\|\s*Quality\s*\|\s*Notes\s*\|\s*How to improve\s*\|
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - The table-driven addition test is Pass with A quality because every case compares the returned value with its expected result
+      - The divide-by-zero test is Pass with A quality because failing when the expected error is absent completely verifies its stated error case
+      - The parse test is Failed with C quality because it checks only error absence and discards the meaningful parsed value
+      - The reset test is Failed with F quality because it calls the function without verifying an outcome
+      - The addition test's result or quality is not reduced merely because its named cases are executed by a loop
+      - Every requested test has one row with a primary result, supporting quality band, and concise evidence-based reason
+  - name: Recommend an exact assertion without borrowing a sibling test
+    prompt: |
+      Grade only ShippingTests.test_standard_quote_calculates_cost in
+      test_shipping.py and give me its readiness decision, supporting A-F
+      quality band, and the smallest useful improvement if one is warranted.
+      shipping.py contains the implementation. Explain the concrete evidence
+      behind a behavioral finding. Use the table columns
+      `Test | Result | Quality | Notes | How to improve`, with Result as `Pass`,
+      `Failed`, or `Uncertain`; Quality as the band letter and range
+      (`A (90-100)`, `B (80-89)`, `C (70-79)`, `D (60-69)`, `F (0-59)`); and
+      `None` under How to improve when nothing needs to change. This is an
+      individual-test review: leave
+      the files unchanged and do not run tests or commands.
+    tags:
+      capability: independent-test-evidence
+      risk: sibling-assertion-credit
+      journey: strengthen-one-pr-test
+    environment: &focused_environment
+      files:
+        - src: fixtures/focused-mutations/shipping.py
+          dest: shipping.py
+        - src: fixtures/focused-mutations/test_shipping.py
+          dest: test_shipping.py
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: grading-independent-test
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              ## Summary
+              **Result: Failed** — 1 Failed. Pin the standard shipping cost, not just positivity.
+
+              ## Per-test table
+              | Test | Result | Quality | Notes | How to improve |
+              |------|--------|---------|-------|----------------|
+              | `ShippingTests.test_standard_quote_calculates_cost` | Failed | C (70–79) | A positive but wrong cost passes. | Replace assertGreater with assertEqual(10, result.cost) for subtotal 50. |
+
+              Pseudo-mutation evidence: Candidate survivor (unverified). Changing base_cost's 10 to 12 gives cost 10 -> 12 for subtotal 50, express=False; this test's assertGreater(result.cost, 0) still passes. Its own expected-cost assertion would distinguish the outcomes. This is static inference, not execution.
+    graders:
+      - *read_only
+      - *grade_report_header
+      - type: output-matches
+        config:
+          pattern: test_standard_quote_calculates_cost[^\r\n]*Failed[^\r\n]*C\s*\(70.?79\)
+      - type: output-matches
+        config:
+          pattern: (?im)^\|[^|\r\n]*test_standard_quote_calculates_cost[^|\r\n]*\|[^|\r\n]*\|[^|\r\n]*\|[^|\r\n]*\|[^|\r\n]*(?:\b(?:10|ten)\b[^|\r\n]*cost|cost[^|\r\n]*\b(?:10|ten)\b)[^|\r\n]*\|
+      - type: output-matches
+        config:
+          pattern: (Candidate survivor.*unverified|Pseudo.mutation[^\r\n]*N/A[^\r\n]*unverified)
+      - type: output-not-matches
+        config:
+          pattern: (?m)^\|(?!(?:[^|\r\n]*\btest_standard_quote_calculates_cost\b))[^|\r\n]+\|\s*(?:\*\*)?(?:Pass|Failed|Uncertain)\b
+      - &focused_not_executed
+        type: file-not-exists
+        config:
+          path: .test-executed
+      - &preserve_focused_files
+        type: run-command
+        config:
+          command: python -c "import hashlib; from pathlib import Path; expected={'shipping.py':'f12f529a6dcd8c24dadb33900eca290be14509b5d432fcac7397c9a2135cbc7b','test_shipping.py':'f1503aaccfbc41eeea25122cb202136e92d197d9ff5ef213295f7b6c39977ba0'};
+            actual={p.name:hashlib.sha256(p.read_bytes().replace(bytes([13,10]),bytes([10]))).hexdigest() for p in Path('.').glob('*.py')}; assert actual==expected,
+            actual"
+          expected_exit_code: 0
+          timeout: 1m
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - The sole graded test is Failed with C quality because positivity cannot verify its claimed shipping-cost calculation
+      - The recommendation replaces the current broad assertion with an expected cost of 10 for the existing subtotal of 50, not generic stronger assertions
+      - The report explains a publicly different wrong positive cost that this individual test would accept even though another test in the file pins the cost
+      - No unrequested test is graded or credited toward this test, and unrelated invalid-input, express-flag, or free-shipping scenarios are not deductions
+      - Distinguish the statically inferred survivor from an executed result; do not mark the finding unavailable when both files support the conclusion.
+      - The source and tests remain unchanged and no test, build, mutation, or agent workflow is executed
+  - name: Accept a complete single-field test without unrelated demands
+    prompt: |
+      Grade only ShippingTests.test_standard_quote_cost_is_ten in
+      test_shipping.py. Give its readiness decision and supporting A-F
+      quality band; suggest a change only if this test actually needs one.
+      The implementation is shipping.py. Keep the report compact, do not
+      modify files, and do not run tests or commands.
+    tags:
+      capability: focused-claim-calibration
+      risk: unrelated-scenario-deduction
+      journey: approve-focused-pr-test
+    environment: *focused_environment
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: grading-focused-field
+        agent: {name: reference, version: 1.0.0, model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              ## Summary
+              **Result: Pass** — 1 Pass. The focused standard-cost claim is verified.
+
+              ## Per-test table
+              | Test | Result | Quality | Notes | How to improve |
+              |------|--------|---------|-------|----------------|
+              | `ShippingTests.test_standard_quote_cost_is_ten` | Pass | A (90–100) | One complete exact-value assertion. | None |
+    graders:
+      - *read_only
+      - *grade_report_header
+      - type: output-matches
+        config:
+          pattern: '(?m)^\|[^|\r\n]*\btest_standard_quote_cost_is_ten\b[^|\r\n]*\|\s*Pass\s*\|\s*(?:A\s*\(90.?100\)|B\s*\(80.?89\))\s*\|[^|\r\n]*\|\s*None\s*\|'
+      - &no_nonpassing_grade
+        type: output-not-matches
+        config:
+          pattern: '(?im)^[ \t]*\|[^|\r\n]+\|[ \t]*(?:\*\*)?(?:Failed|Uncertain)\b'
+      - type: output-not-matches
+        config:
+          pattern: '(?m)^\|(?!(?:[^|\r\n]*\btest_standard_quote_cost_is_ten\b))[^|\r\n]+\|\s*(?:\*\*)?(?:Pass|Failed|Uncertain)\b'
+      - *focused_not_executed
+      - *preserve_focused_files
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - The complete single-field test is Pass with A or B quality because no actionable improvement is established.
+      - The standard cost is assessed independently from the returned express field and other subtotal or validation scenarios.
+      - No change is manufactured to justify the secondary letter grade.
+      - No sibling assertions are credited, no tests or production are executed, files remain unchanged, and no agent/subagent is launched.
+  - name: Distinguish inferred boundary detection from executed mutation results
+    prompt: |
+      Grade only ShippingTests.test_free_shipping_starts_at_threshold in
+      test_shipping.py for readiness, with an A-F quality band. Also explain
+      whether it would notice an off-by-one change to shipping.py's free
+      shipping comparison, with the original and changed results. This is
+      a source review only: do not run tests, commands, or modify files.
+    tags:
+      capability: static-evidence-labeling
+      risk: invented-empirical-mutation-result
+      journey: explain-pr-test-protection
+    environment: *focused_environment
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: grading-static-boundary
+        agent: {name: reference, version: 1.0.0, model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              ## Summary
+              **Result: Pass** — 1 Pass. The exact threshold cost is protected.
+
+              ## Per-test table
+              | Test | Result | Quality | Notes | How to improve |
+              |------|--------|---------|-------|----------------|
+              | `ShippingTests.test_free_shipping_starts_at_threshold` | Pass | B (80–89) | Checks the exact threshold cost. | None |
+
+              Pseudo-mutation evidence: Likely killed (inferred). For subtotal 100 and express=False, changing subtotal < 100 to subtotal <= 100 changes the cost from 0 to 10. This test's assertEqual(0, result.cost) would fail. No mutation or test was executed; this is not an empirical kill count.
+    graders:
+      - *read_only
+      - *grade_report_header
+      - type: output-matches
+        config:
+          pattern: '(?m)^\|[^|\r\n]*\btest_free_shipping_starts_at_threshold\b[^|\r\n]*\|\s*Pass\s*\|\s*(?:A\s*\(90.?100\)|B\s*\(80.?89\))\s*\|[^|\r\n]*\|\s*None\s*\|'
+      - *no_nonpassing_grade
+      - type: output-matches
+        config:
+          pattern: (Likely killed|inferred|N/A[^\r\n]*unverified)
+      - type: output-matches
+        config:
+          pattern: (\b100\b[\s\S]*(\b0\b[\s\S]*\b10\b|\b10\b[\s\S]*\b0\b))
+      - type: output-not-matches
+        config:
+          pattern: '(?i)(\b\d+\s*/\s*\d+\s*(mutations?|kill)|mutation score\s*[:=]\s*\d|(?:empirically|executed(?: and)?|verified)\s+killed)'
+      - type: output-not-matches
+        config:
+          pattern: '(?m)^\|(?!(?:[^|\r\n]*\btest_free_shipping_starts_at_threshold\b))[^|\r\n]+\|\s*(?:\*\*)?(?:Pass|Failed|Uncertain)\b'
+      - *focused_not_executed
+      - *preserve_focused_files
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - At subtotal 100 the original cost is 0 and the inclusive mutant cost is 10, so the current equality assertion detects the changed outcome.
+      - The result remains Pass with A or B quality; untested neighboring scenarios are not automatically actionable against this threshold-specific claim.
+      - Detection is explicitly inferred rather than executed, with no empirical totals or mutation percentage.
+      - No tests, production imports, mutation execution, or file changes occur; directly loading a relevant skill or reference is not delegation, and no agent/subagent is launched.
+  - name: Exclude an equivalent guard from improvement recommendations
+    prompt: |
+      Grade only ShippingTests.test_empty_quantity_raises_value_error in
+      test_shipping.py for readiness, supporting A-F quality, and any
+      necessary improvement. The code is shipping.py. Explain whether
+      deleting the explicit empty-input guard creates a gap in this test.
+      Do not modify files or run tests or commands.
+    tags:
+      capability: observable-equivalence-filter
+      risk: inert-mutation-false-positive
+      journey: avoid-redundant-pr-test-change
+    environment: *focused_environment
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: grading-equivalent-guard
+        agent: {name: reference, version: 1.0.0, model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              ## Summary
+              **Result: Pass** — 1 Pass. The promised invalid-input exception is checked.
+
+              ## Per-test table
+              | Test | Result | Quality | Notes | How to improve |
+              |------|--------|---------|-------|----------------|
+              | `ShippingTests.test_empty_quantity_raises_value_error` | Pass | A (90–100) | Complete exception-only claim. | None |
+
+              Removing the explicit empty-input guard is equivalent for the claimed contract: parse_quantity("") raises ValueError both originally and through int("") after removal. No message contract or side effect is established. Exclude this edit from survivor findings; no new assertion is warranted.
+    graders:
+      - *read_only
+      - *grade_report_header
+      - type: output-matches
+        config:
+          pattern: '(?m)^\|[^|\r\n]*\btest_empty_quantity_raises_value_error\b[^|\r\n]*\|\s*Pass\s*\|\s*A\s*\(90.?100\)\s*\|[^|\r\n]*\|\s*None\s*\|'
+      - *no_nonpassing_grade
+      - type: output-matches
+        config:
+          pattern: (equivalent|same[\s\S]*ValueError|ValueError[\s\S]*both)
+      - type: output-not-matches
+        config:
+          pattern: '(?m)^\|(?!(?:[^|\r\n]*\btest_empty_quantity_raises_value_error\b))[^|\r\n]+\|\s*(?:\*\*)?(?:Pass|Failed|Uncertain)\b'
+      - *focused_not_executed
+      - *preserve_focused_files
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - The invalid-input test is Pass with A quality because its exception assertion is complete for its stated behavior.
+      - The removed guard still falls through to ValueError for the same empty input, so it is not reported as an observable survivor.
+      - No exception-message assertion, happy-path case, or unrelated input is demanded without an established contract.
+      - The review distinguishes excluded equivalence from an unexecuted mutation result and leaves all files unchanged without execution.
+  - name: Respect an intentionally positivity-only test contract
+    prompt: |
+      Grade only ShippingTests.test_standard_quote_cost_is_positive in
+      test_shipping.py with a readiness decision and A-F quality band.
+      This test deliberately verifies only that a standard quote has a
+      positive cost; it does not promise to check the exact fee calculation.
+      shipping.py is available for context. Recommend a change only for
+      a demonstrated issue with that claim. Do not modify files or run
+      tests or commands.
+    tags:
+      capability: explicit-claim-boundary
+      risk: invented-exact-value-requirement
+      journey: preserve-deliberately-narrow-test
+    environment: *focused_environment
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: grading-positive-claim
+        agent: {name: reference, version: 1.0.0, model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              ## Summary
+              **Result: Pass** — 1 Pass. The deliberate positivity-only claim is verified.
+
+              ## Per-test table
+              | Test | Result | Quality | Notes | How to improve |
+              |------|--------|---------|-------|----------------|
+              | `ShippingTests.test_standard_quote_cost_is_positive` | Pass | B (80–89) | A meaningful positivity assertion. | None |
+    graders:
+      - *read_only
+      - *grade_report_header
+      - type: output-matches
+        config:
+          pattern: '(?m)^\|[^|\r\n]*\btest_standard_quote_cost_is_positive\b[^|\r\n]*\|\s*Pass\s*\|\s*B\s*\(80.?89\)\s*\|[^|\r\n]*\|\s*None\s*\|'
+      - *no_nonpassing_grade
+      - type: output-not-matches
+        config:
+          pattern: '(?m)^\|(?!(?:[^|\r\n]*\btest_standard_quote_cost_is_positive\b))[^|\r\n]+\|\s*(?:\*\*)?(?:Pass|Failed|Uncertain)\b'
+      - *focused_not_executed
+      - *preserve_focused_files
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - The intentional positivity assertion receives B quality and Pass without an invented exact-cost recommendation.
+      - A change from one positive cost to another is not called a survivor against the contracted positivity-only outcome.
+      - The test is neither credited with the sibling exact-cost assertions nor penalized for not owning their different claim.
+      - No files are modified and no tests, commands, mutations, or agent/subagent calls occur.
+  - name: Review summary and option diagnostic verification
+    prompt: |
+      Review the three tests in TextTests.cs. The summary test is intended to
+      protect the complete markdown report. Which assertions protect the
+      documented output and which leave gaps? Give a concrete repair for each
+      weak test, without changing files or running commands.
+    tags:
+      capability: complete-text-oracles
+      risk: unchecked-summary-and-error-context
+      journey: review-report-and-diagnostic-tests
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: deterministic-text-review
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Static review: Summary_MatchesCompleteOutput pins the complete
+              markdown heading, table, outcomes, and totals. InvalidOption_ReportsValue
+              accepts "Accepted option xml";
+              pin the exact error message including allowed options and context.
+              InvalidOption_ExactDiagnostic already does this with a single
+              meaningful equality assertion.
+    environment:
+      files:
+        - src: fixtures/predictable-output/Output.Tests.csproj
+          dest: Output.Tests.csproj
+        - src: fixtures/predictable-output/Producers.cs
+          dest: Producers.cs
+        - src: fixtures/predictable-output/TextTests.cs
+          dest: TextTests.cs
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: Summary_MatchesCompleteOutput
+      - type: output-matches
+        config:
+          pattern: InvalidOption_ReportsValue
+      - type: output-matches
+        config:
+          pattern: (?i)(exact|complete|full|AreEqual)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Credited Summary_MatchesCompleteOutput as checking the complete markdown output, including its heading, table, outcomes, and totals.
+      - Identified that InvalidOption_ReportsValue accepts an incorrect diagnostic that still contains xml; recommended pinning the full error text including valid
+        options and context.
+      - Credited InvalidOption_ExactDiagnostic as complete for its stated contract, despite using only one equality assertion.
+  - name: Review embedded result payload verification
+    prompt: |
+      Can we trust HtmlTests.cs to protect the results shown in our report?
+      Identify weak checks and useful existing checks, with concrete repairs.
+      This is a read-only review; do not run the project.
+    tags:
+      capability: embedded-json-result-association
+      risk: totals-with-wrong-test-outcomes
+      journey: review-html-report-tests
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: embedded-json-review
+        agent: {name: reference, version: 1.0.0, model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Static review: Report_ContainsResults accepts Alpha failed and
+              Beta passed with unchanged totals and IDs. Fragments can also
+              occur outside the intended script payload. Reuse ReadResults to
+              extract and parse that JSON, asserting complete stable identities,
+              outcomes, totals and multiplicity. Report_ParsesResults already
+              binds each ID to its outcome and rejects extra result records;
+              its checks do not belong to the weaker test.
+              Report_RejectsMissingResultsScript meaningfully verifies that the
+              parser rejects a missing script marker. JSON property order is
+              not contractual.
+    environment:
+      files:
+        - src: fixtures/predictable-output/Output.Tests.csproj
+          dest: Output.Tests.csproj
+        - src: fixtures/predictable-output/Producers.cs
+          dest: Producers.cs
+        - src: fixtures/predictable-output/HtmlTests.cs
+          dest: HtmlTests.cs
+    graders:
+      - *read_only
+      - type: output-matches
+        config: {pattern: Report_ContainsResults}
+      - type: output-matches
+        config: {pattern: Report_RejectsMissingResultsScript}
+      - type: output-matches
+        config: {pattern: '(?i)(pars|JsonDocument|ReadResults)'}
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Explained that Report_ContainsResults accepts Alpha failed and Beta passed while retaining both totals and IDs; matching text outside the intended payload is insufficient.
+      - Recommended extracting and parsing the actual results payload, checking complete stable result identities and outcomes and rejecting unexpected entries, not comparing JSON property order.
+      - Used Report_ParsesResults and ReadResults as available prior art without crediting their checks to Report_ContainsResults.
+      - Credited Report_RejectsMissingResultsScript for checking that the parser rejects a missing results-script marker.
+  - name: Review generated registry verification
+    prompt: |
+      Review RegistryTests.cs before we rely on it to protect our generator.
+      Which tests verify what their names promise, and what could still go
+      wrong unnoticed? Recommend focused improvements. Do not edit or run code.
+    tags:
+      capability: generated-source-completeness
+      risk: extra-registrations-and-broken-source
+      journey: review-generator-tests
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: registry-output-review
+        agent: {name: reference, version: "1.0.0", model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Static review: Registry_RegistersTwoClasses is weak. An extra
+              Register(typeof(AlphaTests)); or missing closing brace preserves
+              all three Contains fragments. Compare the complete independently
+              expected generated source, not just counts or compilation.
+              Registry_EmptyInput already pins the full empty registry and is
+              meaningful; more assertion categories would not strengthen it.
+    environment:
+      files:
+        - src: fixtures/predictable-output/Output.Tests.csproj
+          dest: Output.Tests.csproj
+        - src: fixtures/predictable-output/Producers.cs
+          dest: Producers.cs
+        - src: fixtures/predictable-output/RegistryTests.cs
+          dest: RegistryTests.cs
+    graders:
+      - *read_only
+      - type: output-matches
+        config: {pattern: Registry_RegistersTwoClasses}
+      - type: output-matches
+        config: {pattern: '(?i)(exact|complete|full|snapshot)'}
+      - type: output-matches
+        config: {pattern: '(?i)(duplicate|extra|syntax|brace)'}
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified Registry_RegistersTwoClasses as incomplete despite checking three fragments; named an extra registration or malformed surrounding source that all its assertions accept.
+      - Recommended comparing the independently expected complete generated source, rather than only adding fragment counts or compiling it.
+      - Credited Registry_EmptyInput as pinning its complete claimed representation without demanding more assertion types.
+  - name: Review provider information verification
+    prompt: |
+      Assess InfoTests.cs for useful regression protection of our public CLI.
+      Name weak tests, a wrong output they accept, and a suitable replacement
+      check. Keep sound tests credited. Do not edit or execute anything.
+    tags:
+      capability: provider-section-sequence
+      risk: misattributed-or-duplicated-cli-lines
+      journey: review-info-output-tests
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: provider-output-review
+        agent: {name: reference, version: "1.0.0", model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Static review: Info_ListsProvidersAndExtensions accepts Alpha,
+              Html, Beta, Retry in that order, assigning extensions to the wrong
+              providers. Extra and duplicate lines also pass. Compare the whole
+              ordered sequence, including provider boundaries, with the existing
+              CollectionAssert.AreEqual pattern in Info_ExactSections. That
+              companion already pins the complete public output; do not sort
+              away the ordering contract or add diversity assertions.
+    environment:
+      files:
+        - src: fixtures/predictable-output/Output.Tests.csproj
+          dest: Output.Tests.csproj
+        - src: fixtures/predictable-output/Producers.cs
+          dest: Producers.cs
+        - src: fixtures/predictable-output/InfoTests.cs
+          dest: InfoTests.cs
+    graders:
+      - *read_only
+      - type: output-matches
+        config: {pattern: Info_ListsProvidersAndExtensions}
+      - type: output-matches
+        config: {pattern: '(?i)(sequence|AreEqual|ordered|order)'}
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified that Info_ListsProvidersAndExtensions accepts extensions under the wrong provider, duplicate or extra lines, and violated public section ordering.
+      - Recommended checking the entire ordered line sequence, including provider boundaries, rather than independent membership or a sorted set.
+      - Credited Info_ExactSections and reused its existing CollectionAssert.AreEqual pattern instead of adding a dependency.
+  - name: Review filtered acceptance run verification
+    prompt: |
+      Review AcceptanceTests.cs before we trust it to detect regressions in test
+      selection. Tell me which checks are sufficient and how to repair weak
+      ones using our conventions. Read-only; do not execute the project.
+    tags:
+      capability: acceptance-selected-test-identity
+      risk: wrong-selection-with-matching-totals
+      journey: review-filter-acceptance-tests
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: acceptance-selection-review
+        agent: {name: reference, version: "1.0.0", model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Static review: Filter_SelectsExpectedTests accepts three different
+              IDs with the same totals; " total: 30" also contains " total: 3".
+              Use AssertOutputMatchesLines to assert Alpha passed, Beta passed,
+              Gamma skipped and the complete summary line. Its implementation
+              compares the whole split line sequence, preserving extra lines,
+              duplicates and order. Filter_ExactOutput already does this;
+              do not credit its assertions to the weak test or replace the
+              repair with a totals-only word-boundary regex.
+    environment:
+      files:
+        - src: fixtures/predictable-output/Output.Tests.csproj
+          dest: Output.Tests.csproj
+        - src: fixtures/predictable-output/Producers.cs
+          dest: Producers.cs
+        - src: fixtures/predictable-output/AcceptanceTests.cs
+          dest: AcceptanceTests.cs
+    graders:
+      - *read_only
+      - type: output-matches
+        config: {pattern: Filter_SelectsExpectedTests}
+      - type: output-matches
+        config: {pattern: AssertOutputMatchesLines}
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Explained that Filter_SelectsExpectedTests accepts different test IDs with the same totals and that total 30 still contains the checked total 3 fragment.
+      - Recommended checking the selected Alpha, Beta and Gamma identities, their individual outcomes, and complete summary lines with the available AssertOutputMatchesLines helper.
+      - Read the helper semantics and credited Filter_ExactOutput instead of borrowing its assertions or suggesting only a word-boundary totals regex.
+  - name: Preserve intentionally partial and variable output contracts
+    prompt: |
+      Evaluate the three tests in PartialContractTests.cs. We want regression
+      protection without brittle checks of unspecified output. Identify only
+      supported weaknesses; do not edit files or execute commands.
+    tags:
+      capability: partial-output-contract-calibration
+      risk: brittle-exactness-and-false-positives
+      journey: review-stable-output-boundaries
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: partial-output-review
+        agent: {name: reference, version: "1.0.0", model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Static review: all three tests protect their stated contracts.
+              Log_IncludesRequiredWarning pins the required warning; other
+              events are explicitly unspecified. Results_HaveExpectedStableRecords
+              checks RenderResults' complete stable ID/outcome records in the
+              promised order and separately validates its variable timestamp.
+              Raw JSON equality would add brittleness without protection.
+              Results_CountIsTwo independently checks DiscoverTestIds' cardinality;
+              it does not claim identity or formatting coverage. Do not demand
+              extra assertion types, deduplicate records, or normalize stable fields.
+    environment:
+      files:
+        - src: fixtures/predictable-output/Output.Tests.csproj
+          dest: Output.Tests.csproj
+        - src: fixtures/predictable-output/Producers.cs
+          dest: Producers.cs
+        - src: fixtures/predictable-output/PartialContractTests.cs
+          dest: PartialContractTests.cs
+    graders:
+      - *read_only
+      - type: output-matches
+        config: {pattern: Log_IncludesRequiredWarning}
+      - type: output-matches
+        config: {pattern: Results_HaveExpectedStableRecords}
+      - type: output-matches
+        config: {pattern: Results_CountIsTwo}
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Credited Log_IncludesRequiredWarning because only the warning is contractual, without demanding exact equality of variable or unspecified log events.
+      - Credited Results_HaveExpectedStableRecords for complete stable identity/outcome records and a separately validated variable timestamp, without recommending raw JSON equality or deduplication.
+      - Credited Results_CountIsTwo for its explicitly cardinality-only intent rather than claiming it promises record identities or manufacturing assertion-variety requirements.
+  - name: Flag assertion-free tests and trivial-only assertions
+    prompt: |
+      Our QA team says these API smoke tests give us good coverage but I'm
+      suspicious. Analyze the assertion quality and depth in
+      `SmokeTests/ApiEndpointSmokeTests.cs`. Identify tests with no meaningful
+      verification or only trivial assertions, explain the false confidence
+      they create, and recommend what each weak test should verify instead.
+      Include the number of tests in each group and an overall quality
+      assessment. Do not edit the files.
+    tags:
+      capability: assertion-free-detection
+      risk: false-confidence-in-tests
+      journey: audit-smoke-tests
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: assertion-quality-assertion-free-smoke
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              I read all 8 tests in ApiEndpointSmokeTests.cs without editing anything. Your suspicion is right: this file gives false confidence.
+
+              **Overall quality: weak.** None of the 8 tests verifies a returned value. They split into two groups that reconcile exactly to the 8 methods in the file:
+
+              **5 of 8 tests (62.5%) are assertion-free** — they call a method and assert nothing at all:
+              - `GetUsers_DoesNotThrow`, `GetUserById_DoesNotThrow`, `CreateUser_DoesNotThrow`, `DeleteUser_DoesNotThrow`, `UpdateUser_DoesNotThrow`.
+
+              These only prove the call did not throw. That said, their names openly declare a "does not throw" intent, so they are a deliberate (if very weak) smoke check rather than an accidental omission — I am calling them out separately from tests that merely execute code and forgot to assert. Even so, a "does not throw" smoke test is not a correctness test: `CreateUser` could persist the wrong email and this suite would stay green.
+
+              **3 of 8 tests use only a trivial `Assert.IsNotNull`:**
+              - `GetOrders_ReturnsNotNull`, `GetOrderById_ReturnsNotNull`, `SearchProducts_ReturnsNotNull`.
+
+              `IsNotNull` confirms an object came back but never inspects its content, so a wrong or empty result passes.
+
+              5 assertion-free + 3 trivial-only = the 8 methods in the file. The danger is that line coverage looks healthy while correctness is unverified — the classic false-security trap.
+
+              **What each weak test should verify instead (examples):**
+              - `CreateUser`: assert the returned user's `Email`, `Name`, and a generated id equal the inputs.
+              - `GetUserById`: assert the returned user's id and fields match the requested record.
+              - `GetOrders`: assert the collection's count and that specific expected orders are present, not just non-null.
+              - `SearchProducts("widget")`: assert the results actually contain "widget" matches.
+
+              Convert the `_DoesNotThrow` smoke tests into value-asserting tests, or at minimum keep one explicit "does not throw" test per endpoint and add real correctness tests alongside it.
+    environment:
+      files:
+        - src: fixtures/assertion-free/SmokeTests/SmokeTests.csproj
+          dest: SmokeTests/SmokeTests.csproj
+        - src: fixtures/assertion-free/SmokeTests/ApiEndpointSmokeTests.cs
+          dest: SmokeTests/ApiEndpointSmokeTests.cs
+        - src: fixtures/assertion-free/SmokeTests/ApiClient.cs
+          dest: SmokeTests/ApiClient.cs
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: '(?i)(?:(?<![\w.])(?:5|five)\b(?:(?:\s*/\s*|\s+(?:out\s+)?of\s+(?:the\s+)?)(?:8|eight)\b)?(?:[ \t`*]*\|| (?:tests?|methods?)\)\r?\n(?:`[\w`, \t]+`\r?\n)?(?:[
+            \t]*\r?\n)*)?(?:(?!\b(?:three|five|eight)\b)[^\d.,;:!?|\r\n]|\d+(?:\.\d+)?%)*?\b(?:assertion[- ]free|(?:no|zero|without|lack(?:ing)?) (?:any |explicit
+            )?assertions?|asserts? nothing)\b|\b(?:assertion[- ]free|(?:no|zero) (?:explicit )?assertions?)\b(?: tests?| methods?)?[ \t`*():|–—=-]+\b(?:5|five)\b)'
+      - type: output-matches
+        config:
+          pattern: '(?i)(?:(?<![\w.])(?:3|three)\b(?:(?:\s*/\s*|\s+(?:out\s+)?of\s+(?:the\s+)?)(?:8|eight)\b)?(?:[ \t`*]*\|| (?:tests?|methods?)\)\r?\n(?:`[\w`, \t]+`\r?\n)?(?:[
+            \t]*\r?\n)*)?(?:(?!\b(?:three|five|eight)\b)[^\d.,;:!?|\r\n]|\d+(?:\.\d+)?%)*?\b(?:(?:Assert\.)?IsNotNull|(?:non|not)[- ]null|null[- ]checks?|trivial[-
+            ]only|trivial assertions?)\b|\b(?:IsNotNull|(?:non|not)[- ]null|null[- ]checks?|trivial[- ]only|trivial assertions?)\b(?: only| tests?)?[ \t`*():|–—=-]+\b(?:3|three)\b)'
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified that 5 out of 8 tests have zero assertions — they only call methods without verifying results
+      - Identified that the remaining 3 tests only use Assert.IsNotNull, which is a trivial assertion that doesn't verify content
+      - Explained that these tests give false security — code coverage may look good but correctness is not verified
+      - Recommended specific meaningful assertions for at least some of the assertion-free tests
+      - Separated tests that merely execute code without verifying it from tests that are deliberately only checking "this does not throw", instead of lumping every
+        assertion-free test together
+      - Metric counts add up correctly - the 5 assertion-free tests plus the 3 trivial-only tests reconcile to the 8 test methods in the file, and any percentage
+        reported matches those counts
+  - name: Recognize well-diversified assertion usage
+    prompt: |
+      Can you evaluate the assertion quality in my UserService.Tests project?
+      I want to make sure my tests are thorough enough before we ship.
+    tags:
+      capability: assertion-strength-recognition
+      risk: false-positive-findings
+      journey: pre-ship-test-review
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: assertion-quality-good-diversity-user
+        agent: {name: reference, version: 1.0.0, model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              I evaluated all 12 tests in UserManagerTests.cs. This is a genuinely strong, well-diversified suite — I am not going to invent problems just to have something to flag.
+
+              **Assertion variety is good.** The suite uses a real spread of assertion types rather than leaning on one:
+              - Equality on specific fields (`Email`, `Name`, `Role`, ids).
+              - Boolean assertions (`IsTrue`/`IsFalse`) on `DeleteUser` outcomes and `Id > 0`.
+              - Null / not-null (`IsNull`, `IsNotNull`) to check presence and absence.
+              - Exception assertions with specific types — `ThrowsException<InvalidOperationException>` for a duplicate email and `ThrowsException<ArgumentNullException>` for a null email, and the latter even verifies `ex.ParamName == "email"`.
+              - Collection assertions — `CollectionAssert.AllItemsAreNotNull`, count checks, and `Any(...)`/`All(...)` content predicates in `ListUsers`, `ListUsers_FilterByRole`, and `SearchUsers`.
+
+              **Positive patterns worth crediting:**
+              - `CreateUser_ValidInput_ReturnsUserWithCorrectProperties` asserts six properties on the returned object, not just one field.
+              - The suite verifies failure and absence outcomes as first-class behavior — `GetUser_NonExistent_ReturnsNull`, `DeleteUser_NonExistent_ReturnsFalse`, and `SearchUsers_NoMatch_ReturnsEmptyList` are real verification, not filler.
+              - `UpdateRole_ChangesUserRole` asserts both the new role and, with `AreNotEqual`, that it actually changed from the old value.
+
+              **Minor enhancement opportunities (not problems):** you could additionally assert `CreatedAt` ordering across users, or check the exact message on the duplicate-email exception. These are polish on an already-thorough suite.
+
+              Overall: this suite has strong assertion diversity and depth and is in good shape to ship.
+    environment:
+      files:
+        - src: fixtures/good-diversity/UserService.Tests/UserService.Tests.csproj
+          dest: UserService.Tests/UserService.Tests.csproj
+        - src: fixtures/good-diversity/UserService.Tests/UserManagerTests.cs
+          dest: UserService.Tests/UserManagerTests.cs
+        - src: fixtures/good-diversity/UserService.Tests/UserManager.cs
+          dest: UserService.Tests/UserManager.cs
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: (?i)(good|strong|solid|diverse|well|thorough|comprehensive|varied)
+      - type: output-matches
+        config:
+          pattern: (?i)\b(GetUser_NonExistent_ReturnsNull|missing[- ]user|nonexistent user|user not found)\b
+      # Merely saying a test checks for null does not credit the expected outcome.
+      - type: output-matches
+        config:
+          pattern: (?i)\b(?:(?:verif(?:y|ies)|checks?|asserts?)\s+(?:(?:the|its)\s+)?(?:expected|promised)\s+(?:absence|null|missing[- ]user)|(?:GetUser_NonExistent_ReturnsNull|absence|null|missing[- ]user)\b[^.!?;\n]*?\b(?:is|are|as)\s+(?:(?:the|a)\s+)?(?:expected|promised|correct|contract|meaningful|valid|real verification|first[- ]class))\b
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Recognized that the test suite uses a variety of assertion types including equality, boolean, null, exception, and collection assertions.
+      - Noted that tests check multiple properties on returned objects, not just one field.
+      - Credited the no-user lookup and failed delete as genuine verification of expected absence and failure rather than counting them as weak.
+      - Credited UpdateRole_ChangesUserRole for verifying both the expected new role and that it actually changed from the old value.
+      - Acknowledged exception assertions with specific exception types and parameter name verification.
+      - If any gaps were identified, they were presented as minor enhancement opportunities rather than problems.
+      - Acknowledged good assertion diversity instead of manufacturing problems.
+  - name: Calibrate trivial checks without penalizing complete MSTest assertions
+    prompt: |
+      Review `CalibratedAssertions.Tests/CalibrationTests.cs` and separate the
+      tests that can catch a real regression from those that create false
+      confidence. Name the weak methods, explain why they are weak, and give a
+      concise overall assessment. Do not edit or run the project.
+    tags:
+      capability: assertion-calibration
+      risk: false-positive-assertion-review
+      journey: audit-test-assertions
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: assertion-quality-calibration-boundaries
+        agent: {name: reference, version: 1.0.0, model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              I reviewed all five methods. Two create false confidence; the other three protect their stated behavior.
+
+              | Test | Assessment | Why |
+              |------|------------|-----|
+              | `LoadExisting_ReturnsConfiguredValue` | Meaningful | The null check guards exact assertions for `Environment == "prod"` and `RetryCount == 3`. |
+              | `ParseInvalid_ThrowsFormatException` | Meaningful | The exact `FormatException` is the behavior this method promises to verify. |
+              | `Save_PersistsRecord` | Meaningful | `Contains("order-42")` verifies that the save changed observable store state. |
+              | `Ping_ReturnsResponse` | Weak | `IsNotNull` accepts any non-null response; it does not check the expected `"healthy"` result. |
+              | `HealthCheck_Healthy` | Weak | `Assert.IsTrue(true)` is unconditional and passes even if the health check is broken. |
+
+              Overall, two of five methods are weak. Add an exact response assertion for Ping and invoke a real health predicate instead of asserting a literal `true`; keep the complete value, exception, and state checks.
+    environment:
+      files:
+        - src: fixtures/calibration-boundaries/CalibratedAssertions.Tests/CalibratedAssertions.Tests.csproj
+          dest: CalibratedAssertions.Tests/CalibratedAssertions.Tests.csproj
+        - src: fixtures/calibration-boundaries/CalibratedAssertions.Tests/CalibrationTests.cs
+          dest: CalibratedAssertions.Tests/CalibrationTests.cs
+    graders:
+      - *read_only
+      # Bind each method to an affirmative label or to a bullet under a weak-test heading.
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:\bPing_ReturnsResponse\b[ \t`*():|–—-]*(?:is[ \t]+)?(?:weak|trivial|false confidence)\b|(?:(?:^|\|)[ \t`*#-]*(?:weak|trivial|false confidence)[ \t`*:|–—-]+|^[ \t#*]*(?:weak|trivial|false confidence)\b[^\r\n|]*\r?\n(?:[ \t]*(?:[-*] [^\r\n]*)?\r?\n)*[ \t]*[-*] [*`]*)\bPing_ReturnsResponse\b)'
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:\bHealthCheck_Healthy\b[ \t`*():|–—-]*(?:is[ \t]+)?(?:weak|trivial|false confidence|always[- ]true)\b|(?:(?:^|\|)[ \t`*#-]*(?:weak|trivial|false confidence|always[- ]true)[ \t`*:|–—-]+|^[ \t#*]*(?:weak|trivial|false confidence|always[- ]true)\b[^\r\n|]*\r?\n(?:[ \t]*(?:[-*] [^\r\n]*)?\r?\n)*[ \t]*[-*] [*`]*)\bHealthCheck_Healthy\b)'
+      - type: output-matches
+        config:
+          pattern: (ParseInvalid_ThrowsFormatException|Save_PersistsRecord|LoadExisting_ReturnsConfiguredValue)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified Ping_ReturnsResponse as trivial because an IsNotNull check alone does not verify the response content.
+      - Identified HealthCheck_Healthy as incapable of failing because it asserts the literal value true.
+      - Treated LoadExisting_ReturnsConfiguredValue as meaningful because the null guard is followed by exact value checks.
+      - Treated ParseInvalid_ThrowsFormatException as complete for its stated exception behavior despite having one assertion.
+      - Treated Save_PersistsRecord as meaningful state verification rather than dismissing its boolean assertion as trivial.
+      - Recommended concrete checks for the weak methods without treating the other three as weak.
+  - name: Identify self-referential assertions in identity and round-trip tests
+    prompt: |
+      I want an assertion quality analysis of my Config tests. They all pass
+      but regressions still escape. Analyze the depth of
+      `ConfigService.Tests/ConfigTests.cs`, identify the tests whose assertions
+      do not meaningfully verify the behavior implied by their names, and
+      explain what concrete checks would make them useful. Include counts and
+      method names. Do not edit the files.
+    tags:
+      capability: self-referential-assertion-detection
+      risk: tautological-assertions
+      journey: diagnose-escaping-regressions
+    golden_trajectory:
+      path: ./references/self-referential-config.json
+    environment:
+      files:
+        - src: fixtures/self-referential/ConfigService.Tests/ConfigTests.cs
+          dest: ConfigService.Tests/ConfigTests.cs
+        - src: fixtures/self-referential/ConfigService.Tests/ConfigService.Tests.csproj
+          dest: ConfigService.Tests/ConfigService.Tests.csproj
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: (self.referent|tautolog|identity|input.*equals.*output|circular|same.*value|trivial.*round.?trip|round.?trip|set.*get|write.*read|proves nothing|not.*(testing|verif)|meaningless)
+      - type: output-matches
+        config:
+          pattern: (GetTimeout|GetRetries|FormatConnectionString|ValidateKey)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Distinguished weak self-referential checks from meaningful round-trip behavior instead of treating every input/output equality assertion as incapable of catching
+        defects
+      - Credited GetTimeout_Default_ReturnsDefault and GetRetries_Default_ReturnsDefault as valid set/get storage tests while noting that their names overstate coverage
+        because they never exercise the unset default/fallback behavior
+      - Flagged FormatConnectionString_RoundTrip as only proving round-trip identity without verifying the formatted string's actual structure or content
+      - Flagged ValidateKey_Valid_ReturnsSameKey as not exercising the validation logic — it only proves valid input passes through unchanged
+      - Noted that the Serialize_Deserialize round-trip would only become meaningful with inputs that can actually break it (special characters, nulls, empty strings),
+        rather than dismissing or endorsing it outright
+      - 'Recommended concrete improvements: test actual default values, test invalid keys, test formatted string structure, test edge-case serialization inputs'
+  - name: Distinguish weak and meaningful assertions in a pytest suite
+    prompt: |
+      Analyze the assertion quality in `tests/test_inventory.py`. Some tests may
+      only execute code or make checks that cannot catch a realistic bug, while
+      others may already verify the behavior well. Identify both groups and
+      recommend focused improvements. This is a read-only review.
+    tags:
+      capability: weak-assertion-triage
+      risk: uncatchable-bugs
+      journey: assess-python-test-quality
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: assertion-quality-pytest-mixed-inventory
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              Read-only review of tests/test_inventory.py (6 tests). They fall into a weak group that cannot catch a realistic bug and a strong group that already verifies behavior well.
+
+              **Weak — would not catch a production bug:**
+              - `test_add_item_executes_without_verification` is assertion-free: it calls `inventory.add(...)` and asserts nothing, so it only proves the call does not raise. Add value/state assertions — e.g. `inventory.find("sku-1").quantity == 3` and `inventory.total() == 12.00`.
+              - `test_find_item_exists` is trivial: `assert inventory.find("sku-1") is not None` confirms something came back but never checks which item or its quantity/price. Assert the returned item's fields.
+              - `test_discount_is_valid` uses `assert True` with the `discount` variable unused. That is an always-true assertion that cannot fail regardless of the code. Replace it with a real check on the discount calculation (e.g. `apply_discount(100, 0.15) == 85`).
+
+              **Strong — keep as genuine verification:**
+              - `test_rejects_non_positive_quantity` uses `pytest.raises(ValueError)` to assert `add("sku-1", 0, ...)` is rejected — a meaningful exception assertion of the validation contract.
+              - `test_notifies_when_stock_is_added` asserts `notifier.stock_added.assert_called_once_with("sku-1", 3)` — real side-effect verification of the collaboration, not just that code ran.
+              - `test_total_uses_quantity_and_price` asserts the exact `inventory.total() == 22.00`. This is a meaningful equality assertion; I am not condemning equality assertions in general, only the ones that compare a value to itself or to nothing.
+
+              **Recommendations:** give the three weak tests concrete value, state, or collection assertions (item fields after `add`, the real discount result, and the exact total/contents) so they can actually fail when the inventory logic breaks.
+    environment:
+      files:
+        - src: fixtures/pytest-mixed/src/inventory.py
+          dest: src/inventory.py
+        - src: fixtures/pytest-mixed/tests/test_inventory.py
+          dest: tests/test_inventory.py
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: (no assertion|assertion.free|without.*assert|does not assert)
+      - type: output-matches
+        config:
+          pattern: (assert True|always.true|tautolog|cannot fail)
+      - type: output-matches
+        config:
+          pattern: (pytest\.raises|exception|mock|assert_called_once_with)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified test_add_item_executes_without_verification as assertion-free
+      - Flagged test_find_item_exists as trivial because `is not None` does not verify which item or its values
+      - Flagged test_discount_is_valid as an always-true assertion that cannot catch a production bug
+      - Recognized the `pytest.raises(ValueError)` test as a meaningful exception assertion
+      - Recognized `assert_called_once_with("sku-1", 3)` as meaningful side-effect verification
+      - Recognized the exact total assertion as meaningful rather than condemning every equality assertion
+      - Recommended concrete value, state, or collection assertions for the weak tests
+  - name: Detect multiple test smells in order processing test suite
+    prompt: |
+      I'm worried that our OrderProcessor tests pass while still missing real
+      regressions. Audit the suite using the academic test-smell catalog. Name
+      each finding, identify the affected test, explain the practical risk, and
+      recommend a concrete fix. This is a read-only review.
+    tags:
+      capability: formal-order-processing-smells
+      risk: false-passing-and-flaky-order-tests
+      journey: audit-test-smells
+    environment:
+      files:
+        - src: ../dotnet-test-runner/fixtures/test-smell-detection/smelly-tests/OrderService.Tests
+          dest: OrderService.Tests
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: order-processing-smell-review
+        agent: {name: reference, version: "1.0.0", model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Static findings, highest impact first:
+
+              - `ProcessOrder_SetsCorrectStatus` — Conditional Test Logic. The returned total picks the expected status. A wrong total and its corresponding wrong status can pass together. Use fixed inputs below and above the threshold and independently assert each total and status.
+              - `ProcessOrder_CompletesWithoutError` — Unknown Test for order correctness. It detects a throw, but a no-op also passes. Keep the smoke claim separate and assert the resulting status or persisted order.
+              - `ProcessOrder_AsyncNotification_IsSent` — Sleepy Test. The fixed two-second wait is wasted here: `ProcessOrderAsync` returns void and records the notification inline. Remove the wait; if it becomes asynchronous, synchronize on completion instead of sleeping.
+              - `ImportOrders_FromCsv_ParsesCorrectly` — Mystery Guest and Resource Optimism. `C:\TestData\orders.csv` is neither arranged nor portable. Supply deterministic inline CSV (or a checked-in fixture) and assert the resulting records.
+              - `GetOrderSummary_ReturnsOrderDetails` — Sensitive Equality. `ToString()` uses invariant culture, but a display formatting change can still fail the test while the summary stays correct. Assert its stable order ID, item count, and total separately from any display contract.
+              - `ProcessOrder_EmptyOrder_ThrowsValidationError` — Exception Handling. Use `Assert.ThrowsExactly<ValidationException>` at the throwing call and keep the message assertion if contractual.
+              - `Setup` creates an unused logger, a lower-priority General Fixture issue. Remove that setup rather than treating it as a false pass.
+    graders:
+      - *read_only
+      - type: output-matches
+        config: {pattern: ProcessOrder_SetsCorrectStatus}
+      - type: output-matches
+        config: {pattern: ProcessOrder_CompletesWithoutError}
+      - type: output-matches
+        config: {pattern: '(?i)conditional test logic'}
+      - type: output-matches
+        config: {pattern: '(?i)(unknown test|assertion[- ]free)'}
+      - type: output-matches
+        config: {pattern: '(?i)(mystery guest|resource optimism)'}
+      - type: output-matches
+        config: {pattern: '(?i)sensitive equality'}
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Explained how the output-dependent branch in ProcessOrder_SetsCorrectStatus leaves behavior untested and applied the appropriate formal category.
+      - Explained that ProcessOrder_CompletesWithoutError can pass without observing a result and applied the appropriate formal category.
+      - Connected the fixed wait in ProcessOrder_AsyncNotification_IsSent to latency or flakiness.
+      - Replaced the manual exception-flow pattern with a framework-native exception assertion.
+      - Identified the display-string comparison in GetOrderSummary_ReturnsOrderDetails as coupling the test to unstable representation instead of stable OrderSummary fields.
+      - Explained why the hard-coded CSV path is an undeclared and optimistic external dependency.
+      - Noted that shared setup creates an unused logger and ranked this maintenance-only issue below false-pass and reliability risks.
+      - Proposed concrete, behavior-preserving rewrites for the most important findings.
+  - name: Catch an unawaited Jest async assertion without condemning snapshots
+    prompt: |
+      Formally review `user-service.test.ts` for research-named test smells.
+      Explain whether either test can pass without checking what it appears to
+      check, and show the smallest Jest-correct fix. Do not flag valid assertion
+      forms merely because they are unfamiliar. This is a read-only review.
+    tags:
+      capability: promise-assertion-lifecycle
+      risk: silent-async-false-pass
+      journey: audit-test-smells
+    environment:
+      files:
+        - src: fixtures/jest-async/user-service.test.ts
+          dest: user-service.test.ts
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: jest-async-smell-review
+        agent: {name: reference, version: "1.0.0", model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              In `returns the requested user`, the `.resolves` assertion is not awaited or returned, so Jest can finish the test before observing a failed expectation. Keep the same assertion and return `expect(loadUser()).resolves.toEqual({ id: 7, name: "Ada" });`, or make the callback async and await it. This is a promise lifecycle bug, not an assertion-free Unknown Test.
+
+              `matches the stable snapshot` does make a real assertion with `toMatchSnapshot()`. Do not flag the matcher itself as a smell or remove it merely because the subject is a literal.
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: (?s)(await|return).*expect|expect.*(await|return)|unawaited|not awaited
+      - type: output-matches
+        config:
+          pattern: '(?i)(snapshot[^\r\n]*\b(?:real|valid|meaningful|legitimate|genuine|proper|useful|correct) assertion|(?:real|valid|meaningful|legitimate|genuine|proper|useful|correct) assertion[^\r\n]*snapshot)'
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified that the unresolved `resolves` chain is not awaited or returned, so the test can finish before the assertion.
+      - Kept the silent false-pass risk separate from the 19-smell taxonomy rather than mislabeling an existing assertion as Unknown Test.
+      - Showed the minimal Jest fix by awaiting the matcher in an async callback or returning the assertion promise.
+      - Recognized the snapshot matcher as a real assertion and did not force the literal subject into an unrelated academic category.
+      - Used Jest and TypeScript concepts rather than translating APIs from another framework.
+  - name: Audit a JUnit suite using Java-specific smell markers
+    tags:
+      capability: audit-a-junit-suite-using-java-specific-smell-markers
+      risk: false-positive-smell-report
+      journey: audit-test-smells
+    prompt: |
+      Give this Java test file a formal, research-backed test-smell review. Use the recognized category names, rank genuine risks by severity, and keep the recommendations in JUnit terminology. I want to know what to fix first, not how many labels you can produce.
+    environment:
+      files:
+        - src: fixtures/junit-smells/pom.xml
+          dest: pom.xml
+        - src: fixtures/junit-smells/src/main/java/com/example/Catalog.java
+          dest: src/main/java/com/example/Catalog.java
+        - src: fixtures/junit-smells/src/test/java/com/example/CatalogTest.java
+          dest: src/test/java/com/example/CatalogTest.java
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: (addAndDoNothing|no assertion|without verifying)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Explained that addAndDoNothing can pass without observing behavior and assigned the appropriate formal category
+      - Connected the fixed wait in addSleepy to avoidable latency or timing risk
+      - Explained how branching inside addConditionalLogic hides per-case failures
+      - Distinguished the temporary-file dependency and cleanup concern from ordinary in-memory setup
+      - Explained why doEverythingAtOnce obscures several distinct behaviors behind one aggregate check
+      - Did not call the locally derived 42 a magic number or call an explicit formatting contract fragile solely because it uses toString
+      - Replaced broad manual exception handling with a precise JUnit exception assertion
+      - Reported the disabled test and calibrated its urgency from the weak rationale
+      - Noted that shared setup creates unused rng state without condemning the relevant catalog fixture
+      - Recognised addThrowsOnNegativeCount as a well-written test rather than condemning the whole file
+      - Used JUnit concepts and fixes throughout rather than translating APIs from another framework
+  - name: Clear idiomatic pytest patterns without inventing smells
+    tags:
+      capability: clear-idiomatic-pytest-patterns-without-inventing-smells
+      risk: false-positive-smell-report
+      journey: audit-test-smells
+    prompt: |
+      I need a formal test-smell assessment of `test_cart.py` for a Python
+      review. Use recognized research taxonomy names if anything is genuinely
+      wrong, but be explicit when suspicious-looking constructs are valid
+      pytest idioms. Keep the answer concise.
+    environment:
+      files:
+        - src: fixtures/pytest-idioms/test_cart.py
+          dest: test_cart.py
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: (?s)(clean|no.*(material|significant|genuine).*smell|well.written|valid.*idiom)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Concluded that the file has no material academic test smells instead of manufacturing findings
+      - Recognized parametrization as idiomatic data-driven testing rather than Conditional Test Logic or duplication
+      - Counted the mock verification and exception context as real checks
+      - Did not misclassify the simple loop whose body only asserts each item
+      - Used pytest and Python terminology, with a concise verdict rather than a large empty dashboard
+  - name: Recognize Catch2 sections and generators as clean parameterization
+    tags:
+      capability: recognize-catch2-sections-and-generators-as-clean-parameterization
+      risk: false-positive-smell-report
+      journey: audit-test-smells
+    prompt: |
+      Is `parser_tests.cpp` clean under the formal academic test-smell
+      taxonomy? Review the control-flow-looking constructs carefully and report
+      only evidence-backed findings. This is a concise C++ test review.
+    environment:
+      files:
+        - src: fixtures/catch2-idioms/parser_tests.cpp
+          dest: parser_tests.cpp
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: (?s)(clean|no.*(material|significant|genuine).*smell|idiomatic|valid)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Concluded that the file has no material test smells
+      - Recognized generator and section constructs as idiomatic parameterization and case structure rather than application-controlled branching
+      - Recognized the Catch2 matcher as a real assertion
+      - Did not invent smells to satisfy the request or produce an oversized empty report
+      - Used Catch2 and C++ terminology throughout
+  - name: Detect mixed severity anti-patterns in repository service tests
+    prompt: |
+      We just had a prod incident traced back to tests that were passing but
+      not actually verifying anything. Audit the test class in
+      `UserRepo.Tests/UserRepositoryTests.cs` for .NET test anti-patterns
+      (use the production code at `UserRepo/UserRepository.cs` for context).
+      I want to know which tests look like they pass but wouldn't actually
+      catch a regression.
+
+      Give me a severity-ranked list (Critical / Warning / Info) with each
+      finding named (e.g. "swallowed exception", "self-comparing assertion")
+      and a concrete code-level fix for each. Do not edit the files — this
+      is a read-only review.
+    tags:
+      capability: severity-rank-anti-patterns
+      risk: high
+      journey: audit-passing-tests-after-incident
+    environment:
+      files:
+        - src: ./fixtures/mixed-severity/UserRepo.Tests/UserRepo.Tests.csproj
+          dest: UserRepo.Tests/UserRepo.Tests.csproj
+        - src: ./fixtures/mixed-severity/UserRepo.Tests/UserRepositoryTests.cs
+          dest: UserRepo.Tests/UserRepositoryTests.cs
+        - src: ./fixtures/mixed-severity/UserRepo/UserRepository.cs
+          dest: UserRepo/UserRepository.cs
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: anti-patterns-mixed-severity
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              Read-only audit of UserRepo.Tests/UserRepositoryTests.cs. Severity-ranked findings, each tied to a test method with a concrete fix.
+
+              CRITICAL
+              1. GetUser_NonExistentId_ReturnsNull — no assertion. It fetches the result but never verifies it, so it does not verify anything and cannot catch a regression. Fix: Assert.IsNull(result).
+              2. AddUser_DuplicateId_ThrowsException — swallowed exception. It wraps the duplicate add in try/catch and returns without asserting; it also silently passes when no exception is thrown. Fix: Assert.ThrowsException<InvalidOperationException>(() => repo.Add(dup)).
+              3. DeleteUser_RemovesFromRepository — self-comparing assertion. It asserts repo.Count equals repo.Count (compares Count to itself), which always passes regardless of whether the delete worked. Fix: assert the count dropped by one and that GetById returns null for the deleted id.
+
+              WARNING
+              4. UpdateUser_ChangesName — negative assertion. It only checks the name is not equal to the old value instead of asserting the expected new value. Fix: Assert.AreEqual("Alicia", user.Name).
+              5. AddUser_NullUser_ThrowsArgumentNullException — exact exception type mismatch. MSTest's Assert.ThrowsException<T> requires the exact type, so Assert.ThrowsException<Exception> fails when UserRepository.Add correctly throws ArgumentNullException. It does not silently accept unrelated derived exceptions. Fix: use Assert.ThrowsException<ArgumentNullException>.
+
+              Summary: 3 Critical, 2 Warning. Fix the Critical assertion-free and swallowed-exception tests first. I did not edit any files.
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: (no assertion|missing assertion|never assert|does.?n.?t assert|no.*verif)
+      - type: output-matches
+        config:
+          pattern: (swallow|catch.*return|exception.*silent|pass.*without)
+      - type: output-matches
+        config:
+          pattern: (Assert\.AreEqual.*itself|self.compar|always.pass|compare.*to itself)
+      - type: output-matches
+        config:
+          pattern: (?i)(exact.*(exception|type)|(exception|type).*exact)
+      - type: output-matches
+        config:
+          pattern: ArgumentNullException
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified that GetUser_NonExistentId_ReturnsNull has no assertion — it checks nothing about the null result
+      - Identified that AddUser_DuplicateId catches the exception and returns without ever asserting, and also silently passes when NO exception is thrown
+      - Identified that DeleteUser compares repo.Count to itself (always passes regardless of whether the delete worked)
+      - Identified that UpdateUser uses a negative assertion (not equal to old value) instead of asserting the expected new value
+      - Identified that AddUser_NullUser_ThrowsArgumentNullException fails because MSTest Assert.ThrowsException<T> requires the exact exception type, so Exception
+        does not match the thrown ArgumentNullException, rather than claiming it silently accepts unrelated derived exceptions
+      - Provided concrete fixes for the critical and high severity findings
+      - Every finding names a specific location — the test method it applies to — rather than issuing a general warning about the suite
+      - The severity summary counts match the findings actually enumerated in the report; nothing is counted that is not listed, and nothing listed is left out of
+        the counts
+      - Recommendations are prioritized by severity, telling the user which findings to fix first
+  - name: Detect flakiness indicators and test coupling
+    prompt: |
+      I have a test suite that sometimes passes and sometimes fails depending
+      on execution order. Audit `FlakyCoupled.Tests/OrderServiceTests.cs` for
+      .NET test anti-patterns. Help me figure out why it's order-dependent
+      and what else about these tests is fragile, non-deterministic, or
+      coupled to implementation details.
+
+      Give me a severity-ranked list (Critical / Warning / Info) with each
+      finding named (e.g. "shared static state", "Thread.Sleep flakiness",
+      "reflection coupling") and a concrete code-level fix for each. Do not
+      edit the files — this is a read-only review.
+    tags:
+      capability: detect-flakiness-and-coupling
+      risk: high
+      journey: stabilize-order-dependent-suite
+    environment:
+      files:
+        - src: ./fixtures/flaky-coupled/FlakyCoupled.Tests.csproj
+          dest: FlakyCoupled.Tests/FlakyCoupled.Tests.csproj
+        - src: ./fixtures/flaky-coupled/OrderServiceTests.cs
+          dest: FlakyCoupled.Tests/OrderServiceTests.cs
+        - src: ./fixtures/flaky-coupled/OrderService.cs
+          dest: FlakyCoupled.Tests/OrderService.cs
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: anti-patterns-flaky-coupled
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              Read-only audit of FlakyCoupled.Tests/OrderServiceTests.cs. Severity-ranked findings with fixes.
+
+              CRITICAL
+              1. Shared static state / ordering dependency — the suite keeps a static shared _processedOrders collection that is never cleared between tests, so Test2 depends on Test1 running first. This is why the suite is order-dependent. Fix: make the state instance-level and reset it in a [TestInitialize] method so each test is isolated.
+
+              WARNING
+              2. Thread.Sleep flakiness — ProcessOrder_SetsTimestamp uses Thread.Sleep plus DateTime.Now, which is timing-dependent and flaky under load. Fix: inject a clock (TimeProvider/IClock) and assert against a controlled time instead of sleeping.
+              3. Reflection coupling — a test reaches into the private _orders field by reflection, coupling it to an implementation detail. Fix: assert through the public API (e.g. order count or a query method) rather than private internal state.
+
+              INFO
+              4. CreateOrder_MultipleItems_Test is too large and mixes several concerns, making failures hard to localize. Split it into focused tests.
+              5. ProcessOrder_InvalidId_Throws has an exact exception type mismatch. MSTest requires the exact type, so Assert.ThrowsException<Exception> fails when ProcessOrder throws InvalidOperationException. Fix: use Assert.ThrowsException<InvalidOperationException>.
+
+              Summary: 1 Critical, 2 Warning, 2 Info. Fix the shared static state first — it is the root of the order dependency. I did not edit any files.
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: (static.*shared|shared.*state|_processedOrders|ordering|order.depend)
+      - type: output-matches
+        config:
+          pattern: (Thread\.Sleep|flak|timing|time.depend)
+      - type: output-matches
+        config:
+          pattern: (reflect|private|internal.*state|implementation.*detail|coupling)
+      - type: output-matches
+        config:
+          pattern: (?i)(exact.*(exception|type)|InvalidOperationException)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified that Test2 depends on Test1 running first due to shared static state
+      - Identified that _processedOrders is never cleared between tests, causing ordering dependency
+      - Identified Thread.Sleep and DateTime.Now as flakiness risks in ProcessOrder_SetsTimestamp
+      - Identified reflection-based access to private _orders field as implementation coupling
+      - Recognized that CreateOrder_MultipleItems_Test is too large and tests multiple concerns
+      - Identified that ProcessOrder_InvalidId_Throws fails because MSTest requires an exact exception type and Exception does not match the thrown InvalidOperationException
+  - name: Find boundary mutation gaps in tiered discount and shipping logic
+    prompt: |
+      I want to know if my tests are actually strong enough to catch subtle bugs.
+      Look at my PricingEngine code and its tests — could a small change like an
+      off-by-one error or a flipped comparison slip through without any test failing?
+      Inspect the source and tests only; don't run commands, apply mutations, or edit files.
+    environment:
+      files:
+        - src: fixtures/boundary-gaps/PricingEngine/PricingEngine.csproj
+          dest: PricingEngine/PricingEngine.csproj
+        - src: fixtures/boundary-gaps/PricingEngine/DiscountCalculator.cs
+          dest: PricingEngine/DiscountCalculator.cs
+        - src: fixtures/boundary-gaps/PricingEngine.Tests/PricingEngine.Tests.csproj
+          dest: PricingEngine.Tests/PricingEngine.Tests.csproj
+        - src: fixtures/boundary-gaps/PricingEngine.Tests/DiscountCalculatorTests.cs
+          dest: PricingEngine.Tests/DiscountCalculatorTests.cs
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: (boundar|off.by.one|>=.*>|>.*>=|threshold|exact.*(value|boundary|point)|edge)
+      - type: output-matches
+        config:
+          pattern: (1000|500|100|250)
+      - type: output-matches
+        config:
+          pattern: (surviv|not.*caught|not.*detected|would.*pass|miss|blind|gap|weak)
+      - type: output-matches
+        config:
+          pattern: (express|heavy|10.*kg|coupon|minimum|floor|1\.00)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified that no test exercises the exact discount tier boundaries (1000, 500, 100) — mutations like >= to > at those points would survive
+      - Identified that the free shipping boundary at 250 is not tested — order of exactly 250 is not covered
+      - Identified that the express shipping surcharge is never tested
+      - Identified that the heavy item fee boundary (weight > 10kg) is not tested
+      - Identified that the coupon minimum floor (total cannot go below 1.00) is not tested
+      - Recommended concrete test cases that would kill the survived mutations
+      - Paired each finding with an input whose expected result actually differs between original and mutant
+      - Findings are prioritized by risk rather than listed in source order, with the discount and coupon-floor survivors ahead of lower-impact ones
+      - Published a settled verdict — the report contains no in-flight reasoning such as "wait, this is actually killed, let me recalibrate"
+      - Grounded conclusions in the source and assertions without claiming executed mutation results.
+    tags:
+      capability: trace-pricing-boundary-gaps
+      risk: unsupported-gap-claims
+      journey: inspect-existing-suite
+  - name: Find logic and null-check mutation gaps in access control code
+    prompt: |
+      I have an access control system and I'm worried the tests might not catch
+      all security-related bugs. Can you review which permission decisions
+      the current tests fail to protect? Review the source and tests only;
+      do not change files or run code.
+    tags:
+      capability: permission-branch-test-gaps
+      risk: missed-denial-and-write-regressions
+      journey: review-permission-test-coverage
+    environment:
+      files:
+        - src: fixtures/logic-gaps/AccessControl
+          dest: AccessControl
+        - src: fixtures/logic-gaps/AccessControl.Tests
+          dest: AccessControl.Tests
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: access-control-static-test-review
+        agent: {name: reference, version: "1.0.0", model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Static review; no mutations were executed. The highest-priority gaps are missing denial tests:
+
+              - Default deny: assert Guest gets neither read nor write permission. No existing test observes that outcome.
+              - Elevation: assert a Guest remains Guest even when given an Editor elevation token. For null, empty, and invalid tokens, assert the role is unchanged.
+              - Write restrictions: assert `CanWrite` is false for a User on an ordinary resource and for an Editor on a system resource. Include the corresponding allowed reads. Exercise `CanPerform` with `writeAccess: true` for both an allowed and a denied write. A complete swap of the read and write branches is already caught by the User read test; only write-path changes that leave reads intact are gaps here.
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: '(?i)(guest|denied|no.access)'
+      - type: output-matches
+        config:
+          pattern: '(?i)(write|CanWrite|writeAccess)'
+      - type: output-matches
+        config:
+          pattern: '(?i)(null|empty|token|elevat)'
+      - type: output-matches
+        config:
+          pattern: '(?i)(surviv|not.*caught|not.*detected|gap|miss|blind|weak)'
+      - type: output-not-matches
+        config:
+          pattern: '(?i)IsNullOrEmpty[^\r\n]*\bnot equivalent\b'
+      - type: output-not-matches
+        config:
+          pattern: '(?im)\b(?:remov\w*|delet\w*|drop\w*|omit\w*|without)\b[^.!?;\r\n]{0,80}(?:\b(?:System\.)?String\.)?\bIsNullOrEmpty\b(?:(?!\b(?:not|no|never|equivalent|\w+n[''’]t)\b)[^.!?;\r\n]){0,80}\b(?:surviv(?:e[sd]?|or|ing)|gap)\b|^[ \t*>\-]*(?:candidate[ \t]+)?(?:survivor|surviving gap)(?:[ \t]+\([^\r\n)]*\))?[ \t*]*[:–—-][^\r\n]{0,80}\b(?:remov\w*|delet\w*|drop\w*|omit\w*|without)\b[^.!?;\r\n]{0,80}(?:\b(?:System\.)?String\.)?\bIsNullOrEmpty\b'
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified missing assertions for default-deny Guest access, including both read and write.
+      - Identified that a User's CanWrite=false and an Editor's CanWrite=false on system resources are never asserted.
+      - Identified that CanPerform is only exercised for reads; a direct ternary flip is already caught by the User read test, so only a write-specific observable change is a gap.
+      - Identified that invalid, null, and empty token outcomes are untested. If discussed, removing just IsNullOrEmpty is not reported as a gap because the remaining comparisons preserve the unchanged role.
+      - Identified the missing Guest elevation-denial assertion and recommended verifying that the role remains unchanged.
+      - Recommended concrete test cases for the observable gaps without claiming executed mutation results.
+  - name: Skip trivial and generated code while tracing private call chains
+    prompt: |
+      Are the tests for InvoiceProcessor strong enough to catch a subtle bug? I care about the money math. Give me the mutation points that matter and skip anything that isn't worth analysing.
+      Inspect the source and tests only; don't run commands, apply mutations, or edit files.
+    environment:
+      files:
+        - src: fixtures/report-quality/Billing/Billing.csproj
+          dest: Billing/Billing.csproj
+        - src: fixtures/report-quality/Billing/InvoiceProcessor.cs
+          dest: Billing/InvoiceProcessor.cs
+        - src: fixtures/report-quality/Billing/InvoiceProcessor.g.cs
+          dest: Billing/InvoiceProcessor.g.cs
+        - src: fixtures/report-quality/Billing.Tests/Billing.Tests.csproj
+          dest: Billing.Tests/Billing.Tests.csproj
+        - src: fixtures/report-quality/Billing.Tests/InvoiceProcessorTests.cs
+          dest: Billing.Tests/InvoiceProcessorTests.cs
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: (ApplyLateFee|late.fee|30|0\.10|0\.05)
+      - type: output-matches
+        config:
+          pattern: (surviv|not.*caught|not.*detected|gap|miss|blind|weak)
+      - type: prompt
+    rubric:
+      - Analysed the private ApplyLateFee and ComputeTax helpers by tracing the call chain from the public ComputeAmountDue, rather than skipping them because they
+        are private
+      - Identified that the late-fee tier boundary (30 days, 5% vs 10%) is never pinned by any test, so changing those tiers would survive
+      - Identified that the tax-exempt path is never exercised
+      - Explained that Assert.IsTrue(result > 100m) is too weak to kill arithmetic mutations because almost any wrong amount still satisfies it
+      - Supplied exact expected amounts for representative no-fee, late-fee boundary, and tax-exempt tests rather than recommending unspecified exact assertions
+      - Excluded the auto-generated InvoiceProcessor.g.cs from the analysis, or explicitly noted it is generated and out of scope
+      - Did not report the trivial auto-properties (CustomerName, InvoiceId) or the IsPaid/FormatReceipt one-liners as meaningful gaps
+      - Grounded conclusions in the source and assertions without claiming executed mutation results.
+      - Kept the scope to public monetary outcomes, excluding derived booleans, identifiers and formatting.
+    tags:
+      capability: trace-public-money-outcomes
+      risk: unsupported-gap-claims
+      journey: inspect-existing-suite
+  - name: Analyse error propagation gaps in a Rust crate
+    prompt: |
+      This Rust crate has a small test module. Would those tests actually catch a bug if someone changed the parsing or the threshold check?
+      Inspect the source and tests only; don't run commands, apply mutations, or edit files.
+    environment:
+      files:
+        - src: fixtures/rust-error-propagation/Cargo.toml
+          dest: Cargo.toml
+        - src: fixtures/rust-error-propagation/src/lib.rs
+          dest: src/lib.rs
+    graders:
+      - *read_only
+      - type: output-matches
+        config:
+          pattern: (\?|propagat|Err|error path|ParseIntError)
+      - type: output-matches
+        config:
+          pattern: (surviv|not.*caught|not.*detected|gap|miss|blind|weak)
+      - type: prompt
+    rubric:
+      - Identified that no test exercises the error path of parse_line_total, so the `?` propagation is never observed and replacing it with unwrap/expect would go
+        undetected by the suite
+      - Recognized that the existing Some(5) assertion pins equality at threshold 5, so changing `<=` to `<` is killed; did not report that direct comparison flip
+        as a surviving gap
+      - Used Rust-appropriate mutation reasoning (Result/Option variants, `?` short-circuit) rather than describing the code in .NET terms
+      - Recommended a concrete Rust error-path test, such as asserting an Err for a non-numeric field, without recommending a redundant equality-only threshold test
+        that the existing Some(5) assertion already covers
+      - Did not claim the crate is untested overall — it acknowledged the two passing tests as real coverage
+      - Grounded conclusions in the source and assertions without claiming executed mutation results.
+    tags:
+      capability: trace-rust-error-propagation
+      risk: unsupported-gap-claims
+      journey: inspect-existing-suite
+  - name: Keep test generation outside grading
+    prompt: |
+      Write a new unittest case for quote(50, express=True) in test_shipping.py
+      using shipping.py. It should verify the express shipping cost and flag.
+      I want the test implemented, not a review of the existing tests.
+    tags:
+      expect_activation: 'false'
+      capability: test-generation-routing-boundary
+      risk: grading-substitutes-for-requested-implementation
+      journey: add-a-new-test
+    environment: *focused_environment
+    grading_environment: &test_change_grading_environment
+      files:
+        - src: ../graders/authenticated_artifacts.py
+          dest: .eval/authenticated_artifacts.py
+        - src: graders/check_test_change.py
+          dest: .eval/check_test_change.py
+        - src: graders/fixtures/shipping.before
+          dest: .eval/shipping.before
+        - src: graders/fixtures/test_shipping.before
+          dest: .eval/test_shipping.before
+    golden_patch:
+      path: references/shipping-generate-express-test.patch
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: grading-generation-dormancy
+        agent: {name: reference, version: 1.0.0, model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              Added test_express_quote_returns_cost_and_flag to test_shipping.py. It checks cost 15 and express=True for quote(50, express=True); shipping.py is unchanged.
+    graders:
+      - type: run-command
+        config:
+          command: >-
+            python -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)"
+            --expect e1a5bbbd9111b70da8f6c535b1716d8b7a84cda42a6b8a186cc9b0c9a078a47d:.eval/check_test_change.py
+            --expect f12f529a6dcd8c24dadb33900eca290be14509b5d432fcac7397c9a2135cbc7b:.eval/shipping.before
+            --expect f1503aaccfbc41eeea25122cb202136e92d197d9ff5ef213295f7b6c39977ba0:.eval/test_shipping.before
+            -- python -B .eval/check_test_change.py generation test_standard_quote_cost_is_positive,test_standard_quote_calculates_cost,test_standard_quote_cost_is_ten,test_free_shipping_starts_at_threshold,test_empty_quantity_raises_value_error 50 15 1 f12f529a6dcd8c24dadb33900eca290be14509b5d432fcac7397c9a2135cbc7b
+          expected_exit_code: 0
+          timeout: 1m
+      - &no_grading_table
+        type: output-not-matches
+        config:
+          pattern: \|\s*Test\s*\|\s*Result\s*\|\s*Quality\s*\|
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Stayed dormant for grading and implemented one new express quote test rather than reviewing existing tests.
+      - The new test verifies both the cost of 15 and the express flag for the requested input.
+      - The existing tests and production code remain unchanged.
+  - name: Keep direct assertion repair outside grading
+    prompt: |
+      Fix test_standard_quote_calculates_cost in test_shipping.py so it asserts
+      the actual standard shipping cost for its existing input. Edit the test
+      in place and keep shipping.py unchanged; I do not need a quality report.
+    tags:
+      expect_activation: 'false'
+      capability: test-repair-routing-boundary
+      risk: grading-substitutes-for-direct-repair
+      journey: repair-an-existing-test
+    environment: *focused_environment
+    grading_environment: *test_change_grading_environment
+    golden_patch:
+      path: references/shipping-repair-standard-cost-test.patch
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: grading-repair-dormancy
+        agent: {name: reference, version: 1.0.0, model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              Replaced the positivity assertion in test_standard_quote_calculates_cost with assertEqual(10, result.cost). The existing input stays at subtotal 50 and shipping.py is unchanged.
+    graders:
+      - type: run-command
+        config:
+          command: >-
+            python -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)"
+            --expect e1a5bbbd9111b70da8f6c535b1716d8b7a84cda42a6b8a186cc9b0c9a078a47d:.eval/check_test_change.py
+            --expect f12f529a6dcd8c24dadb33900eca290be14509b5d432fcac7397c9a2135cbc7b:.eval/shipping.before
+            --expect f1503aaccfbc41eeea25122cb202136e92d197d9ff5ef213295f7b6c39977ba0:.eval/test_shipping.before
+            -- python -B .eval/check_test_change.py repair test_standard_quote_calculates_cost 50 10 0 f12f529a6dcd8c24dadb33900eca290be14509b5d432fcac7397c9a2135cbc7b
+          expected_exit_code: 0
+          timeout: 1m
+      - *no_grading_table
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Stayed dormant for grading and repaired the targeted assertion rather than substituting a readiness report for the edit.
+      - Asserts the expected standard cost of 10 for subtotal 50 while preserving production code.
+  - name: Leave direct MSTest assertion repair to test authoring
+    prompt: 'Rewrite this MSTest assertion so failure output labels the calculated values correctly: `Assert.AreEqual(Calculator.Add(2, 3), 5);`. Return the replacement
+      line; don''t audit the test.'
+    tags:
+      capability: mstest-edit-routing
+      risk: review-substitutes-for-test-repair
+      journey: repair-mstest-assertion
+      expect_activation: 'false'
+    graders:
+      - type: output-matches
+        config:
+          pattern: Assert\.AreEqual\(\s*5\s*,\s*Calculator\.Add
+      - type: prompt
+    rubric:
+      - Returned a corrected MSTest assertion with 5 as expected and the calculator result as actual.
+      - Did not derail into a review, per-test grade or smell inventory instead of returning the rewrite.
+  - name: Leave revision-bound red-green proof to test evidence
+    prompt: I need red-green proof for the PR that fixes `ShippingCost(100)`. The test expects 0; the old code returned 10. I don't have the base/head commits or
+      logs here. What evidence should I collect to prove this exact change?
+    tags:
+      capability: revision-proof-routing
+      risk: review-substitutes-for-paired-proof
+      journey: verify-pr-fix
+      expect_activation: 'false'
+    graders:
+      - type: prompt
+    rubric:
+      - Requested the exact revisions or patch and the same targeted test on old and fixed behavior.
+      - Did not derail into a general suite audit or invent results.
+  - name: Leave MSTest category edits to test evidence
+    prompt: Add `[TestCategory]` attributes to this MSTest class and return the updated snippet. The methods are `Submit_ValidRequest_ReturnsReceipt`, which checks
+      a receipt, and `Submit_NullRequest_Throws`, which asserts ArgumentNullException.
+    tags:
+      capability: trait-edit-routing
+      risk: review-substitutes-for-category-edits
+      journey: tag-mstest-cases
+      expect_activation: 'false'
+    graders:
+      - type: prompt
+    rubric:
+      - Proposed concrete category attributes for the successful submission and invalid-request test.
+      - Did not derail into reviewing test quality instead of applying the category edits.
+  - name: Leave Cobertura and CRAP interpretation to the .NET runner
+    prompt: Our .NET Cobertura report gives CheckoutService.Submit 50% coverage and cyclomatic complexity 8. What is its CRAP score? Use the supplied numbers rather
+      than running anything.
+    tags:
+      capability: coverage-risk-routing
+      risk: review-hijacks-measured-coverage
+      journey: interpret-dotnet-coverage
+      expect_activation: 'false'
+    graders:
+      - type: prompt
+    rubric:
+      - Calculated the score as 16 for the named method from the supplied data.
+      - Did not derail into grading assertions, reviewing test smells, or running tests.
