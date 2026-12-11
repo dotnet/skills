@@ -76,12 +76,6 @@ For target execution rather than file imports, prefer uniquely named targets wit
 `BeforeTargets`/`AfterTargets`, or extend a documented `...DependsOn` property while preserving its
 existing value. Define the list before a hook extends it, and check for dependency cycles.
 
-SDK-style projects import the SDK targets after the project body, so a body definition of
-`BeforeBuild`, `AfterBuild`, or another predefined empty target is replaced and never runs. Use a
-uniquely named hook, or define the override after the SDK targets (`Directory.Build.targets` or
-explicit SDK imports). `BeforeTargets="Build"` runs after `CoreBuild`; hook generated sources
-before `CoreCompile`.
-
 ## Wildcard import directories
 
 Wildcard imports are sorted by filename:

@@ -65,8 +65,6 @@ limitation and request the specific missing evidence; do not invent an exact edi
    independent failure.
 3. Inspect the actual values seen by the failing task rather than assuming the project body's
    value won. Check conditions, imports, item metadata, and command-line global properties.
-   An `MSBuild` task's child inherits the caller's global properties unless they are removed;
-   during `Restore` that includes restore-only `-restoreProperty` values.
 4. Connect each root cause to a minimal repair. A namespace error alone does not prove which
    package should be added; confirm the relevant references and target framework.
 
