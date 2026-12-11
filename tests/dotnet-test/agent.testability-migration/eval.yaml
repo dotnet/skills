@@ -358,10 +358,12 @@ stimuli:
       skills:
         - ../../../plugins/dotnet-test/skills/dotnet-testability
     graders:
-      - type: file-contains
+      - type: run-command
         config:
-          path: ManualClock/Program.cs
-          value: TimeProvider.System
+          command: >-
+            python3 -c "import pathlib,re,sys;read=lambda name:pathlib.Path('ManualClock/'+name).read_text(encoding='utf-8');default_in_reader=re.search(r'this\s*\(\s*TimeProvider\.System\s*\)|\?\?\s*TimeProvider\.System',read('TimestampReader.cs'));sys.exit(0 if 'TimeProvider.System' in read('Program.cs') or default_in_reader else 'TimeProvider.System is supplied neither in Program.cs nor by a TimestampReader constructor default')"
+          expected_exit_code: 0
+          timeout: 1m
       - type: file-not-contains
         config:
           path: ManualClock/TimestampReader.cs
