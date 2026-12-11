@@ -2,7 +2,7 @@
 license: MIT
 name: add-aspire-to-blazor
 description: >-
-  Add or complete .NET Aspire integration for an existing browser-hosted Blazor
+  Add or complete Aspire integration for an existing browser-hosted Blazor
   WebAssembly app or ASP.NET Core Blazor Web App. DO NOT USE FOR: .NET MAUI,
   Blazor Hybrid, BlazorWebView, or native-process telemetry, even if the request
   mentions Aspire or the Aspire dashboard. USE FOR: "add Aspire to my Blazor app",
@@ -16,7 +16,7 @@ description: >-
 compatibility: Requires .NET 11.0 or later and Aspire 17.0 or later. The browser recipes require Aspire.Hosting.Blazor.
 ---
 
-# Add .NET Aspire to a Blazor App
+# Add Aspire to a Blazor App
 
 Connect an existing Blazor front end to backend services through **Aspire service discovery** and stream its telemetry — including **browser telemetry** from a WebAssembly client — to the **Aspire dashboard**.
 
