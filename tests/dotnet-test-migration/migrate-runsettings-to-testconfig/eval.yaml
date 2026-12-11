@@ -348,14 +348,14 @@ stimuli:
       files:
         - src: ./fixtures/mstest-already-migrated
           dest: .
-    # .txt copies keep the expected sources out of the project's compile and config globs.
+    # Expected copies live outside the agent-visible fixture; .txt keeps them out of compile/config globs.
     grading_environment:
       files:
-        - src: ./fixtures/mstest-already-migrated/testconfig.json
+        - src: ./fixtures/grading/mstest-already-migrated-expected/testconfig.json.txt
           dest: .grading/expected/testconfig.json.txt
-        - src: ./fixtures/mstest-already-migrated/Payroll.Tests.csproj
+        - src: ./fixtures/grading/mstest-already-migrated-expected/Payroll.Tests.csproj.txt
           dest: .grading/expected/Payroll.Tests.csproj.txt
-        - src: ./fixtures/mstest-already-migrated/SalaryCalculatorTests.cs
+        - src: ./fixtures/grading/mstest-already-migrated-expected/SalaryCalculatorTests.cs.txt
           dest: .grading/expected/SalaryCalculatorTests.cs.txt
     graders:
       - type: run-command
