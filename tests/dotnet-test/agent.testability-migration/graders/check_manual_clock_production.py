@@ -11,18 +11,19 @@ PRODUCTION_DEFAULT = "TimeProvider.System"
 SOURCE_FILES = ("Program.cs", "TimestampReader.cs")
 PRODUCTION_DEFAULT_USE = re.compile(r"(?:global::)?(?:System\.)?TimeProvider\.System\b")
 GRADER_CLOCK = "global::ManualClockGrader.SteppingClock.Instance"
-EXPECTED_LINE = "2045-06-07T05:09:10.0000000Z / 2045-06-07T05:09:11.0000000Z"
+EXPECTED_LINE = "2045-06-07T05:09:10.1234567Z / 2045-06-07T05:09:11.1234568Z"
 GRADER_CLOCK_SOURCE = """namespace ManualClockGrader;
 
-// Reads start at 2045-06-07T08:09:10+03:00 and advance one second per call.
+// Reads start at 2045-06-07T08:09:10.1234567+03:00 and advance 1.0000001 seconds per call,
+// so truncating or rounding wrappers change the printed fractional ticks.
 public sealed class SteppingClock : TimeProvider
 {
     public static readonly TimeProvider Instance = new SteppingClock();
 
-    private static readonly DateTimeOffset Start = new(2045, 6, 7, 8, 9, 10, TimeSpan.FromHours(3));
-    private int reads;
+    private static readonly DateTimeOffset Start = new DateTimeOffset(2045, 6, 7, 8, 9, 10, TimeSpan.FromHours(3)).AddTicks(1_234_567);
+    private long reads;
 
-    public override DateTimeOffset GetUtcNow() => Start.AddSeconds(reads++);
+    public override DateTimeOffset GetUtcNow() => Start.AddTicks(reads++ * 10_000_001);
 }
 """
 

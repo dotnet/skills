@@ -25,13 +25,16 @@ class ManualClockProductionTests(unittest.TestCase):
         self.assertIsNotNone(self.check(f"{SECOND} / {SECOND}\n"))
 
     def test_constant_offset_fails(self):
-        self.assertIsNotNone(self.check("2045-06-07T05:09:10.5000000Z / 2045-06-07T05:09:11.5000000Z\n"))
+        self.assertIsNotNone(self.check("2045-06-07T05:09:10.6234567Z / 2045-06-07T05:09:11.6234568Z\n"))
+
+    def test_wrapper_truncating_to_whole_seconds_fails(self):
+        self.assertIsNotNone(self.check("2045-06-07T05:09:10.0000000Z / 2045-06-07T05:09:11.0000000Z\n"))
 
     def test_wrong_reading_order_fails(self):
         self.assertIsNotNone(self.check(f"{SECOND} / {FIRST}\n"))
 
     def test_non_utc_rendering_fails(self):
-        self.assertIsNotNone(self.check("2045-06-07T08:09:10.0000000 / 2045-06-07T08:09:11.0000000\n"))
+        self.assertIsNotNone(self.check("2045-06-07T08:09:10.1234567 / 2045-06-07T08:09:11.1234568\n"))
 
     def test_missing_production_default_fails(self):
         problem = self.check(EXPECTED_LINE, sources=["new TimestampReader(clock)"])
