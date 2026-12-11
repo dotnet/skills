@@ -2,9 +2,9 @@ diff --git a/ManualClock/Program.cs b/ManualClock/Program.cs
 --- a/ManualClock/Program.cs
 +++ b/ManualClock/Program.cs
 @@ -3,2 +3,2 @@
--var stamps = new TimestampReader().ReadPair();
-+var stamps = new TimestampReader(TimeProvider.System).ReadPair();
- Console.WriteLine($"{stamps.First:O} / {stamps.Second:O}");
+-var reader = new TimestampReader();
++var reader = new TimestampReader(TimeProvider.System);
+ var before = reader.ReadPair();
 diff --git a/ManualClock/TimestampReader.cs b/ManualClock/TimestampReader.cs
 --- a/ManualClock/TimestampReader.cs
 +++ b/ManualClock/TimestampReader.cs

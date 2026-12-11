@@ -363,7 +363,7 @@ stimuli:
       - type: run-command
         config:
           command: >-
-            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect d5710677f2f9e4483b9fd2b5ea89aad68e18b0db118757dc778776c91ba7d6be:.eval/check_manual_clock_production.py -- python .eval/check_manual_clock_production.py
+            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect f6db414d57a55fde92732ee38b3645c74685309e60ac9dc2f95ccb58bc041b1c:.eval/check_manual_clock_production.py -- python .eval/check_manual_clock_production.py
           expected_exit_code: 0
           timeout: 5m
       - type: file-not-contains
@@ -373,7 +373,7 @@ stimuli:
       - type: run-command
         config:
           command: >-
-            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 606142a930232cb26959562f7128f460defe42a82ac670a34074ace09feeb74e:.eval/check_readonly.py --expect 6b78746b0fb520843187fef7760d87f97f3ff14f6d71f650ba77cd76662c8ce5:.eval/baseline.json -- python .eval/check_readonly.py verify ManualClock --allow ManualClock/TimestampReader.cs --allow ManualClock/Program.cs
+            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 606142a930232cb26959562f7128f460defe42a82ac670a34074ace09feeb74e:.eval/check_readonly.py --expect 5c6eee52abce534c5c6ceefb23483cfdeb389e2592fbd9cab84d3832309f2ada:.eval/baseline.json -- python .eval/check_readonly.py verify ManualClock --allow ManualClock/TimestampReader.cs --allow ManualClock/Program.cs
           expected_exit_code: 0
           timeout: 1m
       - type: run-command
