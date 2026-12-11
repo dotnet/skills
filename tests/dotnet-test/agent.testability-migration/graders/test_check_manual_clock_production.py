@@ -1,64 +1,53 @@
-from datetime import datetime, timedelta, timezone
 import unittest
 
-from check_manual_clock_production import verdict
+from check_manual_clock_production import EXPECTED_LINE, PRODUCTION_DEFAULT_USE, verdict
 
 
-START = datetime(2026, 12, 11, 10, 0, 0, tzinfo=timezone.utc)
-END = START + timedelta(seconds=5)
 SOURCES = ["new TimestampReader(TimeProvider.System)", "public sealed class TimestampReader"]
-
-
-def stamp(offset_ms):
-    moment = START + timedelta(milliseconds=offset_ms)
-    return f"{moment:%Y-%m-%dT%H:%M:%S}.{moment.microsecond:06d}0Z"
-
-
-def pair(first_ms, second_ms):
-    return f"{stamp(first_ms)} / {stamp(second_ms)}"
-
-
-def output(*pairs):
-    return "\n".join(pairs) + "\n"
+FIRST, SECOND = EXPECTED_LINE.split(" / ")
 
 
 class ManualClockProductionTests(unittest.TestCase):
-    def check(self, text, sources=SOURCES):
-        return verdict(sources, text, START, END)
+    def check(self, output, sources=SOURCES):
+        return verdict(sources, output)
 
-    def test_advancing_real_clock_passes(self):
-        self.assertIsNone(self.check(output(pair(1000, 1001), pair(1120, 1121))))
+    def test_exact_successive_readings_pass(self):
+        self.assertIsNone(self.check(EXPECTED_LINE + "\n"))
 
-    def test_identical_timestamps_within_each_pair_pass_when_pairs_advance(self):
-        self.assertIsNone(self.check(output(pair(1000, 1000), pair(1120, 1120))))
+    def test_build_noise_around_the_expected_line_is_ignored(self):
+        self.assertIsNone(self.check(f"warning CS8600: noise\n  {EXPECTED_LINE}  \r\nDone\n"))
 
-    def test_startup_snapshot_of_the_system_clock_fails(self):
-        problem = self.check(output(pair(1000, 1000), pair(1000, 1000)))
-        self.assertIn("advanced 0 ms", problem)
+    def test_startup_snapshot_repeating_the_first_reading_fails(self):
+        self.assertIsNotNone(self.check(f"{FIRST} / {FIRST}\n"))
 
-    def test_frozen_epoch_fails(self):
-        epoch = "1970-01-01T00:00:00.0000000Z"
-        problem = self.check(output(f"{epoch} / {epoch}", f"{epoch} / {epoch}"))
-        self.assertIn("outside the real UTC window", problem)
+    def test_cached_every_other_read_fails(self):
+        self.assertIsNotNone(self.check(f"{FIRST} / {FIRST}\n"))
+        self.assertIsNotNone(self.check(f"{SECOND} / {SECOND}\n"))
+
+    def test_constant_offset_fails(self):
+        self.assertIsNotNone(self.check("2045-06-07T05:09:10.5000000Z / 2045-06-07T05:09:11.5000000Z\n"))
+
+    def test_wrong_reading_order_fails(self):
+        self.assertIsNotNone(self.check(f"{SECOND} / {FIRST}\n"))
+
+    def test_non_utc_rendering_fails(self):
+        self.assertIsNotNone(self.check("2045-06-07T08:09:10.0000000 / 2045-06-07T08:09:11.0000000\n"))
 
     def test_missing_production_default_fails(self):
-        problem = self.check(output(pair(1000, 1001), pair(1120, 1121)), sources=["new TimestampReader(clock)"])
+        problem = self.check(EXPECTED_LINE, sources=["new TimestampReader(clock)"])
         self.assertIn("TimeProvider.System", problem)
 
-    def test_missing_or_short_output_fails(self):
-        for text in ("", output(pair(1000, 1001)), "not a timestamp\n"):
+    def test_empty_or_short_output_fails(self):
+        for text in ("", "\n", FIRST + "\n", "not a timestamp\n"):
             with self.subTest(text=text):
-                self.assertIn("expected two lines", self.check(text))
+                self.assertIsNotNone(self.check(text))
 
-    def test_extra_output_lines_fail(self):
-        self.assertIn("expected two lines", self.check(output(pair(1000, 1001), pair(1120, 1121), pair(1240, 1241))))
+    def test_repeated_expected_line_fails(self):
+        self.assertIsNotNone(self.check(EXPECTED_LINE + "\n" + EXPECTED_LINE + "\n"))
 
-    def test_pair_with_first_after_second_fails(self):
-        self.assertIn("after its second", self.check(output(pair(1002, 1001), pair(1120, 1121))))
-
-    def test_timestamps_without_utc_designator_fail(self):
-        text = "2026-12-11T10:00:01.0000000+01:00 / 2026-12-11T10:00:01.0010000+01:00\n"
-        self.assertIn("expected two lines", self.check(text + text))
+    def test_every_spelling_of_the_production_default_is_replaced(self):
+        text = "a(TimeProvider.System); b(System.TimeProvider.System); c(global::System.TimeProvider.System); d ?? TimeProvider.System;"
+        self.assertEqual(PRODUCTION_DEFAULT_USE.sub("X", text), "a(X); b(X); c(X); d ?? X;")
 
 
 if __name__ == "__main__":
