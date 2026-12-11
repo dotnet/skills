@@ -12,6 +12,10 @@ on:
     - cron: "0 17 * * 5" # Friday 17:00 UTC
   workflow_dispatch:
     inputs:
+      report_issue_number:
+        description: "Optional existing dashboard issue number. If set, do not create or use a different dashboard issue."
+        required: false
+        type: string
       pat_pool_seed:
         description: "Optional numeric seed for deterministic Copilot PAT pool selection. Leave empty for random selection."
         required: false
@@ -172,6 +176,7 @@ safe-outputs:
           uses: actions/github-script@v9.0.0
           env:
             EXPECTED_REPOSITORY: ${{ github.repository }}
+            REPORT_ISSUE_NUMBER: ${{ github.event.inputs.report_issue_number }}
             GH_AW_ACTIONS_DIR: ${{ runner.temp }}/gh-aw/actions
           with:
             script: |
@@ -451,6 +456,11 @@ safe-outputs:
               }
 
               let issue = matches[0];
+              const expectedIssue = process.env.REPORT_ISSUE_NUMBER;
+              if (expectedIssue && String(issue?.number) !== expectedIssue) {
+                core.setFailed("The requested issue is not the verified open weekly evaluation dashboard");
+                return;
+              }
               if (!issue) {
                 const created = await github.rest.issues.create({
                   owner,

@@ -191,6 +191,7 @@ async function publish(f, options = {}) {
       GH_AW_AGENT_OUTPUT: f.outputPath,
       EXPECTED_REPOSITORY: 'dotnet/skills',
       GH_AW_ACTIONS_DIR: process.env.GH_AW_ACTIONS_DIR,
+      REPORT_ISSUE_NUMBER: options.reportIssueNumber,
     } },
     core,
     github,
@@ -726,6 +727,24 @@ test('rejects multiple matching dashboard issues', async t => {
   });
   assert.match(core.failures[0], /Multiple open/);
   assert.deepEqual(calls, { issues: [], comments: [] });
+});
+
+test('a pinned dashboard receives the report without creating a replacement', async t => {
+  const { core, calls } = await publish(fixture(t), {
+    issues: [dashboard(1416)], reportIssueNumber: '1416',
+  });
+  assert.deepEqual(core.failures, []);
+  assert.deepEqual(calls.issues, []);
+  assert.deepEqual(calls.comments.map(comment => comment.issue_number), [1416]);
+});
+
+test('a pinned dashboard that is absent or not verified prevents all publication writes', async t => {
+  const f = fixture(t);
+  for (const issues of [[], [dashboard(17)], [{ ...dashboard(1416), body: '' }]]) {
+    const { core, calls } = await publish(f, { issues, reportIssueNumber: '1416' });
+    assert.match(core.failures[0], /not the verified open weekly evaluation dashboard/);
+    assert.deepEqual(calls, { issues: [], comments: [] });
+  }
 });
 
 test('declares fail-closed scan and publication checks', () => {
