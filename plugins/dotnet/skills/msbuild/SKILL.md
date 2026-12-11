@@ -9,7 +9,8 @@ license: MIT
 This skill does not apply to ordinary code or test fixes: build and test those normally.
 Start from the failing command, error, or log and investigate only what the error points to;
 ask only for consequential facts you cannot discover. For advice on supplied XML, logs, or
-measurements, answer from them: no checkout discovery, commands, or invented verification.
+measurements, answer from them when they settle the question: no checkout discovery, commands,
+or invented verification.
 References are files next to this skill, not skills; read one only when its symptom below
 matches an unresolved question. If a read fails, report the reduced coverage; do not search
 other checkouts or work around a denial.

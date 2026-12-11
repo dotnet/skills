@@ -1,0 +1,13 @@
+diff --git a/project/Build.proj b/project/Build.proj
+--- a/project/Build.proj
++++ b/project/Build.proj
+@@ -1,7 +1,8 @@
+ <Project DefaultTargets="Build">
+   <!-- Build the packaging tasks during restore so Build can load them. -->
+   <Target Name="Restore">
+-    <MSBuild Projects="tasks/Tasks.proj" Targets="Build" />
++    <MSBuild Projects="tasks/Tasks.proj" Targets="Build"
++             RemoveProperties="EnableDefaultCompileItems;EnableDefaultEmbeddedResourceItems;EnableDefaultNoneItems" />
+   </Target>
+ 
+   <Target Name="Build">

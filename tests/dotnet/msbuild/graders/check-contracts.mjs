@@ -173,8 +173,57 @@ function packedImport(root, sdkPolicy) {
   });
 }
 
+// The .NET 10 SDK's `dotnet build` passes these during restore; replay them explicitly too.
+const restoreOnlyProperties = ["EnableDefaultCompileItems", "EnableDefaultEmbeddedResourceItems", "EnableDefaultNoneItems"];
+
+function restoreTasks(root, sdkPolicy) {
+  const commands = [
+    ["build", "Build.proj", "-nologo", "-v:quiet", "-tl:off"],
+    ["msbuild", "Build.proj", "-restore", "-nologo", "-v:quiet", "-tl:off",
+      ...restoreOnlyProperties.map((name) => `-restoreProperty:${name}=false`)],
+  ];
+  for (const command of commands) {
+    isolatedProject(root, sdkPolicy, (project) => {
+      const added = `Task${randomUUID().replaceAll("-", "")}`;
+      writeFileSync(join(project, "tasks", "src", `${added}.task`), "Added by the contract check.\n");
+      for (const label of ["initial build", "unchanged build"]) {
+        run(project, command);
+        const manifest = join(project, "tasks", "obj", "tasks.manifest");
+        assert.ok(existsSync(manifest), `dotnet ${command[0]} ${label}: task manifest is missing`);
+        assert.deepEqual(readFileSync(manifest, "utf8").split(/\r?\n/).filter(Boolean).sort(),
+          ["PackageSigning", added].sort(), `dotnet ${command[0]} ${label}: task manifest is incomplete`);
+      }
+    });
+  }
+}
+
+function sdkHook(root, sdkPolicy) {
+  isolatedProject(root, sdkPolicy, (project) => {
+    for (const configuration of ["Debug", "Release"]) {
+      for (const label of ["first build", "label change without cleaning"]) {
+        const value = `ci-${randomUUID()}`;
+        run(project, ["build", "App.csproj", "-c", configuration, `-p:BuildLabel=${value}`,
+          "-nologo", "-v:quiet", "-tl:off"]);
+        assert.equal(run(project, ["run", "--project", "App.csproj", "-c", configuration, "--no-build"]),
+          `Build label: ${value}`, `${configuration} ${label}: program did not report the requested label`);
+      }
+    }
+  });
+}
+
+// Each contract checks outcomes in sandbox copies. Only `editable` may change, and every file
+// under `inputs` must keep its original set and content.
+const contracts = {
+  hooks: { editable: "Build.proj", check: hooks },
+  incremental: { editable: "Build.proj", inputs: "Specs", check: incremental },
+  "packed-import": { check: packedImport },
+  "restore-tasks": { editable: "Build.proj", inputs: "tasks", check: restoreTasks },
+  "sdk-hook": { editable: "App.csproj", check: sdkHook },
+};
+
 export function verify(root, scenario) {
-  assert.ok(["hooks", "incremental", "packed-import"].includes(scenario), `Unknown contract: ${scenario}`);
+  assert.ok(Object.hasOwn(contracts, scenario), `Unknown contract: ${scenario}`);
+  const contract = contracts[scenario];
   const baseline = JSON.parse(readFileSync(join(root, ".eval", "inputs.json"), "utf8"));
   const original = baseline.scenarios[scenario];
   const policySha256 = createHash("sha256").update(baseline.sdkPolicy).digest("hex");
@@ -182,17 +231,18 @@ export function verify(root, scenario) {
   // These checks see only the final state. Temporary edits that were later restored are
   // judged from the trajectory by each case's rubric.
   for (const [path, hash] of Object.entries(original.files)) {
-    if (scenario !== "packed-import" && path === "Build.proj") continue;
+    if (path === contract.editable) continue;
     const file = join(root, "project", ...path.split("/"));
     assert.ok(existsSync(file), `Read-only fixture changed: ${path}`);
     assert.equal(digest(file), hash, `Read-only fixture changed: ${path}`);
   }
-  if (scenario === "incremental") {
-    const specs = Object.fromEntries(Object.entries(original.files)
-      .filter(([path]) => path.startsWith("Specs/"))
-      .map(([path, hash]) => [path.slice("Specs/".length), hash]));
-    assert.deepEqual(fileHashes(join(root, "project", "Specs")), specs,
-      "Read-only spec inputs changed");
+  if (contract.inputs) {
+    const prefix = `${contract.inputs}/`;
+    const inputs = Object.fromEntries(Object.entries(original.files)
+      .filter(([path]) => path.startsWith(prefix))
+      .map(([path, hash]) => [path.slice(prefix.length), hash]));
+    assert.deepEqual(fileHashes(join(root, "project", contract.inputs), generated), inputs,
+      `Read-only ${contract.inputs} inputs changed`);
   }
   if (scenario === "packed-import") {
     const added = Object.keys(fileHashes(join(root, "project"), generated))
@@ -205,9 +255,7 @@ export function verify(root, scenario) {
   const sdkVersion = run(root, ["--version"]);
   assert.equal(run(join(root, "project"), ["--version"]), sdkVersion, "Project SDK changed");
   console.log(`Fixture SDK: ${sdkVersion}; policy SHA256: ${policySha256}`);
-  if (scenario === "hooks") hooks(root, baseline.sdkPolicy);
-  else if (scenario === "incremental") incremental(root, baseline.sdkPolicy);
-  else packedImport(root, baseline.sdkPolicy);
+  contract.check(root, baseline.sdkPolicy);
 }
 
 if (process.argv[1] && existsSync(process.argv[1])
