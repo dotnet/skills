@@ -130,6 +130,29 @@ class ReviewedAssessmentTests(unittest.TestCase):
         checker.check_trajectory_output_graders(str(path), stimulus, trajectory, "review regression")
         return list(checker.errors)
 
+    def test_focused_review_keeps_meaningful_assertions(self):
+        path, stimulus = self.stimuli[0]
+        golden = stimulus["golden_trajectory"]["inline"]["steps"][-1]["message"]
+        prefix = golden[:golden.index("ItemCount_AfterAdd")]
+        count = "ItemCount_AfterAdd meaningfully pins count to 1."
+        total = "GetTotal_WithMultipleItems meaningfully pins total to 25.00."
+
+        for classification in ("has no assertions", "is weak"):
+            finding = f"ItemCount_AfterAdd {classification}; add a meaningful count check."
+            with self.subTest(finding=finding):
+                errors = self.errors(path, stimulus, f"{prefix}{finding}\n{total}")
+                self.assertEqual(1, len(errors), errors)
+                self.assertIn("output-not-matches", errors[0])
+
+        for response in (
+            f"{count} Replace the assertion in GetTotal_ReturnsValue.\n{total}",
+            f"{count}\nGetTotal_WithMultipleItems: weak setup due to Thread.Sleep, "
+            "but the assertion meaningfully pins total to 25.00; keep the assertion and remove the sleep.",
+            f"{count}\nGetTotal_WithMultipleItems: weak only because of Thread.Sleep; keep the assertion.",
+        ):
+            with self.subTest(response=response):
+                self.assertEqual([], self.errors(path, stimulus, prefix + response))
+
     def test_goldens_and_concrete_findings_pass_every_output_grader(self):
         for path, stimulus in self.stimuli:
             with self.subTest(stimulus=stimulus["name"]):

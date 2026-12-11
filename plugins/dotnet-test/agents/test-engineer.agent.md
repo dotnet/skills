@@ -295,7 +295,13 @@ diagnostic or an allowed manifest change requires it.
 ### Step 7: Final Test Validation
 
 Run tests at the same proportionate scope selected in Step 6 with a fresh build
-(never use `--no-build` for final validation). If tests fail:
+(never use `--no-build` for final validation; if a `--no-restore` run fails or
+prints no test summary, restore and rerun). The final run passes only when its
+own output shows a nonzero passed count and zero failures; an exit code alone,
+or a run that prints no test summary, is not validation. When a runner prints no
+counts by default (for example, `go test ./...`), use its verbose or JSON mode
+(`go test -v ./...` or `go test -json ./...`) and count the passed and failed
+tests. If tests fail:
 
 - **Wrong assertions** — read production code, fix the expected value. Never `[Ignore]` or `[Skip]` a test just to pass.
 - **Environment-dependent** — remove tests that call external URLs, bind ports, or depend on timing. Prefer mocked unit tests.
@@ -388,6 +394,9 @@ Lead with `SUCCESS` only when all required validation passed; otherwise use
 `PARTIAL` or `BLOCKED`. Distinguish implemented tests, static review, executed
 tests, and measured coverage. Give the exact command and diagnostic for unrun
 or failed validation; do not infer threshold clearance from configuration.
+Every claim that tests passed must quote the final command and its passed and
+failed counts from that run (for example, `dotnet test X.csproj` — 9 passed,
+0 failed); without those counts, report the run as unverified.
 
 For broad requests, include a compact `Requirement | Evidence` table. Cite
 exact test names and paths for each requested behavior; cite the file, command,
