@@ -32,7 +32,9 @@ async function boundedList(method, parameters, maxPages = MAX_PAGES) {
   throw new Error('Tracking scan limit reached; refusing incomplete deduplication');
 }
 
-function findingsFromDashboard(dashboard, windowEnd, exists = fs.existsSync) {
+function findingsFromDashboard(
+  dashboard, windowEnd, exists = fs.existsSync, onMissingSource = () => {},
+) {
   if (!dashboard || !Array.isArray(dashboard.entries) || dashboard.entries.length > 100000) {
     throw new Error('Invalid official dashboard');
   }
@@ -41,23 +43,24 @@ function findingsFromDashboard(dashboard, windowEnd, exists = fs.existsSync) {
     .filter(skill => HIGH.includes(skill.issue))
     .sort((a, b) => HIGH.indexOf(a.issue) - HIGH.indexOf(b.issue)
       || `${a.plugin}/${a.skill}`.localeCompare(`${b.plugin}/${b.skill}`))
-    .map(skill => {
+    .flatMap(skill => {
       if (!SLUG.test(skill.plugin) || !TARGET.test(skill.skill)) {
         throw new Error('Invalid finding identity');
       }
       const directory = sourcePath(skill.plugin, skill.skill);
       if (!exists(directory.endsWith('/') ? `${directory}SKILL.md` : directory)) {
-        throw new Error(`Finding has no skill or agent source: ${skill.plugin}/${skill.skill}`);
+        onMissingSource(`${skill.plugin}/${skill.skill}`);
+        return [];
       }
       const identity = `${skill.plugin}/${skill.skill}`;
       const key = createHash('sha256').update(`${identity}:${skill.issue}`).digest('hex');
-      return {
+      return [{
         identity, directory, issue: skill.issue, nextStep: skill.nextStep,
         marker: `<!-- weekly-eval-high:v1:${key} -->`,
         evidence: skill.issue === 'completion-regression'
           ? { completionRegressionResults: skill.completionRegressionResults }
           : { affectedPairs: skill.affectedPairs, pairCount: skill.pairCount, ...skill.examplePair },
-      };
+      }];
     });
 }
 
@@ -167,10 +170,14 @@ async function publishFollowups({
     encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, timeout: 30000,
   });
   const dashboard = JSON.parse(raw);
-  const findings = findingsFromDashboard(dashboard, windowEnd, exists);
-  return fileFindings({
+  const missingSources = [];
+  const findings = findingsFromDashboard(
+    dashboard, windowEnd, exists, identity => missingSources.push(identity),
+  );
+  const result = await fileFindings({
     github, context, findings, reportUrl, dataSha, weekKey: isoWeekKey(new Date(windowEnd)),
   });
+  return { ...result, sourceUnavailable: missingSources.length };
 }
 
 module.exports = { findingsFromDashboard, fileFindings, publishFollowups };
