@@ -136,7 +136,8 @@ stimuli:
       - Identifies that sync I/O via Cosmos DB provider is fully removed in EF Core 11 with no opt-in
       - "Recommends converting all sync methods to async: ToList→ToListAsync, First→FirstAsync, Count→CountAsync,
         SaveChanges→SaveChangesAsync"
-      - Notes that the query methods return Task<T>, the save method returns Task, and callers must await them
+      - Notes that the query methods return Task<T>, the save method returns Task (or Task<int> when it returns the
+        SaveChangesAsync result), and callers must await them
   - name: Deployment to older hardware with minimum requirement changes
     tags: {capability: minimum-hardware-baseline, risk: startup-failure, journey: plan-deployment}
     prompt: |

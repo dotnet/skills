@@ -114,7 +114,7 @@ If the pipeline runs `app.UseAntiforgery()`, the token-based result takes preced
 
 **Fix:**
 - **Before removing token-based antiforgery:** keep `app.UseAntiforgery()` if browsers that don't send `Sec-Fetch-Site` must be supported, if the app uses `IAntiforgeryAdditionalDataProvider`, or if compliance requires a separate layer.
-- **Legitimate cross-origin form posts:** add a CORS policy for the caller's origin with `.AllowCredentials()`, and apply it to the endpoint (`[EnableCors("policy")]`, `.RequireCors("policy")`, or the default policy).
+- **Legitimate cross-origin form posts:** add a CORS policy for the caller's origin with `.AllowCredentials()`, and apply it to the endpoint (`[EnableCors("policy")]`, `.RequireCors("policy")`, or the default policy). An app that does not use CORS yet also needs `builder.Services.AddCors(...)` and `app.UseCors()` (after routing, before authorization); without the CORS middleware, an endpoint with `.RequireCors(...)` or `[EnableCors]` throws at run time.
 - **Endpoints that are not CSRF-vulnerable** (non-browser clients, bearer-token authentication): opt out per endpoint with `.DisableAntiforgery()` (Minimal APIs), `[IgnoreAntiforgeryToken]` (MVC), or `@attribute [RequireAntiforgeryToken(false)]` (Blazor SSR page).
 - **Custom allow lists:** register your own `ICsrfProtection` implementation.
 - **Global opt-out (escape hatch):** set the configuration key `DisableCsrfProtection` to `true` (for example `ASPNETCORE_DisableCsrfProtection=true`). Prefer per-endpoint opt-outs. The automatic middleware also satisfies the antiforgery requirement of form-bound endpoints, so with the global opt-out the app must call `app.UseAntiforgery()`; without either middleware, requests to those endpoints throw at run time.
