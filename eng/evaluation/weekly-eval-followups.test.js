@@ -200,13 +200,21 @@ test('invalid input fails the whole batch before any issue writes', async () => 
     assert.throws(() => findings(input), /Invalid official dashboard/);
   }
   assert.throws(() => findings(dashboard({ skill: '../escape' })), /Invalid finding identity/);
-  assert.throws(() => findingsFromDashboard(dashboard(), windowEnd, () => false), /no skill or agent source/);
   for (const args of [
     { reportUrl: 'https://evil.example/issues/17#issuecomment-123' },
     { dataSha: '--bad' }, { weekKey: 'invalid' },
   ]) {
     await assert.rejects(file(findings(), {}, args), /Invalid follow-up publication context/);
   }
+});
+
+test('skips high findings whose current source is unavailable', () => {
+  const missing = [];
+  const input = findingsFromDashboard(
+    dashboard(), windowEnd, () => false, identity => missing.push(identity),
+  );
+  assert.deepEqual(input, []);
+  assert.deepEqual(missing, ['example/skill-0']);
 });
 
 test('agent findings resolve agent source and deduplicate evaluation-only fixes', async () => {
@@ -268,6 +276,7 @@ test('production path uses the published report snapshot without agent fields', 
     },
   });
   assert.equal(result.created, 1);
+  assert.equal(result.sourceUnavailable, 0);
   assert.ok(state.reads.every(input => input.sha !== 'dashboard-eval-data'));
   assert.match(state.created[0].body, new RegExp(`blob/${dataSha}/data/skill-value\\.json`));
   assert.match(state.created[0].body, /Reporting week: 2026-W45/);
@@ -285,4 +294,17 @@ test('production path uses the published report snapshot without agent fields', 
       runGit: () => assert.fail('must not fetch unverified refs'),
     }), error);
   }
+});
+
+test('production path reports unavailable sources and continues valid follow-ups', async () => {
+  const state = mock();
+  const result = await publishFollowups({
+    github: state.github, context, reportUrl, dataSha, windowEnd,
+    exists: path => path.endsWith('skill-1/SKILL.md'),
+    runGit: (_command, args) => args[0] === 'show' ? JSON.stringify(dashboard({}, 2)) : '',
+  });
+  assert.deepEqual(result, {
+    created: 1, tracked: 0, deferred: 0, sourceUnavailable: 1,
+  });
+  assert.match(state.created[0].title, /example\/skill-1/);
 });
