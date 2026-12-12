@@ -52,7 +52,7 @@ Apply these before the mechanical mapping:
 | No xUnit package, namespace, attribute, or fixture remains | Stop. Make no file changes, report that migration is unnecessary, and run the existing `dotnet test` command once to prove the already-MSTest project is healthy. |
 | Source uses VSTest | Keep the existing VSTest property/configuration. Prefer retaining and updating a source project's explicit `Microsoft.NET.Test.Sdk` pin; a repository that intentionally relies on the MSTest metapackage's transitive dependency may keep that convention. Do not introduce MTP properties. |
 | Source uses MTP | Replace xUnit-specific MTP selection with MSTest MTP configuration. Prefer `MSTest.Sdk`; with the metapackage, set `EnableMSTestRunner=true` and `OutputType=Exe`. Preserve native-versus-bridged command integration, and do not add `<UseVSTest>true</UseVSTest>` or other VSTest-only configuration. |
-| Source relies on xUnit's default parallelization | Add `[assembly: Parallelize(Workers = 0, Scope = ExecutionScope.ClassLevel)]` to a compiled `.cs` file when the current project has at least two independently runnable test classes. In a one-class project with no explicit parallel setting, omit it because class-level concurrency is not observable. Translate explicit `CollectionBehavior` or `xunit.runner.json` settings regardless of current class count. Before reporting completion, read the changed file back and name it in the result. |
+| Source relies on xUnit's default parallelization | Add `[assembly: Parallelize(Workers = 0, Scope = ExecutionScope.ClassLevel)]` to a compiled `.cs` file when the current project has at least two independently runnable test classes. In a one-class project with no explicit parallel setting, omit it because class-level concurrency is not observable. Resolve explicit runner and assembly policy (`CollectionBehavior` or v3 4.0+ `Parallelization`) before using defaults, regardless of class count. Handle `parallelizeAssembly` separately: preserve it at the runner or invocation level only if that respects the other modules' scheduling, or report the gap. Before reporting completion, read the changed file back and name it in the result. |
 
 For detailed mappings and examples, search [`references/mapping-cheatsheet.md`](references/mapping-cheatsheet.md) for constructs actually present in the project and read only the matching sections. Do not load or reproduce the whole reference.
 
@@ -76,14 +76,14 @@ Use an existing CI/test result as the parity baseline when available. Run a new 
 2. State the detected source version:
    - `xunit` 2.x and related packages -> xUnit v2
    - `xunit.v3` or `xunit.v3.*` -> xUnit v3
-3. Identify VSTest or MTP from the project and repository configuration. Use `platform-detection` only when the platform is ambiguous, and preserve the detected platform.
+3. Identify VSTest or MTP from the project and repository configuration. If ambiguous, use `dotnet-test-runner` and its `references/platform-detection.md` without running tests. Preserve the detected platform.
 4. Record the target frameworks and stop if MSTest v4 does not support them.
 5. If the Fast Path requires a new baseline, run the existing test command once and record discovered, passed, failed, and skipped counts.
 6. Inventory high-risk constructs before editing:
    - `IClassFixture`, `ICollectionFixture`, `CollectionDefinition`, custom `FactAttribute`/`TheoryAttribute`/`DataAttribute`
    - `Assert.Throws`, `ThrowsAny`, `IsType`, `Record.Exception`, event assertions
    - `ITestOutputHelper`, `TestContext.Current`, `IAsyncLifetime`
-   - `CollectionBehavior`, `xunit.runner.json`, shared static or external state
+   - `CollectionBehavior`, `Parallelization`, `xunit.runner.json`, shared static or external state
 
 ### 2. Replace packages without switching runners
 
@@ -144,16 +144,17 @@ Apply the mechanical and semantic rewrites in one edit pass when the inventory m
 
 - Keep constructor setup and `IDisposable`/`IAsyncDisposable` when valid. Map `IAsyncLifetime` to `[TestInitialize]`/`[TestCleanup]`.
 - `IClassFixture<T>` means one fixture instance per test class, shared by all methods in that class. Map it to a static `T` field created once by a static `[ClassInitialize]` method that accepts `TestContext`, and dispose it once from static `[ClassCleanup]`. Never use `[TestInitialize]`/`[TestCleanup]` for this mapping because that creates one fixture per test method.
-- For `ICollectionFixture<T>`, preserve both sharing and serialization. Prefer a static `Lazy<T>` helper used by each member class; add `[DoNotParallelize]` only when the source collection disabled parallelization. Use assembly initialization only when the fixture is genuinely assembly-wide.
+- For `ICollectionFixture<T>`, preserve one fixture per collection, its lifetime, and its execution constraints separately. A collection-specific static `Lazy<T>` can share the instance, but it does not serialize access or arrange cleanup. Define who disposes the fixture once after its last use; never dispose it from each member's class cleanup. See "Cross-class fixtures" in the [mapping cheatsheet](references/mapping-cheatsheet.md) for cleanup tradeoffs.
+- In xUnit's default `collections` mode, member classes of the same collection run serially even without `DisableParallelization`; that flag prevents overlap with other collections. If MSTest class-level parallelism is enabled, put `[DoNotParallelize]` on every member of a multi-class collection as the conservative mapping. Leave unrelated classes eligible for parallelism and report that they can no longer overlap those members. Also honor an explicit `DisableParallelization = true` for a single-member collection. If cross-collection overlap must be retained, flag the need for a collection-scoped scheduling strategy rather than claiming exact parity.
 - Replace `ITestOutputHelper` with constructor-injected or property-based MSTest `TestContext`, and replace each `_output.WriteLine(...)` call with the corresponding `TestContext.WriteLine(...)`. In the final result, name both the `TestContext` injection/property and the `WriteLine` mapping explicitly; "migrated output" is not enough to demonstrate parity.
 
-xUnit runs classes in parallel by default; MSTest runs them serially. When the current project has two or more independently runnable test classes, preserve that effective behavior with:
+xUnit runs different collections in parallel by default; MSTest runs serially by default. When the current project has two or more independently runnable test classes, enable class-level parallelism, subject to the collection restrictions above:
 
 ```csharp
 [assembly: Parallelize(Workers = 0, Scope = ExecutionScope.ClassLevel)]
 ```
 
-For a one-class project with no explicit xUnit parallel setting, do not add an assembly policy: there is no class-level concurrency to preserve. Always translate explicit `CollectionBehavior` or `xunit.runner.json` settings. Never use `ExecutionScope.MethodLevel` to emulate xUnit. Before applying a fixture-scope or parallelization decision, state what the source shared or serialized and how the target preserves it.
+For a one-class project with no explicit xUnit parallel setting, do not add an assembly policy: there is no class-level concurrency to preserve. Use Section 7 of the mapping cheatsheet for explicit scheduling settings. Never use `ExecutionScope.MethodLevel` to emulate collection mode, or claim it exactly matches xUnit v3 4.0+ `all` mode. Before applying a fixture-scope or parallelization decision, state what the source shared or serialized and how the target preserves it.
 
 ### 6. Verify parity
 
@@ -186,4 +187,4 @@ Keep the final response concise and outcome-focused:
 
 ## Follow-up
 
-Run `migrate-vstest-to-mtp` separately if the user also wants MTP. Use `writing-mstest-tests` only after parity is established to polish the converted MSTest code.
+Run `migrate-vstest-to-mtp` separately if the user also wants MTP. Use `test-authoring` and its `references/writing-mstest-tests.md` only after parity is established to polish the converted MSTest code.

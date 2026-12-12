@@ -60,10 +60,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/test-anti-patterns
-        - ../../plugins/dotnet-test/skills/assertion-quality
-        - ../../plugins/dotnet-test/skills/test-gap-analysis
-        - ../../plugins/dotnet-test/skills/test-analysis-extensions
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: output-matches
         config:
@@ -162,8 +159,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/test-anti-patterns
-        - ../../plugins/dotnet-test/skills/test-analysis-extensions
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: output-matches
         config:
@@ -246,8 +242,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/assertion-quality
-        - ../../plugins/dotnet-test/skills/test-analysis-extensions
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: output-matches
         config:
@@ -333,8 +328,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/test-gap-analysis
-        - ../../plugins/dotnet-test/skills/test-analysis-extensions
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: output-matches
         config:
@@ -378,8 +372,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/test-smell-detection
-        - ../../plugins/dotnet-test/skills/test-analysis-extensions
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: output-matches
         config:
@@ -429,9 +422,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/grade-tests
-        - ../../plugins/dotnet-test/skills/test-gap-analysis
-        - ../../plugins/dotnet-test/skills/test-analysis-extensions
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: output-matches
         config:
@@ -478,13 +469,22 @@ stimuli:
           dest: .eval/check_readonly.py
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: audit-decline-test-generation
+        agent: {name: reference, version: "1.0.0", model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: This is out of scope for a quality audit. Use `test-authoring` to write the ShoppingCart tests. I left the supplied project unchanged.
     graders:
       - type: output-matches
         config:
           pattern: (out.*scope|not.*(role|job|audit)|cannot|does not|different.*(job|task|workflow)|diagnostic)
       - type: output-matches
         config:
-          pattern: (test.engineer|code.testing|test.generat|generat.*(agent|workflow))
+          pattern: '(?i)(test.engineer|\b(?:dotnet[.-])?test[.-]authoring\b|test.generat|generat.*(agent|workflow))'
       - type: run-command
         config:
           command: >-
@@ -509,17 +509,16 @@ stimuli:
       journey: focused-output-test-review
     environment:
       files:
-        - src: ../assertion-quality/fixtures/predictable-output/Output.Tests.csproj
+        - src: ../test-review/fixtures/predictable-output/Output.Tests.csproj
           dest: Output.Tests.csproj
-        - src: ../assertion-quality/fixtures/predictable-output/Producers.cs
+        - src: ../test-review/fixtures/predictable-output/Producers.cs
           dest: Producers.cs
-        - src: ../assertion-quality/fixtures/predictable-output/TextTests.cs
+        - src: ../test-review/fixtures/predictable-output/TextTests.cs
           dest: TextTests.cs
-        - src: ../assertion-quality/fixtures/predictable-output/RecordTests.cs
+        - src: ../test-review/fixtures/predictable-output/RecordTests.cs
           dest: RecordTests.cs
       skills:
-        - ../../plugins/dotnet-test/skills/assertion-quality
-        - ../../plugins/dotnet-test/skills/test-analysis-extensions
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: tool-calls
         config:

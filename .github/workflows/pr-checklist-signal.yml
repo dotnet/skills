@@ -1,0 +1,15 @@
+name: PR checklist signal
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, ready_for_review, converted_to_draft, review_requested, review_request_removed]
+
+permissions: {}
+
+jobs:
+  signal:
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Signal PR update
+        run: echo "PR checklist refresh requested."

@@ -64,7 +64,7 @@ For a routine migration, converge in four phases: one batched discovery pass, on
 1. Batch-read test projects, central package files, `global.json`, `.runsettings`, `testconfig.json`, and NUnit configuration.
 2. Detect NUnit from `NUnit`, `NUnit3TestAdapter`, `NUnit.Analyzers`, `NUnit.Framework`, `NUnit.Framework.Legacy`, and `using NUnit.Framework`.
 3. State whether the source is NUnit 3 or 4 from the resolved package version.
-4. Detect VSTest or MTP and preserve it. Use `platform-detection` only when ambiguous.
+4. Detect VSTest or MTP and preserve it. If ambiguous, use `dotnet-test-runner` and its `references/platform-detection.md` without running tests.
 5. Record target frameworks and stop if MSTest v4 does not support them.
 6. Inventory high-risk constructs:
    - `[TestFixture(...)]`, `[TestFixtureSource]`, `[FixtureLifeCycle]`, constructors with parameters
@@ -190,4 +190,4 @@ Use this final response shape:
 
 ## Follow-up
 
-Run `migrate-vstest-to-mtp` separately if the user also wants MTP. Use `writing-mstest-tests` only after parity is established.
+Run `migrate-vstest-to-mtp` separately if the user also wants MTP. Use `test-authoring` and its `references/writing-mstest-tests.md` only after parity is established.

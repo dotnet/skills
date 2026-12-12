@@ -290,6 +290,16 @@ Include documentation that explains:
 
 Skills and agents are documentation driven, but we still treat them as production assets.
 
+Skill PRs receive a **PR action checklist** comment summarizing the PR description's unchecked
+tasks, current-commit validation, merge conflicts, review approval, and unresolved conversations.
+The bot refreshes it after PR updates when the read-only signal workflow runs. A scheduled
+reconciliation also starts every 30 minutes and includes fork PRs. The PR author (including a fork
+author) or a repository collaborator can comment **`/checklist`** to refresh it, for example after
+resolving a review conversation; organization members need write access. GitHub can replace a
+pending refresh when a newer run starts.
+This command only refreshes the summary; it does not run evaluations or change check results.
+Checks that have not reported yet are not listed, and branch protection remains authoritative.
+
 - Every change should include a validation section that a reviewer can follow.
 - If your change references commands, keep them cross platform when practical. If not, state the supported environment.
 - If your change depends on external services, document how a reviewer can validate without privileged access, or explain why validation is not possible.
@@ -390,6 +400,8 @@ same baseline / isolated / plugin roles and verdict policy. Vally does not
 register custom agents, so CI executes those specs through the native Copilot
 SDK runner: isolated runs register the target agent plus declared dependencies,
 and plugin runs register the complete production plugin skill/agent surface.
+Vally still lints these specs. In stimulus `environment.skills` lists, use paths
+relative to `eval.yaml`, such as `../../../plugins/<plugin>/skills/<skill>`.
 Agent results carry `skillKind: agent` and retain target activation, nested
 delegation, invoked skills, tools, completion, token, and wall-time evidence.
 

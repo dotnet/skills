@@ -69,7 +69,13 @@ internal sealed class RunEventBuffer
 
 public static class AgentRunner
 {
-    internal const string ExecutionContractVersion = "workspace-and-typed-shell-permissions-v3";
+    internal const string ExecutionContractVersion = "workspace-and-typed-shell-permissions-v5";
+
+    // exit-success forgives these refusal texts only when the matching evaluator.permission_denied
+    // event records OutsidePathDenialCause; other causes share the same texts.
+    internal const string ShellPolicyRefusalReason =
+        "Path outside allowed directories, network access requested, or command not allowlisted";
+    internal const string PathRefusalReason = "Path outside allowed directories";
     private static readonly HashSet<string> EvaluatorOnlySetupEntries =
         new(StringComparer.OrdinalIgnoreCase)
         {
@@ -356,6 +362,30 @@ public static class AgentRunner
         Action<string>? log,
         string? runLabel = null,
         string? pluginRoot = null,
+        IReadOnlyList<string>? additionalAllowedDirs = null) =>
+        GetShellDenialCause(request, workDir, skillPath, log, runLabel, pluginRoot, additionalAllowedDirs) is null;
+
+    // Denial causes recorded on evaluator.permission_denied events. Only OutsidePathDenialCause
+    // is a recoverable refusal for exit-success; the others share refusal texts but stay errors.
+    internal const string OutsidePathDenialCause = "outside-path";
+    internal const string NetworkDenialCause = "network";
+    internal const string FileSystemLinkDenialCause = "filesystem-link";
+    internal const string UnclassifiedCommandDenialCause = "unclassified-command";
+    internal const string BlankPathDenialCause = "blank-path";
+    internal const string SessionStateDenialCause = "session-state";
+    internal const string DenyShellDenialCause = "deny-shell";
+    internal const string OfflineReadOnlyDenialCause = "offline-read-only";
+    internal const string McpDenialCause = "mcp-not-allowed";
+    internal const string UnsupportedRequestDenialCause = "unsupported-request";
+
+    /// <summary>Returns null when the shell request is allowed, otherwise the denial cause.</summary>
+    internal static string? GetShellDenialCause(
+        PermissionRequestShell request,
+        string workDir,
+        string? skillPath,
+        Action<string>? log,
+        string? runLabel = null,
+        string? pluginRoot = null,
         IReadOnlyList<string>? additionalAllowedDirs = null)
     {
         var hasUrl = request.PossibleUrls is { Length: > 0 }
@@ -364,14 +394,14 @@ public static class AgentRunner
         {
             var labelSuffix = runLabel is not null ? $" ({runLabel})" : "";
             log?.Invoke($"      ❌ Denying shell permission request with network URL{labelSuffix}");
-            return false;
+            return NetworkDenialCause;
         }
 
         if (MayCreateFileSystemLink(request.FullCommandText))
         {
             var labelSuffix = runLabel is not null ? $" ({runLabel})" : "";
             log?.Invoke($"      ❌ Denying shell command that can create a filesystem link{labelSuffix}");
-            return false;
+            return FileSystemLinkDenialCause;
         }
 
         if (request.PossiblePaths is not { Length: > 0 }
@@ -379,22 +409,77 @@ public static class AgentRunner
         {
             var scopedPaths = GetScopedDotnetCommandPaths(request.FullCommandText);
             if (scopedPaths is not null)
-                return CheckPermissions(scopedPaths, workDir, skillPath, log, runLabel, pluginRoot, additionalAllowedDirs);
+                return CheckPermissions(scopedPaths, workDir, skillPath, log, runLabel, pluginRoot, additionalAllowedDirs)
+                    ? null
+                    : OutsidePathDenialCause;
 
             var labelSuffix = runLabel is not null ? $" ({runLabel})" : "";
             log?.Invoke($"      ❌ Denying unclassified shell permission request{labelSuffix}");
-            return false;
+            return UnclassifiedCommandDenialCause;
         }
 
-        return CheckPermissions(
-            request.PossiblePaths,
-            workDir,
-            skillPath,
-            log,
-            runLabel,
-            pluginRoot,
-            additionalAllowedDirs);
+        return request.PossiblePaths is null || request.PossiblePaths.All(path =>
+            IsNullDevicePath(path)
+            || CheckPermission(path, workDir, skillPath, log, runLabel, pluginRoot, additionalAllowedDirs))
+                ? null
+                : OutsidePathDenialCause;
     }
+
+    // Published with evaluation artifacts: keep only path/count metadata. Command text,
+    // intention, URLs, and file contents can carry credentials, so they are never recorded.
+    private static JsonArray ToDeniedPathArray(IEnumerable<string?>? paths) =>
+        new((paths ?? []).Where(p => !string.IsNullOrEmpty(p)).Take(20)
+            .Select(p => (JsonNode?)JsonValue.Create(p)).ToArray());
+
+    internal const string HookPathDenialRequestType = "PreToolUsePathDenial";
+
+    internal static Dictionary<string, JsonNode?> DescribeHookPathDenial(string? toolCallId, IEnumerable<string> paths) =>
+        new()
+        {
+            ["requestType"] = JsonValue.Create(HookPathDenialRequestType),
+            ["cause"] = JsonValue.Create(OutsidePathDenialCause),
+            ["toolCallId"] = JsonValue.Create(toolCallId),
+            ["paths"] = ToDeniedPathArray(paths),
+        };
+
+    internal static Dictionary<string, JsonNode?> DescribePermissionDenial(PermissionRequest request, string cause)
+    {
+        static JsonArray ToArray(IEnumerable<string?>? paths) => ToDeniedPathArray(paths);
+
+        var data = new Dictionary<string, JsonNode?>
+        {
+            ["requestType"] = JsonValue.Create(request.GetType().Name),
+            ["cause"] = JsonValue.Create(cause),
+        };
+        switch (request)
+        {
+            case PermissionRequestShell shell:
+                data["toolCallId"] = JsonValue.Create(shell.ToolCallId);
+                data["paths"] = ToArray(shell.PossiblePaths);
+                data["urlCount"] = JsonValue.Create(shell.PossibleUrls?.Length ?? 0);
+                break;
+            case PermissionRequestRead read:
+                data["toolCallId"] = JsonValue.Create(read.ToolCallId);
+                data["paths"] = ToArray([read.Path]);
+                break;
+            case PermissionRequestWrite write:
+                data["toolCallId"] = JsonValue.Create(write.ToolCallId);
+                data["paths"] = ToArray([write.FileName]);
+                break;
+            case PermissionRequestUrl url:
+                data["toolCallId"] = JsonValue.Create(url.ToolCallId);
+                break;
+            case PermissionRequestMcp mcp:
+                data["toolCallId"] = JsonValue.Create(mcp.ToolCallId);
+                break;
+        }
+        return data;
+    }
+
+    private static bool IsNullDevicePath(string path) =>
+        OperatingSystem.IsWindows()
+            ? path.Equals("NUL", StringComparison.OrdinalIgnoreCase)
+            : path.Equals("/dev/null", StringComparison.Ordinal);
 
     internal static IReadOnlyList<string>? GetScopedDotnetCommandPaths(string? command)
     {
@@ -599,7 +684,9 @@ public static class AgentRunner
         bool denyShell = false,
         Action<string?>? onShellDenied = null,
         bool selectAgentAsPrimary = false,
-        bool offlineWorkflow = false)
+        bool offlineWorkflow = false,
+        Action<PermissionRequest, string>? onPermissionDenied = null,
+        Action<Dictionary<string, JsonNode?>>? onHookPathDenied = null)
     {
         denyShell |= offlineWorkflow;
         // Runtime guard: Skill and Agent are mutually exclusive targets.
@@ -862,7 +949,7 @@ public static class AgentRunner
             {
                 if (denyShell && request is PermissionRequestShell)
                     RecordShellDenial(invocation?.SessionId);
-                return Task.FromResult(DecidePermissionRequest(
+                var (decision, denialCause) = EvaluatePermissionRequest(
                     request,
                     workDir,
                     verbose ? log : null,
@@ -870,7 +957,10 @@ public static class AgentRunner
                     additionalAllowedDirs,
                     sdkMcp,
                     denyShell,
-                    offlineWorkflow));
+                    offlineWorkflow);
+                if (denialCause is not null)
+                    onPermissionDenied?.Invoke(request, denialCause);
+                return Task.FromResult(decision);
             },
             Hooks = new SessionHooks
             {
@@ -942,10 +1032,12 @@ public static class AgentRunner
                                 "Offline workflow inputs and resources are read-only; only result.json may be written",
                         });
                     }
+                    if (!allowed)
+                        onHookPathDenied?.Invoke(DescribeHookPathDenial(input.ToolCallId, reqPaths));
                     return Task.FromResult<PreToolUseHookOutput?>(new PreToolUseHookOutput
                     {
                         PermissionDecision = allowed ? "allow" : "deny",
-                        PermissionDecisionReason = allowed ? null : "Path outside allowed directories",
+                        PermissionDecisionReason = allowed ? null : PathRefusalReason,
                     });
                 },
             },
@@ -960,13 +1052,33 @@ public static class AgentRunner
         IReadOnlyList<string> additionalAllowedDirs,
         IDictionary<string, McpServerConfig>? allowedMcpServers,
         bool denyShell = false,
+        bool offlineWorkflow = false) =>
+        EvaluatePermissionRequest(
+            request, workDir, log, runLabel, additionalAllowedDirs, allowedMcpServers, denyShell, offlineWorkflow).Decision;
+
+    /// <summary>Decides a permission request and returns the denial cause (null when approved).</summary>
+    internal static (GitHub.Copilot.Rpc.PermissionDecision Decision, string? DenialCause) EvaluatePermissionRequest(
+        PermissionRequest request,
+        string workDir,
+        Action<string>? log,
+        string runLabel,
+        IReadOnlyList<string> additionalAllowedDirs,
+        IDictionary<string, McpServerConfig>? allowedMcpServers,
+        bool denyShell = false,
         bool offlineWorkflow = false)
     {
-        GitHub.Copilot.Rpc.PermissionDecision CheckPath(string? path)
+        static (GitHub.Copilot.Rpc.PermissionDecision, string?) Reject(string reason, string cause) =>
+            (GitHub.Copilot.Rpc.PermissionDecision.Reject(reason), cause);
+        static (GitHub.Copilot.Rpc.PermissionDecision, string?) Approve() =>
+            (GitHub.Copilot.Rpc.PermissionDecision.ApproveOnce(), null);
+
+        (GitHub.Copilot.Rpc.PermissionDecision, string?) CheckPath(string? path)
         {
-            if (string.IsNullOrWhiteSpace(path)
-                || LocalSessionFsHandler.IsSessionStatePath(path)
-                || !CheckPermission(
+            if (string.IsNullOrWhiteSpace(path))
+                return Reject(PathRefusalReason, BlankPathDenialCause);
+            if (LocalSessionFsHandler.IsSessionStatePath(path))
+                return Reject(PathRefusalReason, SessionStateDenialCause);
+            if (!CheckPermission(
                     path,
                     workDir,
                     skillPath: null,
@@ -975,45 +1087,46 @@ public static class AgentRunner
                     pluginRoot: null,
                     additionalAllowedDirs))
             {
-                return GitHub.Copilot.Rpc.PermissionDecision.Reject(
-                    "Path outside allowed directories");
+                return Reject(PathRefusalReason, OutsidePathDenialCause);
             }
 
-            return GitHub.Copilot.Rpc.PermissionDecision.ApproveOnce();
+            return Approve();
         }
 
-        return request switch
+        switch (request)
         {
-            PermissionRequestShell when denyShell => GitHub.Copilot.Rpc.PermissionDecision.Reject(
-                "All shell execution is denied by evaluation policy; file tools retain their existing permissions"),
-            PermissionRequestShell shellRequest => CheckShellPermission(
-                shellRequest,
-                workDir,
-                skillPath: null,
-                log,
-                runLabel,
-                pluginRoot: null,
-                additionalAllowedDirs)
-                    ? GitHub.Copilot.Rpc.PermissionDecision.ApproveOnce()
-                    : GitHub.Copilot.Rpc.PermissionDecision.Reject(
-                        "Path outside allowed directories, network access requested, or command not allowlisted"),
-            PermissionRequestRead readRequest => CheckPath(readRequest.Path),
-            PermissionRequestWrite writeRequest when offlineWorkflow
-                && !LocalSessionFsHandler.IsWorkflowProposalPath(writeRequest.FileName, workDir) =>
-                    GitHub.Copilot.Rpc.PermissionDecision.Reject(
-                        "Offline workflow inputs and resources are read-only; only result.json may be written"),
-            PermissionRequestWrite writeRequest => CheckPath(writeRequest.FileName),
-            PermissionRequestMcp mcpRequest => IsAllowedMcpPermission(
-                mcpRequest,
-                allowedMcpServers)
-                    ? GitHub.Copilot.Rpc.PermissionDecision.ApproveOnce()
-                    : GitHub.Copilot.Rpc.PermissionDecision.Reject(
-                        "MCP server or tool is not allowed"),
-            PermissionRequestUrl => GitHub.Copilot.Rpc.PermissionDecision.Reject(
-                "Network access is not allowed during evaluation"),
-            _ => GitHub.Copilot.Rpc.PermissionDecision.Reject(
-                "Unsupported permission request during evaluation"),
-        };
+            case PermissionRequestShell when denyShell:
+                return Reject(
+                    "All shell execution is denied by evaluation policy; file tools retain their existing permissions",
+                    DenyShellDenialCause);
+            case PermissionRequestShell shellRequest:
+                var shellCause = GetShellDenialCause(
+                    shellRequest,
+                    workDir,
+                    skillPath: null,
+                    log,
+                    runLabel,
+                    pluginRoot: null,
+                    additionalAllowedDirs);
+                return shellCause is null ? Approve() : Reject(ShellPolicyRefusalReason, shellCause);
+            case PermissionRequestRead readRequest:
+                return CheckPath(readRequest.Path);
+            case PermissionRequestWrite writeRequest when offlineWorkflow
+                && !LocalSessionFsHandler.IsWorkflowProposalPath(writeRequest.FileName, workDir):
+                return Reject(
+                    "Offline workflow inputs and resources are read-only; only result.json may be written",
+                    OfflineReadOnlyDenialCause);
+            case PermissionRequestWrite writeRequest:
+                return CheckPath(writeRequest.FileName);
+            case PermissionRequestMcp mcpRequest:
+                return IsAllowedMcpPermission(mcpRequest, allowedMcpServers)
+                    ? Approve()
+                    : Reject("MCP server or tool is not allowed", McpDenialCause);
+            case PermissionRequestUrl:
+                return Reject("Network access is not allowed during evaluation", NetworkDenialCause);
+            default:
+                return Reject("Unsupported permission request during evaluation", UnsupportedRequestDenialCause);
+        }
     }
 
     private static bool IsAllowedMcpPermission(
@@ -1160,7 +1273,19 @@ public static class AgentRunner
                             agentEvent.Data["sessionId"] = JsonValue.Create(requestingSessionId);
                         }),
                     selectAgentAsPrimary: options.SelectAgentAsPrimary,
-                    offlineWorkflow: offlineWorkflow));
+                    offlineWorkflow: offlineWorkflow,
+                    onPermissionDenied: (request, cause) =>
+                        eventBuffer.Record("evaluator.permission_denied", (agentEvent, _) =>
+                        {
+                            foreach (var (key, value) in DescribePermissionDenial(request, cause))
+                                agentEvent.Data[key] = value;
+                        }),
+                    onHookPathDenied: denial =>
+                        eventBuffer.Record("evaluator.permission_denied", (agentEvent, _) =>
+                        {
+                            foreach (var (key, value) in denial)
+                                agentEvent.Data[key] = value;
+                        })));
 
             var done = new TaskCompletionSource();
             var effectiveTimeout = options.Scenario.Timeout;
@@ -1191,6 +1316,7 @@ public static class AgentRunner
                             }
                             break;
                         case ToolExecutionStartEvent toolStart:
+                            agentEvent.Data["toolCallId"] = JsonValue.Create(toolStart.Data.ToolCallId);
                             agentEvent.Data["toolName"] = JsonValue.Create(toolStart.Data.ToolName);
                             agentEvent.Data["arguments"] = JsonValue.Create(toolStart.Data.Arguments?.ToString());
                             if (options.Verbose)
@@ -1200,6 +1326,7 @@ public static class AgentRunner
                             }
                             break;
                         case ToolExecutionCompleteEvent toolComplete:
+                            agentEvent.Data["toolCallId"] = JsonValue.Create(toolComplete.Data.ToolCallId);
                             agentEvent.Data["success"] = JsonValue.Create(toolComplete.Data.Success);
                             agentEvent.Data["result"] = JsonValue.Create(toolComplete.Data.Result?.Content ?? toolComplete.Data.Error?.Message ?? "");
                             break;

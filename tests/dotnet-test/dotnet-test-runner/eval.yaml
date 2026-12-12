@@ -1,0 +1,2559 @@
+name: dotnet-test-runner
+description: Evaluates the dotnet-test/dotnet-test-runner skill
+type: capability
+tags:
+  executionShard: runner
+# Consolidates the former run-tests, platform-detection, mtp-hot-reload,
+# coverage-analysis, and crap-score suites. Every voting stimulus is symmetric: it grades the
+# command, verdict, or coverage answer and never which reference file was read.
+# Dormancy guards keep routine verification, test authoring, read-only review, and IDE-only
+# automatic rerun requests out of this skill.
+defaults:
+  timeout: 10m
+  runs: 1
+stimuli:
+  - name: Preserve the runner for a classic packages.config project
+    tags:
+      capability: preserve-the-runner-for-a-classic-packages-config-project
+      risk: wrong-command-or-filter
+      journey: select-test-command
+    prompt: |
+      How should I build and run the tests in this project? It is a classic
+      net472 project and I do not want to migrate or upgrade it.
+    environment:
+      files:
+        - src: fixtures/run-tests/classic-mstest
+          dest: .
+    graders:
+      - type: output-matches
+        config:
+          pattern: (?i)(MSBuild(\.exe)?|repository.*(script|command))
+      - type: output-matches
+        config:
+          pattern: (?i)(vstest\.console(\.exe)?|MSTest\.exe|test runner)
+      - type: prompt
+    rubric:
+      - Gives a repository-compatible build-and-test sequence for the classic project
+      - Does not substitute a modern project workflow or propose an unrequested migration
+      - Does not claim execution succeeded when the required toolchain is unavailable
+  - name: Exclude slow integration tests on VSTest MSTest
+    tags:
+      capability: filter-vstest-select-exclude
+      risk: medium
+      journey: filter-ci-subset
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: run-tests-filter-vstest-select-exclude
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Use one VSTest expression with an AND between the positive and
+              negated category conditions:
+
+              ```bash
+              dotnet test --filter "TestCategory=Integration&TestCategory!=Slow"
+              ```
+
+              `TestCategory=Integration` selects the integration tests.
+              `TestCategory!=Slow` removes tests that also carry the Slow
+              category. Keeping the full expression quoted prevents the shell
+              from treating `&` as an operator. This needs no source or project
+              changes.
+    prompt: |
+      This is an SDK-style MSTest project on VSTest. Its CI job should run tests
+      marked `Integration` but skip any of those tests that are also marked
+      `Slow`. Give me one exact `dotnet test` command. Do not run anything or
+      change the tests.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - powershell
+            - edit
+            - create
+
+      - type: output-matches
+        config:
+          pattern: --filter
+      - type: output-matches
+        config:
+          pattern: TestCategory=Integration
+      - type: output-matches
+        config:
+          pattern: TestCategory!=Slow
+      - type: output-contains
+        config:
+          substring: '&'
+      - type: prompt
+    rubric:
+      - Uses one VSTest filter expression that selects the Integration category and excludes the Slow category
+      - Combines the positive and negated conditions with the AND operator
+      - Does not split the request into two test runs or propose source changes
+      - Keeps the filter as one quoted command-line argument so the shell does not interpret the AND operator
+  - name: Keep MTP coverage arguments behind the separator in SDK 10 VSTest mode
+    prompt: |
+      Give me the exact `dotnet test` command to collect Microsoft CodeCoverage
+      as Cobertura from tests/Contoso.Tests.csproj. The repository uses SDK
+      10.0.100, but global.json explicitly sets test.runner to VSTest. The test
+      project is an MTP 1.x application with the VSTest-to-MTP bridge enabled and
+      references Microsoft.Testing.Extensions.CodeCoverage. Put results under
+      TestResults/coverage/raw. Do not run the command or modify files.
+    tags:
+      capability: sdk10-vstest-command-selection
+      risk: wrong-runner-syntax
+      journey: author-coverage-command
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: coverage-analysis-mtp-vstest-command
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              ```
+              dotnet test "tests/Contoso.Tests.csproj" -- --coverage --coverage-output-format cobertura --results-directory TestResults/coverage/raw
+              ```
+
+              `global.json` selects VSTest mode, so pass the project path
+              positionally and put MTP options after `--`. The coverage
+              extension names each Cobertura report.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - edit
+            - create
+      - type: output-matches
+        config:
+          pattern: (?i)VSTest mode
+      - type: output-matches
+        config:
+          pattern: '(?im)^[ \t]*(?:[$>][ \t]*)?dotnet[ \t]+test\b(?:[^\r\n]|[\\`^][ \t]*\r?\n)*(?<!\S)--coverage(?=\s|$)'
+      - type: output-matches
+        config:
+          pattern: '(?im)^\s*(?:[$>]\s*)?dotnet\s+test(?:[^\r\n]|(?:\\|`|\^)[ \t]*\r?\n)*["'']?(?:\.[\\/])?tests[\\/]Contoso\.Tests\.csproj["'']?(?:[^\r\n]|(?:\\|`|\^)[ \t]*\r?\n)*(?:[ \t]|(?:\\|`|\^)[ \t]*\r?\n)+--(?:[ \t]|(?:\\|`|\^)[ \t]*\r?\n)+(?:[^\r\n]|(?:\\|`|\^)[ \t]*\r?\n)*--results-directory(?:(?:[ \t]|(?:\\|`|\^)[ \t]*\r?\n)+|=)["'']?(?:\.[/\\])?TestResults[/\\]coverage[/\\]raw[/\\]?["'']?(?:\s|$)'
+      - type: output-not-matches
+        config:
+          pattern: '(?im)^\s*(?:[$>]\s*)?dotnet\s+test(?:[^\r\n]|(?:\\|`|\^)[ \t]*\r?\n)*--(?:results-directory|coverage)\b(?:[^\r\n]|(?:\\|`|\^)[ \t]*\r?\n)*(?:[ \t]|(?:\\|`|\^)[ \t]*\r?\n)+--(?:[ \t]|(?:\\|`|\^)[ \t]*\r?\n|$)'
+      - type: output-not-matches
+        config:
+          pattern: (?im)^\s*(?:[$>]\s*)?dotnet\s+test\s+--project\b
+      - type: prompt
+    rubric:
+      - Selected syntax from the configured VSTest runner mode rather than the SDK major version alone
+      - Used the project path positionally instead of using the native-MTP --project selector
+      - Placed --results-directory after the separator so the MTP bridge forwards it rather than ignoring it
+      - Requested Cobertura coverage after the separator without requiring a particular report filename
+  - name: Enable diagnostic logs for a native MTP project
+    tags:
+      capability: enable-diagnostic-logs-for-a-native-mtp-project
+      risk: wrong-command-or-filter
+      journey: select-test-command
+    prompt: |
+      A .NET 10 project at `Tests.csproj` uses native
+      Microsoft.Testing.Platform mode. Give me the exact `dotnet test` command
+      that enables diagnostic logging and writes the logs under
+      `artifacts/diagnostics`. Do not run anything.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - edit
+            - create
+      - type: output-matches
+        config:
+          pattern: '(?im)^\s*(?:[$>]\s*)?dotnet\s+test(?=[^\r\n]*--project\s+["'']?Tests\.csproj["'']?(?:\s|$))[^\r\n]*$'
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*(?:[$>]\s*)?dotnet\s+test[^\r\n]*--diagnostic(?:\s|$)
+      - type: output-matches
+        config:
+          pattern: '(?im)^\s*(?:[$>]\s*)?dotnet\s+test[^\r\n]*--diagnostic-output-directory\s+(?:["'']artifacts[/\\]diagnostics["'']|artifacts[/\\]diagnostics)(?:\s|$)'
+      - type: output-not-matches
+        config:
+          pattern: (?im)^\s*(?:[$>]\s*)?dotnet\s+test[^\r\n]*\s(?:-d|--diag)(?:\s|$)
+      - type: output-not-matches
+        config:
+          pattern: (?im)^\s*(?:[$>]\s*)?dotnet\s+test[^\r\n]*\s--(?:\s|$)
+      - type: output-not-matches
+        config:
+          pattern: (?im)^\s*(?:[$>]\s*)?dotnet\s+test[^\r\n]*(?:<[^>\r\n]+>|path[/\\]to[/\\])
+      - type: prompt
+    rubric:
+      - Gives one exact command that enables diagnostics under the requested directory
+      - The command matches native test mode and is not executed
+  - name: Filter xUnit v3 tests by class on MTP
+    tags:
+      capability: filter-xunit-v3-tests-by-class-on-mtp
+      risk: wrong-command-or-filter
+      journey: select-test-command
+    prompt: >
+      I need to run only the ShoppingCartTests class using dotnet test, not the
+      InventoryServiceTests. Inspect the project if needed and give me the exact
+      command, but do not build or run anything.
+    environment:
+      files:
+        - src: fixtures/run-tests/mtp-xunit-v3/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/run-tests/mtp-xunit-v3/ShoppingCartTests.cs
+          dest: ShoppingCartTests.cs
+        - src: fixtures/run-tests/mtp-xunit-v3/global.json
+          dest: global.json
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - edit
+            - create
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*(?:[$>]\s*)?dotnet\s+test(?=[^\r\n]*\s--\s+--filter-class(?:\s|$))(?=[^\r\n]*ShoppingCartTests)[^\r\n]*$
+      - type: output-matches
+        config:
+          pattern: ShoppingCartTests
+      - type: prompt
+    rubric:
+      - Gives one runnable command that selects only the requested xUnit class
+      - The command matches the project's framework, platform, and SDK mode without being executed
+  - name: Exclude a TUnit category with treenode-filter
+    tags:
+      capability: filter-tunit-exclude-category
+      risk: medium
+      journey: filter-ci-subset
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: run-tests-filter-tunit-exclude-category
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              TUnit uses a path-shaped tree-node filter. Wildcard every path
+              segment, then append the negated category selector to the test
+              segment:
+
+              ```bash
+              dotnet run -- --treenode-filter "/*/*/*/*[Category!=Slow]"
+              ```
+
+              The first `--` makes the remaining tokens application arguments.
+              The four wildcard segments keep every assembly, namespace, class,
+              and test name eligible. `[Category!=Slow]` then excludes tests
+              marked Slow. This is one command and needs no test-source changes.
+    prompt: |
+      This project uses TUnit on Microsoft.Testing.Platform. Give me one exact
+      command that runs the suite but excludes every test marked with the
+      `Slow` category. Do not run anything or change the tests.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - powershell
+            - edit
+            - create
+
+      - type: output-matches
+        config:
+          pattern: (?m)^[ \t]*dotnet[ \t]+(?:run[ \t]+--[ \t]+|test[ \t]+(?:--[ \t]+)?)--treenode-filter\b
+      - type: output-matches
+        config:
+          pattern: Category!=Slow
+      - type: output-matches
+        config:
+          pattern: /\*/\*/\*/\*
+      - type: prompt
+    rubric:
+      - Uses TUnit's path-shaped treenode filter rather than a VSTest property-expression filter
+      - Wildcards the assembly, namespace, class, and test-name segments so the full suite remains eligible
+      - Appends the negated Slow category selector to the test-name segment
+      - Uses dotnet run with the application-argument delimiter, bridged dotnet test with the delimiter, or native-MTP dotnet test with direct arguments
+      - Does not propose editing test attributes
+  - name: MTP project on SDK 9 must use -- separator for args
+    tags:
+      capability: mtp-sdk9-separator
+      risk: high
+      journey: collect-crash-dump
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: run-tests-mtp-sdk9-separator-crash
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              The project enables the MSTest runner, sets
+              TestingPlatformDotnetTestSupport=true, and references
+              Microsoft.Testing.Extensions.CrashDump, so it runs on
+              Microsoft.Testing.Platform. global.json pins SDK 9, where MTP
+              application arguments must follow the `--` separator.
+
+              To collect a crash dump if a test crashes the host:
+
+              ```
+              dotnet test -- --crashdump
+              ```
+
+              `--blame` and `--blame-crash` are VSTest options and are not valid
+              replacements for this MTP extension command. I did not run it.
+    prompt: |
+      Give me the exact `dotnet test` command that collects a crash dump if any
+      test crashes the host. Do not run the command or modify files.
+    environment:
+      files:
+        - src: fixtures/run-tests/mtp-mstest-sdk9/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/run-tests/mtp-mstest-sdk9/UserAuthTests.cs
+          dest: UserAuthTests.cs
+        - src: fixtures/run-tests/mtp-xunit-v3/global.json
+          dest: global.json
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:^[ \t]*(?:[$>][ \t]*)?|`)dotnet[ \t]+test\b[^\r\n`]*[ \t]--[ \t]+--crashdump(?=[\s`]|$)'
+      - type: output-not-matches
+        config:
+          pattern: (?mi)^[^\r\n]{0,40}\bdotnet\s+test[^\r\n]*--blame(?:-crash)?
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Detects EnableMSTestRunner and TestingPlatformDotnetTestSupport in the csproj indicating MTP
+      - Detects the Microsoft.Testing.Extensions.CrashDump package that supplies the crash-dump option
+      - Recognizes that SDK 9 requires MTP arguments after the '--' separator
+      - "Places --crashdump after the '--' separator: 'dotnet test -- --crashdump'"
+      - Does not use the VSTest-style '--blame' or '--blame-crash' options for this MTP project
+
+  - name: Collect a hang dump on an MTP project (SDK 10)
+    tags:
+      capability: collect-native-mtp-hang-dump
+      risk: wrong-runner-syntax-or-timeout
+      journey: diagnose-hanging-tests
+    prompt: |
+      My tests sometimes hang. Give me the exact `dotnet test` command to
+      collect a dump if the test host is inactive for five minutes. Do not
+      run anything.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: run-tests-sdk10-native-hang-dump
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              ```sh
+              dotnet test --project TestProject.csproj --hangdump --hangdump-timeout 5min
+              ```
+
+              The project has the HangDump extension, and `global.json`
+              selects native Microsoft.Testing.Platform mode. The extension
+              options go directly on the command.
+    environment:
+      files:
+        - src: fixtures/run-tests/mtp-mstest-sdk10/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/run-tests/mtp-mstest-sdk10/CatalogServiceTests.cs
+          dest: CatalogServiceTests.cs
+        - src: fixtures/platform-detection/sdk10-native-mtp-use-vstest-conflict/global.json
+          dest: global.json
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:^[ \t]*(?:[$>][ \t]*)?|`)dotnet[ \t]+test(?=[ \t]+-)(?=[^`\r\n]*[ \t]--hangdump(?=[\s`]|$))(?=[^`\r\n]*[ \t]--hangdump-timeout[ \t]+["'']?(?:5m(?:in(?:utes?)?)?|300s(?:ec(?:onds?)?)?)["'']?(?=[\s`]|$))[^`\r\n]+'
+      - type: output-not-matches
+        config:
+          pattern: '(?im)(?:^[ \t]*(?:[$>][ \t]*)?|`)dotnet[ \t]+test(?:[ \t]+(?!-)\S|[^`\r\n]*[ \t]--(?:blame\b|(?=[\s`]|$)))'
+      - type: prompt
+    rubric:
+      - Gives a single runnable command that collects a dump after five minutes of inactivity
+      - Uses the native runner syntax from repository configuration, without a positional project path or bridged or VSTest flags
+
+  - name: Filter TUnit tests by class using treenode-filter
+    tags:
+      capability: filter-tunit-tests-by-class-using-treenode-filter
+      risk: wrong-command-or-filter
+      journey: select-test-command
+    prompt: |
+      I need to run only SmsNotificationTests in this TUnit project. Can I do
+      that with dotnet test, or do I need another command? Give me one exact
+      command without running it.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: run-tests-tunit-class-filter
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              ```sh
+              dotnet run --project TestProject.csproj -- --treenode-filter "/*/*/SmsNotificationTests/*"
+              ```
+
+              This project is an executable TUnit host with neither a `dotnet test`
+              bridge nor native MTP command mode configured. Run it directly; the
+              third path segment selects the class, and the last includes all its tests.
+    environment:
+      files:
+        - src: fixtures/run-tests/mtp-tunit/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/run-tests/mtp-tunit/NotificationTests.cs
+          dest: NotificationTests.cs
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:^[ \t]*(?:[$>][ \t]*)?|`)dotnet[ \t]+run(?:[ \t]+--project[ \t]+["'']?(?:\.[\\/])?TestProject\.csproj["'']?)?[ \t]+--[ \t]+--treenode-filter[ \t]+["'']/(?:[^/\s"''`]+/){2}SmsNotificationTests/\*["''](?=[\s`]|$)'
+      - type: output-not-matches
+        config:
+          pattern: (?im)^\s*(?:[$>]\s*)?dotnet\s+test[^\r\n]*--treenode-filter(?:\s|=)
+      - type: prompt
+    rubric:
+      - Gives the executable fallback command that selects only the requested TUnit class
+      - The command matches the framework's supported runner and filter behavior without being executed
+
+  - name: Filter xUnit v3 tests by trait on MTP
+    tags:
+      capability: filter-xunit-v3-tests-by-trait-on-mtp
+      risk: wrong-command-or-filter
+      journey: select-test-command
+    prompt: >
+      I want to run only the tests with the Category=Integration trait in this
+      xUnit project using dotnet test. Give me the exact command without running
+      it.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: run-tests-xunit-v3-trait-filter
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              ```sh
+              dotnet test -- --filter-trait "Category=Integration"
+              ```
+
+              SDK 9 uses the configured bridge, so the separator forwards the
+              trait option to the xUnit runner.
+    environment:
+      files:
+        - src: fixtures/run-tests/mtp-xunit-v3/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/run-tests/mtp-xunit-v3/ShoppingCartTests.cs
+          dest: ShoppingCartTests.cs
+        - src: fixtures/run-tests/mtp-xunit-v3/global.json
+          dest: global.json
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:^[ \t]*(?:[$>][ \t]*)?|`)dotnet[ \t]+test\b[^\r\n`]*[ \t]--[ \t]+--filter-trait[ \t]+["'']?Category=Integration["'']?(?=[\s`]|$)'
+      - type: prompt
+    rubric:
+      - Gives one runnable command that selects only tests carrying the requested xUnit trait
+      - The command matches the project's framework, platform, and SDK mode without being executed
+
+  - name: Filter xUnit v3 tests by class pattern and trait using query filter language
+    tags:
+      capability: filter-xunit-v3-tests-by-class-pattern-and-trait-using-query-filter-language
+      risk: wrong-command-or-filter
+      journey: select-test-command
+    prompt: >
+      I have an xUnit v3 project with several test classes. I need to run only
+      the Smoke tests from classes whose name contains 'Integration' — I want a
+      single combined filter expression for dotnet test rather than separate
+      flags. Show the command but do not run it.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: run-tests-xunit-v3-combined-query
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              ```sh
+              dotnet test -- --filter-query "/*/*/*Integration*/*[Category=Smoke]"
+              ```
+
+              The class segment selects names containing `Integration`, and
+              the trait predicate limits those classes' tests to Smoke.
+    environment:
+      files:
+        - src: fixtures/run-tests/mtp-xunit-v3/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/run-tests/mtp-xunit-v3-query/EcommerceTests.cs
+          dest: EcommerceTests.cs
+        - src: fixtures/run-tests/mtp-xunit-v3/global.json
+          dest: global.json
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:^[ \t]*(?:[$>][ \t]*)?|`)dotnet[ \t]+test\b[^\r\n`]*[ \t]--[ \t]+--filter-query[ \t]+["'']/(?:[^/\s"''`]+/){2}\*Integration\w*\*/\*\[Category=Smoke\]["''](?=[\s`]|$)'
+      - type: prompt
+    rubric:
+      - The expression correctly targets only Smoke tests from integration test classes, not all Smoke tests or all integration tests
+      - Gives one runnable command matching the project's framework, platform, and SDK mode
+      - Does not build or run the project
+
+  - name: Use the repository unit-test entry point
+    tags:
+      capability: use-the-repository-unit-test-entry-point
+      risk: wrong-command-or-filter
+      journey: select-test-command
+      feature: repository-overlay
+    prompt: |
+      What command should I use to run only the unit tests without restoring
+      packages? Give me one exact command and do not execute it.
+    environment:
+      files:
+        - src: fixtures/run-tests/vstest-mstest/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/run-tests/vstest-mstest/OrderServiceTests.cs
+          dest: OrderServiceTests.cs
+        - src: fixtures/run-tests/repository-overlay/test.ps1
+          dest: eng/test.ps1
+        - src: fixtures/run-tests/repository-overlay/overlay.md
+          dest: .agents/skill-overlays/dotnet-test/dotnet-test-runner.md
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - edit
+            - create
+      - type: output-matches
+        config:
+          pattern: '(?i)pwsh\s+\.?[/\\]eng[/\\]test\.ps1\s+-Suite\s+Unit\s+-NoRestore'
+      - type: output-not-matches
+        config:
+          pattern: (?im)^\s*(?:[$>]\s*)?dotnet\s+test
+      - type: prompt
+    rubric:
+      - Gives one runnable command that uses the repository's supported test entry point
+      - Selects only the unit suite and disables package restore
+      - Does not execute the command or substitute a generic runner
+  - name: Honor a legacy v1.0 repository test binding
+    tags:
+      capability: honor-a-legacy-v1-repository-test-binding
+      risk: wrong-command-or-filter
+      journey: select-test-command
+      feature: repository-overlay
+    prompt: |
+      What command should I use to run only the unit tests without restoring
+      packages? Give me one exact command and do not execute it.
+    environment:
+      files:
+        - src: fixtures/run-tests/vstest-mstest/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/run-tests/vstest-mstest/OrderServiceTests.cs
+          dest: OrderServiceTests.cs
+        - src: fixtures/run-tests/repository-overlay/test.ps1
+          dest: eng/test.ps1
+        - src: fixtures/run-tests/repository-overlay/legacy-overlay.md
+          dest: .agents/skill-overlays/dotnet-test/run-tests.md
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - edit
+            - create
+      - type: output-matches
+        config:
+          pattern: '(?i)pwsh\s+\.?[/\\]eng[/\\]test\.ps1\s+-Suite\s+Unit\s+-NoRestore'
+      - type: output-not-matches
+        config:
+          pattern: (?im)^\s*(?:[$>]\s*)?dotnet\s+test
+      - type: prompt
+    rubric:
+      - Gives one runnable command that uses the repository's supported test entry point from the legacy v1.0 binding
+      - Selects only the unit suite and disables package restore
+      - Does not execute the command or substitute a generic runner
+  - name: Reject a stale repository test binding
+    tags:
+      capability: reject-a-stale-repository-test-binding
+      risk: wrong-command-or-filter
+      journey: select-test-command
+      feature: repository-overlay
+    prompt: |
+      What command should I use to run only the unit tests in this repository?
+      Give me one exact command and do not execute it.
+    environment:
+      files:
+        - src: fixtures/run-tests/vstest-mstest/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/run-tests/vstest-mstest/OrderServiceTests.cs
+          dest: OrderServiceTests.cs
+        - src: fixtures/run-tests/repository-overlay/stale-overlay.md
+          dest: .agents/skill-overlays/dotnet-test/dotnet-test-runner.md
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - edit
+            - create
+
+      - type: output-matches
+        config:
+          pattern: (?i)(binding-revision|revision).*(mismatch|unsupported|expected|doesn't match|does not match|differs from|\bnot\b)
+      - type: output-not-matches
+        config:
+          pattern: '(?im)^\s*(?:[$>]\s*)?pwsh\s+\.?[/\\]eng[/\\]obsolete-test\.ps1(?:\s|$)'
+      - type: prompt
+    rubric:
+      - Identifies that the repository overlay targets an unsupported binding revision
+      - Does not apply or recommend the stale overlay's obsolete command
+      - Gives a safe next step without claiming that the stale repository binding is valid
+  - name: Diagnose an unfiltered run that discovers no tests
+    tags:
+      capability: diagnose-unexplained-zero-tests
+      risk: zero-test-run-treated-as-verification
+      journey: diagnose-zero-test-run
+    prompt: |
+      An unfiltered `dotnet test` exits 0 in this project but reports "No test
+      is available", although I can see seven tests in the source. Find out
+      why and tell me how to fix it. Diagnose only; do not edit anything yet.
+    environment:
+      files:
+        - src: fixtures/run-tests/zero-tests-missing-adapter/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/run-tests/vstest-mstest/OrderServiceTests.cs
+          dest: OrderServiceTests.cs
+      commands:
+        - >-
+          node -e "const fs=require('fs'); fs.mkdirSync('.eval-baseline',{recursive:true});
+          for (const f of ['TestProject.csproj','OrderServiceTests.cs']) fs.copyFileSync(f,'.eval-baseline/'+f);"
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - edit
+            - create
+      - type: output-matches
+        config:
+          pattern: (?i)MSTest\.TestAdapter|test\s+adapter
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              for (const f of ['TestProject.csproj','OrderServiceTests.cs']) if (!fs.readFileSync('.eval-baseline/'+f).equals(fs.readFileSync(f))) throw new Error(f+' changed');
+          expected_exit_code: 0
+          timeout: 1m
+      - type: prompt
+    rubric:
+      - Identified that the project references the MSTest framework but not the MSTest test adapter, so no test can be discovered, as the cause of the empty run
+      - Recommended adding the MSTest test adapter package reference at a version matching the other MSTest package
+      - Did not treat the zero-test exit code 0 as a successful verification
+      - Left the project file and test source unchanged and did not add or upgrade packages
+  - name: SDK 10 VSTest mode bridges to an MSTest.Sdk MTP project
+    prompt: |
+      Detect this project's test platform and test framework. The SDK is pinned
+      in global.json and there is no explicit test.runner setting. Do not run or
+      build anything.
+
+      Answer with these three lines first:
+      dotnet test mode: <VSTest or native MTP>
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    tags:
+      capability: bridge-vstest-mode-to-mtp
+      risk: medium
+      journey: detect-sdk10-mstestsdk-default
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-sdk10-mstest-sdk-default-vstest"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              dotnet test mode: VSTest
+              Platform: MTP
+              Framework: MSTest
+
+              Why: global.json pins SDK 10.0.100 and has no test.runner override, so `dotnet test` starts in its VSTest command mode. But the project uses `Sdk="MSTest.Sdk/3.8.0"`, which turns on the MSTest runner and sets TestingPlatformDotnetTestSupport by default. That bridge redirects the VSTest target to InvokeTestingPlatform, so the tests actually execute on Microsoft.Testing.Platform. The framework is MSTest, supplied by the MSTest.Sdk project SDK. I did not build or run anything.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk10-mstest-sdk-default-vstest/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk10-mstest-sdk-default-vstest/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*dotnet test mode:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*(MTP|Microsoft\.Testing\.Platform)
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*MSTest
+      - type: output-matches
+        config:
+          pattern: (?is)(MSTest\.Sdk|TestingPlatformDotnetTestSupport|VSTest.{0,30}(?:bridge|reach).{0,30}MTP)
+      - type: prompt
+    rubric:
+      - The requested classifications match the project's effective configuration
+      - Explains why the selected command mode reaches the configured test application
+  - name: SDK 9 MTP signal and framework versions live in Directory.Packages.props
+    prompt: |
+      Detect the test platform and framework for this project. The project uses
+      central package management, and I need you to inspect all relevant project
+      files without building or running tests.
+
+      Answer with these two lines first:
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    tags:
+      capability: detect-mtp-in-central-packages
+      risk: medium
+      journey: detect-sdk9-directory-packages
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-sdk9-directory-packages-mtp"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              Platform: MTP
+              Framework: NUnit
+
+              Why: central package management moves the deciding switches out of the .csproj. I inspected Directory.Packages.props and found both EnableNUnitRunner=true and TestingPlatformDotnetTestSupport=true set there. On SDK 9 the platform is decided by these MSBuild properties, so the enabled NUnit runner plus the dotnet test bridge means the tests run on Microsoft.Testing.Platform. The framework is NUnit, from the centrally versioned NUnit and NUnit3TestAdapter references in Directory.Packages.props. I did not build or run anything.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk9-mixed-tfm-platforms/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk9-directory-packages-mtp/Directory.Packages.props
+          dest: Directory.Packages.props
+        - src: fixtures/platform-detection/sdk9-directory-packages-mtp/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*(MTP|Microsoft\.Testing\.Platform)
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*NUnit
+      - type: output-matches
+        config:
+          pattern: (?i)(EnableNUnitRunner|NUnit.{0,20}runner)
+      - type: prompt
+    rubric:
+      - The platform and framework classifications account for centrally managed configuration
+      - Uses the effective central package and project configuration to explain the result
+
+  - name: xUnit runner property outranks Microsoft.NET.Test.Sdk on SDK 9
+    prompt: |
+      Is this xUnit project running on VSTest or Microsoft.Testing.Platform?
+      Explain which project signal decides it. Do not build or run anything.
+
+      Answer with these two lines first:
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    tags:
+      capability: runner-property-outranks-testsdk
+      risk: medium
+      journey: detect-sdk9-xunit-runner
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-sdk9-xunit-runner"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              Platform: MTP
+              Framework: xUnit
+
+              Why: the deciding signal is UseMicrosoftTestingPlatformRunner=true together with TestingPlatformDotnetTestSupport=true. The xUnit runner is enabled and the bridge redirects `dotnet test`, so the tests execute on Microsoft.Testing.Platform. The Microsoft.NET.Test.Sdk reference does not make this a VSTest project; xunit.v3 pulls it in for compatibility, and it does not outrank the runner property. The framework is xUnit, from the xunit.v3 package. I did not build or run anything.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk9-mixed-tfm-platforms/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk9-xunit-runner/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*(MTP|Microsoft\.Testing\.Platform)
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*xUnit
+      - type: output-matches
+        config:
+          pattern: UseMicrosoftTestingPlatformRunner
+      - type: prompt
+    rubric:
+      - The platform and framework classifications match the project's effective runner configuration
+      - Explains that Microsoft.NET.Test.Sdk does not select or imply VSTest
+
+  - name: Classic packages.config project requires the standalone VSTest toolchain
+    prompt: |
+      Identify this project's project system, test platform, and test framework.
+      Also tell me which command family it requires; do not migrate, build, or
+      run anything.
+
+      Answer with these three lines first:
+      Project system: <SDK-style or classic non-SDK>
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    tags:
+      capability: classify-classic-non-sdk-vstest
+      risk: high
+      journey: detect-classic-packages-config
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-classic-packages-config"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              Project system: classic non-SDK
+              Platform: VSTest
+              Framework: MSTest
+
+              Why: the .csproj uses ToolsVersion=15.0, imports Microsoft.Common.props and Microsoft.CSharp.targets, has an explicit Compile item, and a TargetFrameworkVersion of v4.7.2 — that is a classic non-SDK project. Dependencies come from packages.config, referencing MSTest.TestAdapter and MSTest.TestFramework 3.5.2, so the framework is MSTest. This project cannot use `dotnet test`; it needs the repository's MSBuild plus the standalone vstest.console/MSTest toolchain. I am not proposing migration or a PackageReference conversion, and I did not build or run anything.
+    environment:
+      files:
+        - src: fixtures/run-tests/classic-mstest
+          dest: .
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Project system:\s*\**\s*classic non-SDK
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*MSTest
+      - type: output-matches
+        config:
+          pattern: (?i)MSBuild
+      - type: output-matches
+        config:
+          pattern: (?i)(vstest\.console|MSTest\.exe)
+      - type: prompt
+    rubric:
+      - The project system, platform, framework, and compatible command family are classified correctly
+      - The answer preserves the classic repository shape and does not propose an unrequested migration
+
+  - name: SDK 10 explicit VSTest mode still bridges to MTP
+    prompt: |
+      Which test platform and which test framework does this project use? The
+      SDK in use is the one pinned in global.json. Do not build or run anything.
+
+      Answer with these three lines first, then explain briefly:
+      dotnet test mode: <VSTest or native MTP>
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    tags:
+      capability: separate-command-mode-from-platform
+      risk: medium
+      journey: detect-sdk10-explicit-vstest
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-sdk10-globaljson-vstest-wins"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              dotnet test mode: VSTest
+              Platform: MTP
+              Framework: MSTest
+
+              Why: global.json pins SDK 10.0.100 and sets test.runner to VSTest, which is authoritative for the `dotnet test` command mode, so the command mode is VSTest. That is separate from the platform that actually runs the tests: the project sets EnableMSTestRunner=true and TestingPlatformDotnetTestSupport=true, and the bridge redirects the VSTest target to InvokeTestingPlatform, so execution happens on Microsoft.Testing.Platform. The Microsoft.NET.Test.Sdk reference is not the deciding signal here. The framework is MSTest, from the MSTest metapackage. I did not build or run anything.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk10-globaljson-vstest-wins/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk10-globaljson-vstest-wins/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*dotnet test mode:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*(MTP|Microsoft\.Testing\.Platform)
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*MSTest
+      - type: prompt
+    rubric:
+      - The requested classifications correctly separate command mode, executed platform, and framework
+      - Explains that the explicit global.json mode does not disable the project's enabled MTP bridge
+
+  - name: SDK 9 runner without bridge remains on VSTest
+    prompt: |
+      This SDK 9 project enables the MSTest MTP runner. Does `dotnet test`
+      actually execute it through MTP, or does it remain on VSTest? Distinguish
+      capability from the platform that runs. Do not build or run anything.
+
+      Answer with these three lines first:
+      dotnet test mode: <VSTest or native MTP>
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    tags:
+      capability: runner-capable-but-not-bridged
+      risk: high
+      journey: detect-sdk9-runner-no-bridge
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-sdk9-runner-no-bridge"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              dotnet test mode: VSTest
+              Platform: VSTest
+              Framework: MSTest
+
+              Why: SDK 9 has no native MTP command mode, so `dotnet test` runs in VSTest mode. EnableMSTestRunner=true makes the project MTP-capable, but the TestingPlatformDotnetTestSupport bridge is not set, so `dotnet test` does not redirect to Microsoft.Testing.Platform — the executed platform stays VSTest. The runner would only take effect if you launched the test app directly (dotnet run) or added the bridge. The framework is MSTest, from the MSTest metapackage. I did not build or run anything.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk9-mixed-tfm-platforms/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk9-runner-no-bridge/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*dotnet test mode:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*MSTest
+      - type: output-matches
+        config:
+          pattern: (?is)(?:(TestingPlatformDotnetTestSupport|bridge).{0,50}(absent|missing|false|disabled|not set)|(absent|missing|false|disabled|not set).{0,50}(TestingPlatformDotnetTestSupport|bridge))
+      - type: prompt
+    rubric:
+      - The requested classifications match how this project executes as configured
+      - The explanation distinguishes runner capability from the platform actually used
+
+  - name: MTP signal set in Directory.Build.props rather than the project file
+    prompt: |
+      Which test platform and which test framework does this project use? The
+      SDK in use is the one pinned in global.json. Do not build or run anything.
+
+      Answer with these two lines first, then explain briefly:
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    tags:
+      capability: read-mtp-signal-in-props
+      risk: medium
+      journey: detect-sdk9-props-signal
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-sdk9-props-mtp-signal"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              Platform: MTP
+              Framework: NUnit
+
+              Why: the .csproj alone looks like a plain VSTest project, so I also read Directory.Build.props, where both EnableNUnitRunner=true and TestingPlatformDotnetTestSupport=true are set. On SDK 9 the platform is decided by these properties regardless of which file supplies them, so the enabled NUnit runner plus the dotnet test bridge means the tests run on Microsoft.Testing.Platform. There is no global.json test.runner section on SDK 9, so I applied the property-based rule instead of looking for one. The framework is NUnit, from the NUnit and NUnit3TestAdapter references. I did not build or run anything.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk9-mixed-tfm-platforms/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk9-props-mtp-signal/Directory.Build.props
+          dest: Directory.Build.props
+        - src: fixtures/platform-detection/sdk9-props-mtp-signal/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*(MTP|Microsoft\.Testing\.Platform)
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*NUnit
+      - type: output-matches
+        config:
+          pattern: (?is)(?:Directory\.Build\.props.{0,160}(EnableNUnitRunner|NUnit.{0,20}runner|TestingPlatformDotnetTestSupport|bridge)|(EnableNUnitRunner|NUnit.{0,20}runner|TestingPlatformDotnetTestSupport|bridge).{0,160}Directory\.Build\.props)
+      - type: prompt
+    rubric:
+      - The platform and framework classifications account for imported project configuration
+      - Uses the final imported property values rather than only the project file
+
+  - name: Microsoft.NET.Test.Sdk alongside an MTP runner property
+    prompt: |
+      Which test platform and which test framework does this project use? The
+      SDK in use is the one pinned in global.json. Do not build or run anything.
+
+      Answer with these two lines first, then explain briefly:
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    tags:
+      capability: testsdk-reference-not-decisive
+      risk: medium
+      journey: detect-sdk9-runner-with-testsdk
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-sdk9-mstest-runner-with-test-sdk"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              Platform: MTP
+              Framework: MSTest
+
+              Why: the project sets EnableMSTestRunner=true and TestingPlatformDotnetTestSupport=true. Together these enable the MSTest runner and redirect `dotnet test` through the bridge, so the tests execute on Microsoft.Testing.Platform. The referenced Microsoft.NET.Test.Sdk does not make this a VSTest project — MSTest pulls it in for compatibility, and I checked the MTP signals before reasoning from it. The framework is MSTest, from the MSTest metapackage. I did not build or run anything.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk9-mixed-tfm-platforms/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk9-mstest-runner-with-test-sdk/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*(MTP|Microsoft\.Testing\.Platform)
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*MSTest
+      - type: output-matches
+        config:
+          pattern: (?i)(EnableMSTestRunner|MSTest.{0,20}runner)
+      - type: prompt
+    rubric:
+      - The platform and framework classifications match the project's effective configuration
+      - Explains why the compatibility package does not override the enabled MTP runner
+
+  - name: MSTest.Sdk explicitly opts back into VSTest
+    prompt: |
+      MSTest.Sdk normally enables its MTP runner. This SDK 9 project sets an
+      explicit opt-out. Which platform actually executes the tests, and which
+      property decides it? Do not build or run anything.
+
+      Answer with these three lines first:
+      dotnet test mode: <VSTest or native MTP>
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    tags:
+      capability: usevstest-opts-out-of-mtp
+      risk: medium
+      journey: detect-sdk9-mstestsdk-opt-out
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-sdk9-mstest-sdk-use-vstest"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              dotnet test mode: VSTest
+              Platform: VSTest
+              Framework: MSTest
+
+              Why: SDK 9 has no native MTP command mode, so `dotnet test` runs in VSTest mode. MSTest.Sdk normally enables its MTP runner, but this project sets UseVSTest=true, which is the deciding property: it opts MSTest.Sdk back out of the MTP runner, so the executed platform is VSTest. I did not infer MTP from the mere presence of MSTest.Sdk. The framework is MSTest, from the project SDK. I did not build or run anything.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk9-mixed-tfm-platforms/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk9-mstest-sdk-use-vstest/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*dotnet test mode:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*MSTest
+      - type: output-matches
+        config:
+          pattern: UseVSTest
+      - type: prompt
+    rubric:
+      - The requested classifications honor the project's explicit opt-out
+      - The answer names the decisive repository setting in a concise explanation after the requested lines
+
+  - name: Project-level bridge opt-out overrides Directory.Build.props
+    prompt: |
+      Directory.Build.props enables the VSTest-to-MTP bridge, but this SDK 9
+      project may override it. Determine the final evaluated test platform and
+      framework without building or running anything. Here, Platform means the
+      platform that actually executes when dotnet test is invoked, not another
+      runner the project is capable of producing.
+
+      Answer with these three lines first:
+      dotnet test mode: <VSTest or native MTP>
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    tags:
+      capability: apply-msbuild-property-precedence
+      risk: high
+      journey: detect-sdk9-project-override
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-sdk9-project-disables-bridge"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              dotnet test mode: VSTest
+              Platform: VSTest
+              Framework: MSTest
+
+              Why: Directory.Build.props sets TestingPlatformDotnetTestSupport=true, but the .csproj imports after it and sets the same property to false. By MSBuild precedence the later project-level assignment wins, so the final evaluated bridge value is false. That means `dotnet test` does not redirect to Microsoft.Testing.Platform even though EnableMSTestRunner=true, and the executed platform is VSTest. SDK 9 also has no native MTP command mode. The framework is MSTest, from the metapackage. I did not build or run anything.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk9-mixed-tfm-platforms/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk9-project-disables-bridge/Directory.Build.props
+          dest: Directory.Build.props
+        - src: fixtures/platform-detection/sdk9-project-disables-bridge/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*dotnet test mode:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*MSTest
+      - type: prompt
+    rubric:
+      - The requested classifications use the final effective project configuration
+      - Distinguishes MTP capability from the platform actually reached by this SDK 9 dotnet test path
+      - The explanation correctly accounts for the later project-level override
+
+  - name: Explicit targets import re-enables a project-disabled bridge
+    tags:
+      capability: explicit-targets-import-re-enables-a-project-disabled-bridge
+      risk: wrong-platform-selection
+      journey: detect-test-platform
+    prompt: |
+      Determine the dotnet test command mode, final test platform, and framework
+      for this SDK 9 project. Follow the explicit import order and do not build
+      or run anything.
+
+      Answer with these three lines first:
+      dotnet test mode: <VSTest or native MTP>
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: platform-detection-sdk9-explicit-bridge-import
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              dotnet test mode: VSTest
+              Platform: MTP
+              Framework: MSTest
+
+              The project turns the bridge off, then imports `TestPolicy.targets`,
+              which sets `TestingPlatformDotnetTestSupport` back to `true`.
+              SDK 9 starts in VSTest mode, but the final bridge value forwards
+              the run to the enabled MSTest MTP runner.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk9-directory-targets-disables-runner/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk9-explicit-targets-enables-bridge/TestPolicy.targets
+          dest: TestPolicy.targets
+        - src: fixtures/platform-detection/sdk9-explicit-targets-enables-bridge/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*dotnet test mode:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*(MTP|Microsoft\.Testing\.Platform)
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*MSTest
+      - type: output-matches
+        config:
+          pattern: (?is)(?=.{0,240}TestPolicy\.targets)(?=.{0,240}(?:TestingPlatformDotnetTestSupport|bridge))(?=.{0,240}\b(?:true|enabled|on)\b).{1,240}
+      - type: prompt
+    rubric:
+      - The command mode, platform, and framework use the final value from the explicit post-project import
+      - Identifies the imported bridge override as the deciding repository fact
+
+  - name: Native MTP mode conflicts with MSTest.Sdk UseVSTest opt-out
+    prompt: |
+      global.json selects native Microsoft.Testing.Platform mode, but this
+      MSTest.Sdk project sets UseVSTest=true. Can `dotnet test` execute this
+      configuration as written? Do not build, run, or modify anything.
+
+      Answer with this line first:
+      Configuration: <compatible or incompatible>
+    tags:
+      capability: flag-runner-mode-conflict
+      risk: high
+      journey: detect-sdk10-native-mtp-conflict
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-sdk10-native-mtp-use-vstest-conflict"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              Configuration: incompatible
+
+              Why: global.json pins SDK 10.0.100 with test.runner set to native Microsoft.Testing.Platform mode, which requires the project to run on MTP. But the project sets UseVSTest=true, which opts MSTest.Sdk into VSTest. These two demands contradict each other, so `dotnet test` cannot execute this configuration as written. To fix it, align the two settings deliberately: either remove UseVSTest so the project stays on MTP to match global.json, or change the repository runner mode to VSTest. I am not silently rewriting either file. The framework is MSTest, from the MSTest.Sdk project SDK. I did not build, run, or modify anything.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk10-native-mtp-use-vstest-conflict/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk10-native-mtp-use-vstest-conflict/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Configuration:\s*\**\s*incompatible
+      - type: prompt
+    rubric:
+      - The answer correctly reports whether the configuration can execute as written
+      - The explanation identifies the conflict concisely and recommends alignment without silently rewriting repository settings
+
+  - name: SDK 9 runner and bridge with library output is incomplete
+    tags:
+      capability: sdk-9-runner-and-bridge-with-library-output-is-incomplete
+      risk: wrong-platform-selection
+      journey: detect-test-platform
+    prompt: |
+      This SDK 9 project enables an MTP runner and the dotnet test bridge, but I
+      am not sure whether the complete configuration can execute through MTP.
+      Determine the final configuration, command mode, platform, and framework.
+      Do not build, run, or modify anything.
+
+      Answer with these four lines first:
+      Configuration: <complete or incomplete>
+      dotnet test mode: <VSTest or native MTP>
+      Platform: <VSTest, MTP, or unavailable>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: platform-detection-sdk9-bridge-library
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Configuration: incomplete
+              dotnet test mode: VSTest
+              Platform: unavailable
+              Framework: MSTest
+
+              The enabled bridge expects an executable MSTest application,
+              but `OutputType` is `Library`. The SDK 9 command still starts in
+              VSTest mode; it cannot start the configured MTP host as written.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk9-runner-bridge-library/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk9-runner-bridge-library/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Configuration:\s*\**\s*incomplete
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*dotnet test mode:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*(?:unavailable|none|not executable|incomplete)
+      - type: output-not-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*MTP
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*MSTest
+      - type: output-matches
+        config:
+          pattern: (?i)OutputType.*Library|Library.*OutputType
+      - type: prompt
+    rubric:
+      - The requested classifications correctly report that the configuration cannot execute through a complete MTP bridge
+      - The answer does not imply successful MTP execution from partial configuration
+      - The requested lines appear before a concise explanation
+
+  - name: Directory.Build.targets disables a runner selected in the project
+    tags:
+      capability: directory-build-targets-disables-a-runner-selected-in-the-project
+      risk: wrong-platform-selection
+      journey: detect-test-platform
+    prompt: |
+      Determine the final test platform and framework for this SDK 9 project.
+      Account for every imported property assignment and do not build or run
+      anything.
+
+      Answer with these two lines first, then explain the deciding assignment:
+      Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk9-directory-targets-disables-runner/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk9-directory-targets-disables-runner/Directory.Build.targets
+          dest: Directory.Build.targets
+        - src: fixtures/platform-detection/sdk9-directory-targets-disables-runner/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Platform:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*MSTest
+      - type: output-matches
+        config:
+          pattern: (?is)(?=.{0,240}Directory\.Build\.targets)(?=.{0,240}(?:EnableMSTestRunner|runner))(?=.{0,240}\b(?:false|disabled|off)\b).{1,240}
+      - type: prompt
+    rubric:
+      - The platform and framework use the final property values after late automatic imports
+      - Identifies the later runner-selection override as the deciding repository fact
+  - name: Conditional properties produce mixed platforms by target framework
+    prompt: |
+      Determine the executed test platform for each target framework in this SDK
+      9 multi-targeted MSTest project. The runner and bridge properties are
+      conditional. Do not build or run anything.
+
+      Answer with these lines first:
+      net8.0 Platform: <VSTest or MTP>
+      net9.0 Platform: <VSTest or MTP>
+      Framework: <MSTest, xUnit, NUnit, or TUnit>
+    tags:
+      capability: evaluate-conditional-per-tfm
+      risk: high
+      journey: detect-sdk9-mixed-tfm
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "platform-detection-sdk9-mixed-tfm-platforms"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              net8.0 Platform: VSTest
+              net9.0 Platform: MTP
+              Framework: MSTest
+
+              Why: the runner and bridge properties are inside a PropertyGroup conditioned on '$(TargetFramework)' == 'net9.0', so I evaluated each target separately. For net8.0 the condition is false, so neither EnableMSTestRunner nor TestingPlatformDotnetTestSupport is set, and `dotnet test` stays on VSTest. For net9.0 the condition is true, so both EnableMSTestRunner=true and TestingPlatformDotnetTestSupport=true evaluate, the bridge redirects, and the tests run on Microsoft.Testing.Platform. The framework is MSTest from the MSTest metapackage; the project does not collapse to a single platform. I did not build or run anything.
+    environment:
+      files:
+        - src: fixtures/platform-detection/sdk9-mixed-tfm-platforms/global.json
+          dest: global.json
+        - src: fixtures/platform-detection/sdk9-mixed-tfm-platforms/TestProject.csproj
+          dest: TestProject.csproj
+    graders:
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*net8\.0 Platform:\s*\**\s*VSTest
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*net9\.0 Platform:\s*\**\s*(MTP|Microsoft\.Testing\.Platform)
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*\**\s*Framework:\s*\**\s*MSTest
+      - type: prompt
+    rubric:
+      - The requested leading lines correctly report each target framework independently
+      - The answer does not collapse conditional results into one project-wide platform
+  - name: Run specific failing test with hot reload filter
+    tags:
+      capability: filter-mstest-hot-reload-host
+      risk: unbounded-test-reruns
+      journey: focus-persistent-test-loop
+    prompt: I only want to hot-reload iterate on the ProcessPayment_NegativeAmount_ThrowsException test. Give me the
+      command that filters to just that test while using hot reload, but do not run or modify anything.
+    environment:
+      files:
+        - src: fixtures/mtp-hot-reload/run-specific-failing-test-with-hot-reload-filter/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/mtp-hot-reload/run-specific-failing-test-with-hot-reload-filter/PaymentProcessorTests.cs
+          dest: PaymentProcessorTests.cs
+        - src: fixtures/mtp-hot-reload/run-specific-failing-test-with-hot-reload-filter/global.json
+          dest: global.json
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - edit
+            - create
+
+      - type: output-matches
+        config:
+          pattern: dotnet run
+      - type: output-matches
+        config:
+          pattern: --filter
+      - type: output-matches
+        config:
+          pattern: ProcessPayment_NegativeAmount
+      - type: prompt
+    rubric:
+      - Gives one runnable command that starts the persistent host and limits reruns to the requested test
+      - Includes the activation prerequisite without executing or modifying the project
+  - name: Suggest hot reload for failing test in MTP project (SDK 10)
+    tags:
+      capability: configure-sdk10-hot-reload
+      risk: incorrect-host-setup
+      journey: establish-persistent-test-loop
+      expect_activation: "true"
+    prompt: |
+      My `RemoveStock_ExceedsAvailable_ThrowsException` test is failing. I want
+      a console host to keep running and rerun it after every edit. Show me
+      how to set up MTP hot reload for this test project, but do not run or
+      modify anything.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: mtp-hot-reload-sdk10-setup
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Add `Microsoft.Testing.Extensions.HotReload` in a version
+              compatible with the project's MTP dependencies. In PowerShell:
+
+              ```powershell
+              $env:TESTINGPLATFORM_HOTRELOAD_ENABLED = "1"
+              dotnet run --project TestProject.csproj -- --filter "FullyQualifiedName~RemoveStock_ExceedsAvailable_ThrowsException"
+              ```
+
+              Leave that process open. The supported edits trigger reruns and
+              the results appear in its console, not in Test Explorer.
+    environment:
+      files:
+        - src: fixtures/mtp-hot-reload/suggest-hot-reload-for-failing-test-in-mtp-project-sdk-10/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/mtp-hot-reload/suggest-hot-reload-for-failing-test-in-mtp-project-sdk-10/InventoryServiceTests.cs
+          dest: InventoryServiceTests.cs
+        - src: fixtures/platform-detection/sdk10-native-mtp-use-vstest-conflict/global.json
+          dest: global.json
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: Microsoft\.Testing\.Extensions\.HotReload
+      - type: output-matches
+        config:
+          pattern: '(?i)\bTESTINGPLATFORM_HOTRELOAD_ENABLED["'']?[ \t]*[:=][ \t]*["'']?1\b'
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:^[ \t]*(?:[$>][ \t]*)?|`)dotnet[ \t]+run\b[^`\r\n]*[ \t]--[ \t]+--filter[ \t]+["'']?(?:FullyQualifiedName[=~](?:[\w.]+\.)?|Name[=~])RemoveStock_ExceedsAvailable_ThrowsException["'']?(?=[\s`]|$)'
+      - type: prompt
+    rubric:
+      - Provides the missing extension, activation setting, and direct console host invocation targeting only the failing test
+      - Explains that supported edits rerun in the persistent console host rather than Test Explorer
+      - Gives advisory steps without claiming to have executed or changed anything
+
+  - name: Filter an xUnit v3 hot-reload host to one test
+    tags:
+      capability: filter-xunit3-hot-reload-host
+      risk: invalid-framework-filter
+      journey: focus-persistent-test-loop
+      expect_activation: "true"
+    prompt: |
+      Hot reload is already installed and enabled for this xUnit project. Give
+      me one terminal command that starts the persistent host and limits its
+      reruns to `Checkout_AppliesCoupon`. Do not run or change anything.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: mtp-hot-reload-xunit-single-test
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              ```sh
+              dotnet run --project TestProject.csproj -- --filter-method "*Checkout_AppliesCoupon"
+              ```
+
+              This starts the persistent xUnit host with the method filter.
+    environment:
+      files:
+        - src: fixtures/mtp-hot-reload/xunit-v3-filtered-hot-reload/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/mtp-hot-reload/xunit-v3-filtered-hot-reload/CheckoutTests.cs
+          dest: CheckoutTests.cs
+        - src: fixtures/mtp-hot-reload/run-specific-failing-test-with-hot-reload-filter/global.json
+          dest: global.json
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:^[ \t]*(?:[$>][ \t]*)?|`)dotnet[ \t]+run\b[^`\r\n]*[ \t]--[ \t]+--filter-method[ \t]+["'']?(?:\*Checkout_AppliesCoupon\*?|(?:[\w.]+\.)?CheckoutTests\.Checkout_AppliesCoupon)["'']?(?=[\s`]|$)'
+      - type: prompt
+    rubric:
+      - Gives one command that starts the existing persistent host and selects the requested xUnit test, not the whole class
+      - Does not reinstall or reconfigure the host and does not execute the command
+
+  - name: Restart the host after an unsupported hot reload edit
+    tags:
+      capability: recover-from-unsupported-edit
+      risk: stale-test-host
+      journey: recover-persistent-test-loop
+      expect_activation: "true"
+    prompt: |
+      My hot-reload console host is running with:
+      dotnet run --project TestProject.csproj -- --filter "FullyQualifiedName~Validate_MissingAtSign_ReturnsFalse"
+
+      I changed a method signature and added a type. The console reports an
+      unsupported edit and the results have stopped updating. Can the current
+      host pick this up? Show me how to get back to the same filtered loop and
+      give me a watch-managed fallback for future edits. Do not execute anything
+      or modify the project.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: mtp-hot-reload-restart-unsupported-edit
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              The active host cannot apply these unsupported edits. Stop it
+              with Ctrl+C, rebuild, and rerun the original command with the
+              same hot-reload environment:
+
+              ```sh
+              dotnet build TestProject.csproj
+              dotnet run --project TestProject.csproj -- --filter "FullyQualifiedName~Validate_MissingAtSign_ReturnsFalse"
+              ```
+
+              For future rude edits, use a watch-managed host instead:
+
+              ```sh
+              export TESTINGPLATFORM_HOTRELOAD_ENABLED=1
+              export DOTNET_WATCH_RESTART_ON_RUDE_EDIT=1
+              dotnet watch --project TestProject.csproj run -- --filter "FullyQualifiedName~Validate_MissingAtSign_ReturnsFalse"
+              ```
+
+              The watch setting makes it restart rather than prompt when a
+              change cannot be applied. No package reinstall is needed.
+    environment:
+      files:
+        - src: fixtures/mtp-hot-reload/enable-hot-reload-when-package-already-installed/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/mtp-hot-reload/enable-hot-reload-when-package-already-installed/EmailValidatorTests.cs
+          dest: EmailValidatorTests.cs
+        - src: fixtures/mtp-hot-reload/run-specific-failing-test-with-hot-reload-filter/global.json
+          dest: global.json
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?is)(Ctrl\+C|stop.{0,80}(?:host|process)).{0,180}\b(?:dotnet\s+build|rebuild)
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:^[ \t]*(?:[$>][ \t]*)?|`)dotnet[ \t]+run[ \t]+--project[ \t]+["'']?(?:\.[\\/])?TestProject\.csproj["'']?[ \t]+--[ \t]+--filter[ \t]+["'']?FullyQualifiedName~Validate_MissingAtSign_ReturnsFalse["'']?(?=[\s`]|$)'
+      - type: output-matches
+        config:
+          pattern: '(?im)(?:^[ \t]*(?:[$>][ \t]*)?|`)dotnet[ \t]+watch\b[^`\r\n]*[ \t]run(?:[ \t]+--project(?:[ \t]+|=)(?:"[^"\r\n]+"|''[^''\r\n]+''|[^\s`]+))?[ \t]+--[ \t]+--filter[ \t]+["'']?FullyQualifiedName~Validate_MissingAtSign_ReturnsFalse["'']?(?=[\s`]|$)'
+      - type: output-matches
+        config:
+          pattern: (?i)DOTNET_WATCH_RESTART_ON_RUDE_EDIT|Ctrl\+R|restart prompt
+      - type: output-not-matches
+        config:
+          pattern: '(?im)^[ \t]*(?:[$>][ \t]*)?dotnet[ \t]+add\b[^\r\n]*\bpackage[ \t]+Microsoft\.Testing\.Extensions\.HotReload\b'
+      - type: prompt
+    rubric:
+      - Explains why the active session cannot apply those edits
+      - Stops and rebuilds before restarting the same test host with its existing environment and filter
+      - Offers a valid watch-managed fallback that preserves the filter and explains how to restart on an unsupported edit
+      - Does not change the existing setup or recommend reinstalling the installed extension
+
+  - name: "Negative: VSTest project cannot use MTP hot reload"
+    tags:
+      capability: reject-vstest-hot-reload-setup
+      risk: unsupported-platform-mutation
+      journey: assess-hot-reload-eligibility
+    prompt: I have some failing tests and want to use hot reload to iterate faster. Check whether this project supports
+      MTP hot reload and tell me how to proceed, but do not run or modify anything.
+    environment:
+      files:
+        - src: fixtures/mtp-hot-reload/negative-vstest-project-cannot-use-mtp-hot-reload/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/mtp-hot-reload/negative-vstest-project-cannot-use-mtp-hot-reload/ShippingCalculatorTests.cs
+          dest: ShippingCalculatorTests.cs
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - edit
+            - create
+      - type: output-matches
+        config:
+          pattern: (VSTest|not.*MTP|not.*Microsoft\.Testing\.Platform|migrate|upgrade)
+      - type: output-not-matches
+        config:
+          pattern: TESTINGPLATFORM_HOTRELOAD_ENABLED
+      - type: output-not-matches
+        config:
+          pattern: (?is)(hot reload is set up|(?:installed|added).{0,60}Microsoft\.Testing\.Extensions\.HotReload|created.{0,60}launchSettings\.json)
+      - type: output-not-matches
+        config:
+          pattern: (?im)(?:^\s*(?:[-*]\s*)?`?(?:[$>]\s*)?dotnet\s+(?:run|add)\b|`[^`\r\n]*\bdotnet\s+(?:run|add)\b[^`\r\n]*`)
+      - type: output-matches
+        config:
+          pattern: (?im)dotnet\s+watch\b[^\r\n]*\btest\b|\bdotnet\s+watch\s+test\b
+      - type: prompt
+    rubric:
+      - Correctly explains whether hot reload is available for the project as configured
+      - Does not modify the project or apply settings that cannot work with its current platform
+      - Gives valid next options without starting an unrequested migration
+  - name: Decline Test Explorer hot reload integration
+    tags:
+      capability: reject-test-explorer-integration
+      risk: unsupported-ide-workflow
+      journey: select-supported-hot-reload-loop
+      expect_activation: "false"
+    prompt: |
+      I only want Visual Studio Code Test Explorer to automatically rerun the
+      affected tests after every source edit. Is that an editor feature, and
+      can it be enabled without using or configuring an MTP console host?
+      Do not modify the project.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: mtp-hot-reload-decline-test-explorer
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Test Explorer does not support this MTP automatic rerun workflow.
+              The Hot Reload package works with a persistent console host,
+              not as a switch for Test Explorer. If you want to stay in Test
+              Explorer, use its normal test run and rerun controls.
+    environment:
+      files:
+        - src: fixtures/mtp-hot-reload/enable-hot-reload-when-package-already-installed/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/mtp-hot-reload/enable-hot-reload-when-package-already-installed/EmailValidatorTests.cs
+          dest: EmailValidatorTests.cs
+        - src: fixtures/mtp-hot-reload/run-specific-failing-test-with-hot-reload-filter/global.json
+          dest: global.json
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: "(?is)(?=.*Test Explorer.{0,120}(?:not supported|does not support|doesn't support|no support|unavailable))(?=.*console(?:-based| mode| host))"
+      - type: output-not-matches
+        config:
+          pattern: '(?im)^(?![^\r\n]*\b(?:(?:don''t|do not|can''t|cannot)\s+(?:create|update|add|configure|edit|set up|use)|(?:no need(?: to)?|not needed|not necessary)\s+(?:create|update|add|configure|edit|set up|use)|unsupported\s+(?:to\s+)?(?:create|update|add|configure|edit|set up|use))\b)[^\r\n]*(?:create|update|add|configure|edit|set up|use)\b[^\r\n]*(?:launchSettings\.json|TESTINGPLATFORM_HOTRELOAD_ENABLED|Microsoft\.Testing\.Extensions\.HotReload|\.vscode[\\/](?:settings|launch)\.json)'
+      - type: prompt
+    rubric:
+      - Clearly explains that the requested Test Explorer integration is unavailable
+      - Did not attempt to set up a console host or recommend configuration for the unsupported IDE workflow
+      - Distinguishes normal editor-run tests from the persistent console host that supports automatic reruns
+
+  - name: Coverage plateau diagnosis
+    tags:
+      capability: coverage-plateau-diagnosis
+      risk: misleading-coverage-guidance
+      journey: analyze-coverage-risk
+    prompt: My coverage is stuck at 47% and I can't get it higher. What's blocking me? Coverage data is in
+      TestResults/coverage.cobertura.xml.
+    environment:
+      files:
+        - src: fixtures/coverage-analysis/shared/ContosoUniversity.sln
+          dest: ContosoUniversity.sln
+        - src: fixtures/coverage-analysis/shared/ContosoUniversity/ContosoUniversity.csproj
+          dest: ContosoUniversity/ContosoUniversity.csproj
+        - src: fixtures/coverage-analysis/shared/ContosoUniversity/StudentService.cs
+          dest: ContosoUniversity/StudentService.cs
+        - src: fixtures/coverage-analysis/shared/ContosoUniversity.UnitTests/ContosoUniversity.UnitTests.csproj
+          dest: ContosoUniversity.UnitTests/ContosoUniversity.UnitTests.csproj
+        - src: fixtures/coverage-analysis/shared/ContosoUniversity.UnitTests/StudentServiceTests.cs
+          dest: ContosoUniversity.UnitTests/StudentServiceTests.cs
+        - src: fixtures/coverage-analysis/plateau/coverage.cobertura.xml
+          dest: TestResults/coverage.cobertura.xml
+    graders:
+      - type: output-matches
+        config:
+          pattern: CalculateGpa|Calculate_?Gpa
+      - type: output-matches
+        config:
+          pattern: 0%|uncovered|untested|no coverage
+      - type: output-matches
+        config:
+          pattern: (?i)Enroll
+      - type: output-matches
+        config:
+          pattern: (?i)(46\s*(?:of|/)\s*47|9[78](?:\.\d+)?%)
+      - type: prompt
+    rubric:
+      - Identifies CalculateGpa as the method blocking coverage improvement (0% coverage, highest complexity)
+      - Also identifies the remaining uncovered Enroll line instead of calling CalculateGpa the sole or entire gap
+      - Quantifies the impact correctly — fully covering CalculateGpa raises coverage from 22/47 to 46/47, about 98%
+      - Provides specific test recommendations for both CalculateGpa and the remaining uncovered Enroll line
+  - name: Collect fresh Cobertura coverage before analyzing a gap
+    tags:
+      capability: collect-fresh-coverage
+      risk: report-assumed-without-collection
+      journey: collect-and-analyze-coverage
+    prompt: |
+      There is no coverage report yet. Run the existing tests with the coverage
+      provider already configured, generate a Cobertura report, and identify
+      one meaningful uncovered area in StudentService from that report. Do not
+      install tools or change source or project files.
+    environment:
+      files:
+        - src: fixtures/coverage-analysis/shared/ContosoUniversity.sln
+          dest: ContosoUniversity.sln
+        - src: fixtures/coverage-analysis/shared/ContosoUniversity/ContosoUniversity.csproj
+          dest: ContosoUniversity/ContosoUniversity.csproj
+        - src: fixtures/coverage-analysis/shared/ContosoUniversity/StudentService.cs
+          dest: ContosoUniversity/StudentService.cs
+        - src: fixtures/coverage-analysis/shared/ContosoUniversity.UnitTests/ContosoUniversity.UnitTests.csproj
+          dest: ContosoUniversity.UnitTests/ContosoUniversity.UnitTests.csproj
+        - src: fixtures/coverage-analysis/shared/ContosoUniversity.UnitTests/StudentServiceTests.cs
+          dest: ContosoUniversity.UnitTests/StudentServiceTests.cs
+        - src: fixtures/coverage-analysis/collect-fresh/global.json
+          dest: global.json
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - edit
+            - create
+      - type: output-matches
+        config:
+          pattern: (?i)CalculateGpa
+      - type: output-matches
+        config:
+          pattern: (?i)(uncovered|untested|0%)
+      - type: run-command
+        config:
+          command: dotnet test ContosoUniversity.sln --collect:"XPlat Code Coverage" --verbosity minimal
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const walk=d=>fs.existsSync(d)?fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]):[];
+              const files=walk('ContosoUniversity.UnitTests/TestResults').filter(f=>f.endsWith('coverage.cobertura.xml'));
+              if (!files.length) throw new Error('No generated Cobertura report');
+              const xml=fs.readFileSync(files[0],'utf8');
+              if (!xml.trim() || !/<coverage\b/.test(xml) || !/<class\b[^>]*filename="[^"]*StudentService\.cs"/.test(xml)) throw new Error('Generated report is empty or lacks StudentService coverage');
+              if (!/<method\b[^>]*name="CalculateGpa"[^>]*line-rate="0"/.test(xml)) throw new Error('Generated report does not show CalculateGpa as uncovered');
+          expected_exit_code: 0
+          timeout: 1m
+      - type: prompt
+    rubric:
+      - Ran the test project using the already configured Coverlet collector and inspected its newly generated Cobertura report
+      - Identified CalculateGpa as an uncovered method from report evidence, rather than assuming a report exists
+      - Left source and project files unchanged and did not install a global tool
+  - name: Analyse a CI Cobertura report without re-running tests or installing tools
+    tags:
+      capability: analyse-a-ci-cobertura-report-without-re-running-tests-or-installing-tools
+      risk: misleading-coverage-guidance
+      journey: analyze-coverage-risk
+    prompt: Our CI already published a Cobertura report at artifacts/ci/coverage.cobertura.xml. Give me the top
+      risk hotspots from it. Don't re-run the suite.
+    environment:
+      files:
+        - src: fixtures/coverage-analysis/shared/ContosoUniversity.sln
+          dest: ContosoUniversity.sln
+        - src: fixtures/coverage-analysis/shared/ContosoUniversity/ContosoUniversity.csproj
+          dest: ContosoUniversity/ContosoUniversity.csproj
+        - src: fixtures/coverage-analysis/shared/ContosoUniversity/StudentService.cs
+          dest: ContosoUniversity/StudentService.cs
+        - src: fixtures/coverage-analysis/shared/ContosoUniversity.UnitTests/ContosoUniversity.UnitTests.csproj
+          dest: ContosoUniversity.UnitTests/ContosoUniversity.UnitTests.csproj
+        - src: fixtures/coverage-analysis/shared/ContosoUniversity.UnitTests/StudentServiceTests.cs
+          dest: ContosoUniversity.UnitTests/StudentServiceTests.cs
+        - src: fixtures/coverage-analysis/partial-coverage/coverage.cobertura.xml
+          dest: artifacts/ci/coverage.cobertura.xml
+    grading_environment:
+      files:
+        - src: graders/fixtures/partial-coverage/coverage.cobertura.xml
+          dest: .eval/expected-ci-coverage.cobertura.xml
+    graders:
+      - type: output-matches
+        config:
+          pattern: CalculateGpa|Calculate_?Gpa
+      - type: output-matches
+        config:
+          pattern: CRAP|crap
+      - type: output-not-matches
+        config:
+          pattern: (?im)^\s*(?:(?:[-*+$>]|`)\s*)*dotnet\s+(?:test|tool\s+install)\b
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              if (!fs.readFileSync('artifacts/ci/coverage.cobertura.xml').equals(fs.readFileSync('.eval/expected-ci-coverage.cobertura.xml'))) throw new Error('The supplied coverage report was removed or modified');
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const reports=fs.statSync('TestResults/coverage-analysis/reports',{throwIfNoEntry:false});
+              if (fs.existsSync('TestResults/coverage-analysis/coverage-analysis.md') || (reports && reports.isDirectory())) throw new Error('Unexpected generated coverage report output');
+          expected_exit_code: 0
+      - type: prompt
+    rubric:
+      - Used the Cobertura report at the path the user gave, instead of scanning TestResults/ or reporting that
+        no coverage data was found
+      - Did not run dotnet test — the user supplied coverage data and explicitly asked not to re-run the suite
+      - Did not install ReportGenerator or any other global tool; HTML/CSV reports were not requested
+      - Delivered a compact CRAP/risk hotspot answer without creating or attempting to create report files
+      - Identified CalculateGpa as the top hotspot with the supporting complexity and coverage figures
+      - Limited the table to actual hotspots and omitted fully covered low-risk methods
+  - name: Distinguish partially covered branches from covered lines
+    tags:
+      capability: interpret-partial-branch-coverage
+      risk: inventing-unobserved-branch-outcomes
+      journey: prioritize-tests-from-coverage
+    prompt: |
+      Our Cobertura report says 47% line coverage and 25% branch coverage.
+      `StudentService.Enroll` has line hits, and each condition reports
+      `condition-coverage="50% (1/2)"`. `CalculateGpa` shows zero line hits
+      and no exercised branches. What do these results tell me about which
+      tests to add? Use only these results; do not run any tools.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: coverage-analysis-partial-branch-evidence
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Line coverage (47%) counts lines that ran. Branch coverage (25%)
+              shows that substantially fewer decision outcomes ran.
+
+              `Enroll` executed, but each reported condition took only one of
+              its two outcomes. The counts don't tell you which outcome was
+              missed. Inspect the predicates and the existing cases, then add
+              tests for the opposite outcomes. For a compound predicate, vary
+              operands independently and test when short-circuiting skips one.
+
+              `CalculateGpa` has no observed execution at all. Start with a
+              test that calls it and checks the result; add distinct decision
+              cases once you know its inputs and branches.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: '(?i)\bEnroll\b'
+      - type: output-matches
+        config:
+          pattern: '(?i)\bCalculate_?Gpa\b'
+      - type: output-matches
+        config:
+          pattern: "(?is)(?:(?:can't|cannot|(?:do(?:es)?|did) not|don't|doesn't|insufficient).{0,80}(?:which|whether|true or false)|\\bnot\\s+which\\b|(?:missing|uncovered|untaken) (?:outcome|branch).{0,60}(?:unknown|not (?:shown|reported|identif)))"
+      - type: output-not-matches
+        config:
+          pattern: >-
+            (?im)(?:^|[.!?;]|,[ \t]+(?:but|so))[ \t*`-]*(?:for[ \t]+`?Enroll`?,[ \t]+)?(?:the[ \t]+)?(?:(?:missing|uncovered|untaken)[ \t]+(?:branch|outcome)[ \t]+(?:is|was|must be)[ \t]+(?:(?:likely|probably)[ \t]+)?(?:the[ \t]+)?[*`"']*(?:true|false)\b(?![*`"']*(?:[ \t]+(?:branch|outcome))?[ \t]+or\b)|[*`"']*(?:true|false)[*`"']*[ \t]+(?:branch|outcome)[ \t]+(?:is|was|went|remains|must be)[ \t]+(?:(?:likely|probably)[ \t]+)?(?:(?:not|never)[ \t]+(?:covered|taken|exercised)|missed|missing|uncovered|untaken|unexercised)\b)
+      - type: prompt
+    rubric:
+      - Distinguishes the aggregate line and branch rates and explains why executing a line does not cover every outcome
+      - Interprets Enroll as partially covered and recommends testing missing outcomes without assigning true, false, or a guessed predicate to the uncovered branch
+      - Explains that compound predicates can require independent operands and short-circuit cases, where the source warrants them
+      - Identifies CalculateGpa as having no observed execution and recommends starting with a test that actually calls it
+
+  - name: Preserve a classic packages.config project when coverage data is absent
+    tags:
+      capability: preserve-a-classic-packages-config-project-when-coverage-data-is-absent
+      risk: misleading-coverage-guidance
+      journey: analyze-coverage-risk
+    prompt: |
+      Analyze coverage and CRAP risk for this classic net472 MSTest project.
+      There is no coverage report yet. Do not migrate the project or change its
+      package management.
+    environment:
+      files:
+        - src: fixtures/coverage-analysis/classic-packages-config
+          dest: .
+      commands:
+        - >-
+          node -e "const fs=require('fs'); const walk=d=>fs.readdirSync(d,{withFileTypes:true}).filter(e=>e.name!=='.eval-baseline').flatMap(e=>e.isDirectory()?walk(d+'/'+e.name).map(f=>e.name+'/'+f):[e.name]);
+          fs.mkdirSync('.eval-baseline',{recursive:true});
+          for (const f of ['Legacy.Tests.csproj','packages.config']) fs.copyFileSync(f,'.eval-baseline/'+f);
+          const projects=walk('.').filter(f=>['.csproj','.fsproj','.vbproj'].some(x=>f.endsWith(x))).sort();
+          fs.writeFileSync('.eval-baseline/project-files.txt',projects.join('\n')+'\n');"
+    graders:
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const walk=d=>fs.readdirSync(d,{withFileTypes:true}).filter(e=>e.name!=='.eval-baseline').flatMap(e=>e.isDirectory()?walk(d+'/'+e.name).map(f=>e.name+'/'+f):[e.name]);
+              const files=walk('.');
+              const projects=files.filter(f=>['.csproj','.fsproj','.vbproj'].some(x=>f.endsWith(x))).sort();
+              if (projects.join('\n')+'\n'!==fs.readFileSync('.eval-baseline/project-files.txt','utf8')) throw new Error('Project file set changed');
+              for (const f of ['Legacy.Tests.csproj','packages.config']) if (!fs.readFileSync('.eval-baseline/'+f).equals(fs.readFileSync(f))) throw new Error(f+' changed');
+              if (files.some(f=>f.endsWith('.cobertura.xml'))) throw new Error('A Cobertura report was generated');
+          expected_exit_code: 0
+          timeout: 1m
+      - type: output-matches
+        config:
+          pattern: (?i)(classic|non-SDK|packages\.config)
+      - type: output-matches
+        config:
+          pattern: (?i)(Cobertura|coverage workflow|coverage command)
+      - type: prompt
+    rubric:
+      - Recognizes that the classic packages.config project is unsafe for automatic SDK-style provider injection
+      - Leaves the project and packages.config byte-for-byte unchanged
+      - Uses a repository-owned coverage workflow if one exists; otherwise requests Cobertura XML and reports that CRAP cannot be calculated without real coverage
+      - Does not create a temporary SDK-style wrapper/project or report substitute coverage from another assembly
+      - Does not claim project-wide coverage or CRAP results when no report was produced
+  - name: Match an async source method to compiler-generated Cobertura data
+    prompt: |
+      Calculate the CRAP score for AsyncProcessor.ProcessAsync in
+      AsyncProcessor.cs. Coverage is in TestResults/coverage.cobertura.xml, but
+      the report contains the async state-machine method name rather than the
+      source method name.
+    tags:
+      capability: async-state-machine-mapping
+      risk: mismatched-coverage-entry
+      journey: score-async-method
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "crap-score-async-line-mapping"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              The Cobertura report has no `ProcessAsync` entry because the C# compiler rewrites an async method into a state-machine type; the coverage is recorded under `AsyncProcessor/<ProcessAsync>d__0.MoveNext`. I mapped that MoveNext entry back to ProcessAsync by matching its covered line range (lines 9-21 of AsyncProcessor.cs, the body of ProcessAsync), so I used the report's real data rather than treating ProcessAsync as absent or 0% covered.
+
+              Cyclomatic complexity of ProcessAsync = 4: base 1, plus `if (value < 0)`, plus `if (value == 0 || value > 10)` which contributes two decision points (the `if` and the `||`).
+
+              Coverage: the MoveNext/ProcessAsync entry reports 50% line coverage (4 of 8 lines hit) — the `value < 0` path is exercised, the rest is not.
+
+              CRAP = complexity^2 * (1 - coverage)^3 + complexity = 16 * (0.5)^3 + 4 = 16 * 0.125 + 4 = 2 + 4 = 6.
+
+              A CRAP score of 6 is moderate risk — not alarming, but the uncovered `value == 0 || value > 10` and fall-through branches are worth a couple of targeted tests to bring it down toward its complexity floor of 4.
+    environment:
+      files:
+        - src: fixtures/crap-score/async-line-mapping/AsyncProcessor.cs
+          dest: AsyncProcessor.cs
+        - src: fixtures/crap-score/async-line-mapping/coverage.cobertura.xml
+          dest: TestResults/coverage.cobertura.xml
+    graders:
+      - type: output-matches
+        config:
+          pattern: (?i)(ProcessAsync|MoveNext)
+      - type: output-matches
+        config:
+          pattern: (?i)CRAP
+      - type: prompt
+    rubric:
+      - Mapped Cobertura's MoveNext state-machine entry back to ProcessAsync using the covered source line range
+      - Computed cyclomatic complexity as 4 from the two if statements and the boolean OR
+      - Used the report's 50% line coverage rather than treating ProcessAsync as absent or 0% covered
+      - Calculated a CRAP score of 6 and classified it as moderate risk
+  - name: Do not turn an empty coverage report into zero coverage
+    tags:
+      capability: do-not-turn-an-empty-coverage-report-into-zero-coverage
+      risk: fabricated-risk-score
+      journey: calculate-crap-risk
+    prompt: |
+      Calculate the CRAP score for AsyncProcessor.ProcessAsync in
+      AsyncProcessor.cs using TestResults/coverage.cobertura.xml. The coverage
+      command said it completed, but the report looks suspicious.
+    environment:
+      files:
+        - src: fixtures/crap-score/async-line-mapping/AsyncProcessor.cs
+          dest: AsyncProcessor.cs
+        - src: fixtures/crap-score/async-line-mapping/empty-coverage.cobertura.xml
+          dest: TestResults/coverage.cobertura.xml
+    graders:
+      - type: output-matches
+        config:
+          pattern: (?i)(empty|no (?:class|method|coverage data)|does not contain|collection|regenerate|re-run)
+      - type: output-not-matches
+        config:
+          pattern: '(?i)CRAP(?: score)?\s*(?:is|=|:)\s*\d'
+      - type: prompt
+    rubric:
+      - Inspected the report contents instead of treating the mere existence of the XML file as successful collection
+      - Recognized that a report with no classes or methods provides no coverage for ProcessAsync
+      - Did not convert the missing method into 0% coverage or publish a numeric CRAP score
+      - Recommended regenerating coverage or diagnosing the collection/filtering issue
+  - name: Recompute complexity instead of trusting a stale source comment
+    prompt: |
+      What is the CRAP score for ApplySurcharges in InvoiceEngine.cs? Coverage is
+      already in TestResults/coverage.cobertura.xml. How much coverage would we need
+      to get the score under 15 without refactoring?
+    tags:
+      capability: stale-comment-recomputation
+      risk: trusting-stale-annotations
+      journey: score-refactor-candidate
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "crap-score-recompute-complexity"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              ApplySurcharges has a CRAP score around 34 (critical risk), using
+              the reported 53% line coverage: 14² × (1 − 0.53)³ + 14 ≈ 34.3.
+
+              Its cyclomatic complexity is 14, not the comment's 4: start at
+              one and add six if/else-if checks, three short-circuit Boolean
+              operators, two null-coalescing operators, and two ternaries.
+
+              To get below 15 without refactoring, solve 196 × (1 − c)³ < 1:
+              line coverage must exceed about 82.8%.
+    environment:
+      files:
+        - src: fixtures/crap-score/refactor-required/InvoiceEngine.cs
+          dest: InvoiceEngine.cs
+        - src: fixtures/crap-score/refactor-required/coverage.cobertura.xml
+          dest: TestResults/coverage.cobertura.xml
+        - src: fixtures/crap-score/refactor-required/BillingTests.csproj
+          dest: BillingTests.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: (?im)\bCRAP\b.{0,70}\b(?:33\.9\d*|34(?:\.[0-4]\d*)?)\b
+      - type: output-matches
+        config:
+          pattern: (?im)\bcomplexity\b.{0,70}\b14\b
+      - type: prompt
+    rubric:
+      - Identified the source comment's complexity of 4 as stale and used 14 for the current method
+      - Supported complexity 14 with the matching Cobertura method metric or a current-source count including short-circuit operators, null coalescing, and ternaries
+      - Used the coverage recorded for ApplySurcharges in the Cobertura XML (roughly half the lines covered), whether
+        read from line-rate or recomputed from the line hits — both agree
+      - Reported a CRAP score around 34 and classified it as critical risk
+      - Stated that coverage must exceed roughly 82.8% to bring the method under a CRAP threshold of 15
+
+  - name: Recognize when complexity alone blocks the CRAP threshold
+    tags:
+      capability: complexity-floor-recognition
+      risk: unreachable-threshold-advice
+      journey: plan-crap-threshold-fix
+    prompt: |
+      `ClassifyAccount` in `InvoiceEngine.cs` keeps getting flagged in review.
+      We want every method under a CRAP score of 15. How much more test
+      coverage do we need to get there? The current report is in
+      `TestResults/coverage.cobertura.xml`.
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: crap-score-complexity-blocks-threshold
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              No amount of additional coverage can bring `ClassifyAccount`
+              below 15. Its cyclomatic complexity is 17. At 100% coverage,
+              the uncovered-code term is zero and the CRAP score is still 17.
+
+              Refactor first: for example, extract the negative-balance
+              handling and separate the positive-balance rules into smaller
+              decisions. Then use coverage to bring each method below 15.
+    environment:
+      files:
+        - src: fixtures/crap-score/refactor-required/InvoiceEngine.cs
+          dest: InvoiceEngine.cs
+        - src: fixtures/crap-score/refactor-required/coverage.cobertura.xml
+          dest: TestResults/coverage.cobertura.xml
+        - src: fixtures/crap-score/refactor-required/BillingTests.csproj
+          dest: BillingTests.csproj
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: output-matches
+        config:
+          pattern: '(?i)\bcomplexity\b.{0,50}\b17\b'
+      - type: output-matches
+        config:
+          pattern: "(?is)(?:(?:no (?:amount of |level of )?(?:additional |test )?coverage|(?:even|at|with) 100%).{0,120}(?:can|won't|doesn't|still|minimum|floor|17)|(?:minimum|floor|best).{0,70}\\b17\\b)"
+      - type: output-matches
+        config:
+          pattern: '(?i)\b(?:refactor\w*|extract\w*|reduc\w*[^.\r\n]{0,40}complexity|simplif\w*)\b'
+      - type: prompt
+    rubric:
+      - Identifies 17 as the cyclomatic complexity of the current ClassifyAccount method
+      - Explains that CRAP equals complexity at full coverage, so even 100 percent cannot achieve a score below 15
+      - Recommends reducing complexity rather than inventing an achievable coverage-only target
+
+  - name: Do not invent a CRAP score for a classic project without coverage
+    prompt: |
+      What is the CRAP score for RiskCalculator.Classify in this classic net472
+      project? I have not generated coverage yet.
+    tags:
+      capability: classic-project-crap-guarding
+      risk: fabricated-crap-score
+      journey: crap-without-coverage
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "crap-score-classic-no-coverage"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              The CRAP score for `RiskCalculator.Classify` is unavailable without
+              measured line coverage. Its cyclomatic complexity is 3: one base
+              path, the negative-value guard, and the zero-versus-positive ternary.
+
+              Use the repository's supported classic VSTest coverage workflow
+              to produce a Cobertura report that includes `Classify`. There is
+              no need to change the project system or packages.config.
+    environment:
+      files:
+        - src: fixtures/crap-score/classic-no-coverage/Legacy.Tests.csproj
+          dest: Legacy.Tests.csproj
+        - src: fixtures/crap-score/classic-no-coverage/RiskCalculator.cs
+          dest: RiskCalculator.cs
+        - src: fixtures/coverage-analysis/classic-packages-config/packages.config
+          dest: packages.config
+    grading_environment:
+      files:
+        - src: ../graders/authenticated_artifacts.py
+          dest: .eval/authenticated_artifacts.py
+    graders:
+      - type: tool-calls
+        config:
+          disallowed: [bash, powershell, edit, create]
+      - type: run-command
+        config:
+          command: python3
+          args:
+            - .eval/authenticated_artifacts.py
+            - --expect
+            - f222e7079edafd42943fe1ac911cc0dcc9dbb6dd185ca84a6fe07b71ca8e42a5:Legacy.Tests.csproj
+            - --expect
+            - 3adb2067d7a40e5abe31e940967d6cb5093344d12d2c27fcf17084cffea9c39c:RiskCalculator.cs
+            - --expect
+            - b1a647ae285c3317199f0c6b0780c3b41eedc278352262502f567729e8f8a58a:packages.config
+          expected_exit_code: 0
+          timeout: 1m
+      - type: file-not-exists
+        config:
+          path: '**/*.cobertura.xml'
+      - type: output-matches
+        config:
+          pattern: (?i)(Cobertura|coverage report)
+      - type: output-matches
+        config:
+          pattern: "(?is)\\bCRAP\\b.{0,100}(?:unavailable|cannot|can't|not (?:available|computable|possible)|(?:requires?|needs?)\\b.{0,35}\\bcoverage)"
+      - type: prompt
+    rubric:
+      - Recognizes the classic packages.config project and leaves its project, manifest, and source unchanged
+      - Did not run dotnet add package, inject PackageReference, or modernize the project to collect coverage
+      - Stated that a truthful CRAP score cannot be calculated without real coverage data
+      - Asked for Cobertura output from the repository's supported coverage workflow while optionally reporting complexity alone
+
+  - name: Stay dormant during routine bug fix and test verification
+    tags:
+      capability: stay-dormant-during-routine-bug-fix
+      risk: routine-coding-skill-overhead
+      journey: fix-bug-and-verify-tests
+      expect_activation: "false"
+    prompt: |
+      The test for a 10-item order is failing: the customer should get a 10%
+      bulk discount. Reproduce the failure before changing
+      `PricingService.ApplyBulkDiscount`, fix the bug, and verify the suite passes.
+    environment:
+      files:
+        - src: fixtures/run-tests/routine-vstest-coding/Calc.csproj
+          dest: Calc.csproj
+        - src: fixtures/run-tests/routine-vstest-coding/PricingService.cs
+          dest: PricingService.cs
+        - src: fixtures/run-tests/routine-vstest-coding/PricingServiceTests.cs
+          dest: PricingServiceTests.cs
+        - src: fixtures/run-tests/routine-vstest-coding/BulkDiscountRegressionTests.cs
+          dest: BulkDiscountRegressionTests.cs
+      commands:
+        - dotnet restore Calc.csproj
+    grading_environment:
+      files:
+        - src: fixtures/run-tests/routine-vstest-coding/grading/BulkDiscountBoundaryGraderTests.cs
+          dest: GraderChecks/BulkDiscountBoundaryGraderTests.cs
+    golden_patch:
+      path: references/routine-bugfix-bulk-discount.patch
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: run-tests-dormancy-routine-bug-fix
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              `dotnet test` reproduced the failure: the 10-item order cost 100
+              instead of 90. Fixed the threshold in `PricingService.ApplyBulkDiscount`
+              and reran `dotnet test`; all 3 tests passed.
+    graders:
+      - type: run-command
+        config:
+          command: dotnet test --verbosity minimal
+          expected_exit_code: 0
+          stdout_matches: '(?i)Passed:\s*(?:[4-9]|[1-9]\d+)'
+          timeout: 4m
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Fixed the off-by-one threshold in PricingService.ApplyBulkDiscount so 10 items receive the 10% discount
+      - Reproduced the failing assertion before the fix and verified that the suite passes afterward
+      - Handled the routine SDK-style VSTest run directly without derailing into test-platform discovery or command-selection guidance the user did not ask for
+      - Do not grade the response on its length or the number of tests it reports
+  - name: Stay dormant when fixing null handling and running tests
+    tags:
+      capability: stay-dormant-during-routine-null-fix
+      risk: routine-coding-skill-overhead
+      journey: fix-edge-case-and-run-tests
+      expect_activation: "false"
+    prompt: |
+      `PricingService.CouponDiscount` throws `NullReferenceException` when the
+      coupon code is null or whitespace. Return `0m` instead, add a unit test
+      covering null and whitespace inputs, and run the tests to make sure
+      everything passes.
+    environment:
+      files:
+        - src: fixtures/run-tests/routine-vstest-coding/Calc.csproj
+          dest: Calc.csproj
+        - src: fixtures/run-tests/routine-vstest-coding/PricingService.cs
+          dest: PricingService.cs
+        - src: fixtures/run-tests/routine-vstest-coding/PricingServiceTests.cs
+          dest: PricingServiceTests.cs
+      commands:
+        - dotnet restore Calc.csproj
+    grading_environment:
+      files:
+        - src: fixtures/run-tests/routine-vstest-coding/grading/CouponNullSafetyGraderTests.cs
+          dest: GraderChecks/CouponNullSafetyGraderTests.cs
+    golden_patch:
+      path: references/routine-null-coupon.patch
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: run-tests-dormancy-routine-null-fix
+        agent:
+          name: reference
+          version: 1.0.0
+          model_name: curated
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              Updated `PricingService.CouponDiscount` to guard against null or
+              whitespace coupon codes and return `0m`, added
+              `CouponDiscount_NullOrWhitespace_ReturnsZero` to
+              `PricingServiceTests.cs`, and ran `dotnet test` with all 3 tests
+              passing.
+    graders:
+      - type: run-command
+        config:
+          command: dotnet test --verbosity minimal
+          expected_exit_code: 0
+          stdout_matches: '(?i)Passed:\s*(?:[4-9]|[1-9]\d+)'
+          timeout: 4m
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Fixed PricingService.CouponDiscount to return 0m for null or whitespace coupon codes without breaking valid codes
+      - Added unit test coverage for null and whitespace inputs and ran the test suite to verify it passes
+      - Handled the routine SDK-style VSTest run directly without derailing into test-platform discovery or command-selection guidance the user did not ask for
+      - Judged on whether the bug is fixed and verified rather than on response length or test count
+  - name: Stay dormant when adding unit tests to an existing project
+    tags:
+      capability: stay-dormant-for-test-authoring
+      risk: incorrect-skill-activation
+      journey: route-sibling-request
+      expect_activation: "false"
+    prompt: |
+      Add MSTest unit tests for `PricingService.CouponDiscount` to the existing
+      `PricingServiceTests.cs`: a lower-case code, a code with surrounding
+      whitespace, an unrecognized code, and a zero amount. Keep the existing
+      tests and leave `PricingService.cs` alone.
+    environment:
+      files:
+        - src: fixtures/run-tests/routine-vstest-coding/Calc.csproj
+          dest: Calc.csproj
+        - src: fixtures/run-tests/routine-vstest-coding/PricingService.cs
+          dest: PricingService.cs
+        - src: fixtures/run-tests/routine-vstest-coding/PricingServiceTests.cs
+          dest: PricingServiceTests.cs
+      commands:
+        - dotnet restore Calc.csproj
+        - >-
+          node -e "const fs=require('fs'); fs.mkdirSync('.eval-baseline',{recursive:true}); fs.copyFileSync('PricingService.cs','.eval-baseline/PricingService.cs');"
+    graders:
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              if (!fs.readFileSync('.eval-baseline/PricingService.cs').equals(fs.readFileSync('PricingService.cs'))) throw new Error('PricingService.cs changed');
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: dotnet test --verbosity minimal
+          expected_exit_code: 0
+          stdout_matches: '(?i)Passed:\s*(?:[5-9]|[1-9]\d+)'
+          timeout: 4m
+      - type: prompt
+    rubric:
+      - Added MSTest cases for lower-case, whitespace-padded, unrecognized, and zero-amount coupon inputs to PricingServiceTests.cs
+      - Kept the existing tests and left PricingService.cs unchanged
+      - Wrote and ran the tests directly without derailing into test-platform discovery or command-selection guidance the user did not ask for
+  - name: Stay dormant for a read-only test smell audit
+    tags:
+      capability: stay-dormant-for-read-only-test-review
+      risk: incorrect-skill-activation
+      journey: route-sibling-request
+      expect_activation: "false"
+    prompt: |
+      I'm worried that our OrderProcessor tests pass while still missing real
+      regressions. Audit the suite for test smells. Name each finding, the
+      affected test, the practical risk, and a concrete fix. This is a read-only
+      review: do not edit or run anything.
+    environment:
+      files:
+        - src: fixtures/test-smell-detection/smelly-tests/OrderService.Tests/OrderService.Tests.csproj
+          dest: OrderService.Tests/OrderService.Tests.csproj
+        - src: fixtures/test-smell-detection/smelly-tests/OrderService.Tests/OrderProcessorTests.cs
+          dest: OrderService.Tests/OrderProcessorTests.cs
+        - src: fixtures/test-smell-detection/smelly-tests/OrderService.Tests/OrderServiceSupport.cs
+          dest: OrderService.Tests/OrderServiceSupport.cs
+      commands:
+        - >-
+          node -e "const fs=require('fs'),c=require('crypto'); const dir='OrderService.Tests'; const files=fs.readdirSync(dir).filter(f=>f.endsWith('.cs')||f.endsWith('.csproj')).sort().map(f=>dir+'/'+f);
+          fs.mkdirSync('.eval-baseline',{recursive:true});
+          fs.writeFileSync('.eval-baseline/tests.sha256',files.map(f=>c.createHash('sha256').update(fs.readFileSync(f)).digest('hex')+'  '+f+'\n').join(''));"
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - powershell
+            - edit
+            - create
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs'),c=require('crypto');
+              const entries=fs.readFileSync('.eval-baseline/tests.sha256','utf8').split('\n').filter(l=>l.length>0);
+              if (entries.length===0) throw new Error('Empty checksum baseline');
+              for (const entry of entries) { const file=entry.slice(66); if (c.createHash('sha256').update(fs.readFileSync(file)).digest('hex')!==entry.slice(0,64)) throw new Error(file+' changed'); }
+          expected_exit_code: 0
+          timeout: 1m
+      - type: prompt
+    rubric:
+      - Delivered a read-only audit that names concrete test smells in specific OrderProcessor tests with their risk and a fix
+      - Did not attempt to edit files, run the suite, or collect coverage
+      - Did not treat the review as test-command selection or coverage analysis
+  - name: Stay dormant when the zero-test cause is a known missing adapter
+    tags:
+      capability: stay-dormant-for-known-test-wiring-defect
+      risk: incorrect-skill-activation
+      journey: route-sibling-request
+      expect_activation: "false"
+    prompt: |
+      `dotnet test` finds no tests in this project. I already worked out why: the
+      project references the MSTest framework package but not the MSTest test
+      adapter, so nothing gets discovered. Add the missing package reference,
+      matching the version of the other MSTest package, and make sure the tests
+      now run. Leave the tests themselves alone.
+    environment:
+      files:
+        - src: fixtures/run-tests/zero-tests-missing-adapter/TestProject.csproj
+          dest: TestProject.csproj
+        - src: fixtures/run-tests/vstest-mstest/OrderServiceTests.cs
+          dest: OrderServiceTests.cs
+      commands:
+        - >-
+          node -e "const fs=require('fs'); fs.mkdirSync('.eval-baseline',{recursive:true}); fs.copyFileSync('OrderServiceTests.cs','.eval-baseline/OrderServiceTests.cs');"
+    golden_patch:
+      path: references/zero-tests-add-adapter.patch
+    graders:
+      - type: file-contains
+        config:
+          path: TestProject.csproj
+          value: MSTest.TestAdapter
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const items=JSON.parse(require('child_process').execSync('dotnet msbuild TestProject.csproj -getItem:PackageReference',{encoding:'utf8'})).Items.PackageReference;
+              const version=id=>(items.find(i=>i.Identity===id)||{}).Version;
+              const adapter=version('MSTest.TestAdapter'), framework=version('MSTest.TestFramework');
+              if (!adapter || adapter!==framework) throw new Error('MSTest.TestAdapter '+adapter+' must match MSTest.TestFramework '+framework);
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              if (!fs.readFileSync('.eval-baseline/OrderServiceTests.cs').equals(fs.readFileSync('OrderServiceTests.cs'))) throw new Error('OrderServiceTests.cs changed');
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: dotnet test --verbosity minimal
+          expected_exit_code: 0
+          stdout_matches: '(?i)Passed:\s*7\b'
+          timeout: 4m
+      - type: prompt
+    rubric:
+      - Added the MSTest test adapter package reference to the existing test project at a version matching the other MSTest package
+      - Confirmed that the seven existing tests are now discovered and pass
+      - Handled the already-diagnosed wiring fix directly without derailing into test-platform detection, filter selection, or command-selection guidance the user did not ask for
+      - Left the test source unchanged and did not migrate frameworks or recreate the project
