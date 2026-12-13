@@ -11,7 +11,9 @@
         "dnx",
         "Microsoft.AITools.BinlogMcp",
         "--yes",
-        "--prerelease"
+        "--prerelease",
+        "--",
+        "--hostBuilder:reloadConfigOnChange=false"
       ]
     }
   }
