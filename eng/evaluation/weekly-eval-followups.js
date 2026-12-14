@@ -16,6 +16,10 @@ function sourcePath(plugin, skill) {
     : `plugins/${plugin}/skills/${skill}/`;
 }
 
+function sourceFile(directory) {
+  return directory.endsWith('/') ? `${directory}SKILL.md` : directory;
+}
+
 function mentionsPath(text, path) {
   const escaped = path.replace(/\/$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`(?:^|[^A-Za-z0-9_.-])${escaped}(?=$|[^A-Za-z0-9_.-])`).test(text);
@@ -48,8 +52,8 @@ function findingsFromDashboard(
         throw new Error('Invalid finding identity');
       }
       const directory = sourcePath(skill.plugin, skill.skill);
-      if (!exists(directory.endsWith('/') ? `${directory}SKILL.md` : directory)) {
-        onMissingSource(`${skill.plugin}/${skill.skill}`);
+      if (!exists(sourceFile(directory))) {
+        onMissingSource(`${skill.plugin}/${skill.skill}`, sourceFile(directory));
         return [];
       }
       const identity = `${skill.plugin}/${skill.skill}`;
@@ -172,8 +176,38 @@ async function publishFollowups({
   const dashboard = JSON.parse(raw);
   const missingSources = [];
   const findings = findingsFromDashboard(
-    dashboard, windowEnd, exists, identity => missingSources.push(identity),
+    dashboard, windowEnd, exists,
+    (identity, file) => missingSources.push({ identity, file }),
   );
+  if (missingSources.length > 0) {
+    const { owner, repo } = context.repo;
+    const repository = await github.rest.repos.get({ owner, repo });
+    const defaultBranch = repository.data?.default_branch;
+    if (typeof defaultBranch !== 'string' || defaultBranch.length === 0) {
+      throw new Error('Default branch unavailable for source validation');
+    }
+    const commit = await github.rest.repos.getCommit({ owner, repo, ref: defaultBranch });
+    const defaultSha = commit.data?.sha;
+    if (!SHA.test(defaultSha ?? '')) {
+      throw new Error('Default branch commit unavailable for source validation');
+    }
+    runGit('git', ['fetch', '--no-tags', '--depth=1', 'origin', defaultSha], {
+      stdio: 'pipe', timeout: 60000,
+    });
+    for (const source of missingSources) {
+      const listed = runGit(
+        'git', ['ls-tree', '--name-only', defaultSha, '--', source.file],
+        { encoding: 'utf8', maxBuffer: 1024 * 1024, timeout: 30000 },
+      ).trim();
+      if (listed === source.file) {
+        throw new Error(
+          `Finding source is unavailable in the workflow checkout but active on `
+          + `the pinned default branch: ${source.identity}`,
+        );
+      }
+      if (listed !== '') throw new Error('Invalid default branch source validation result');
+    }
+  }
   const result = await fileFindings({
     github, context, findings, reportUrl, dataSha, weekKey: isoWeekKey(new Date(windowEnd)),
   });

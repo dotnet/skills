@@ -40,6 +40,14 @@ function mock(options = {}) {
     repos: { listCommits: async input => {
       reads.push(input);
       return { data: [{ sha: options.sha ?? dataSha }] };
+    },
+    get: async input => {
+      reads.push(input);
+      return { data: { default_branch: options.defaultBranch ?? 'main' } };
+    },
+    getCommit: async input => {
+      reads.push(input);
+      return { data: { sha: options.defaultBranchSha ?? 'c'.repeat(40) } };
     } },
     issues: {
       listForRepo: async input => {
@@ -211,10 +219,14 @@ test('invalid input fails the whole batch before any issue writes', async () => 
 test('skips high findings whose current source is unavailable', () => {
   const missing = [];
   const input = findingsFromDashboard(
-    dashboard(), windowEnd, () => false, identity => missing.push(identity),
+    dashboard(), windowEnd, () => false,
+    (identity, file) => missing.push({ identity, file }),
   );
   assert.deepEqual(input, []);
-  assert.deepEqual(missing, ['example/skill-0']);
+  assert.deepEqual(missing, [{
+    identity: 'example/skill-0',
+    file: 'plugins/example/skills/skill-0/SKILL.md',
+  }]);
 });
 
 test('agent findings resolve agent source and deduplicate evaluation-only fixes', async () => {
@@ -298,13 +310,39 @@ test('production path uses the published report snapshot without agent fields', 
 
 test('production path reports unavailable sources and continues valid follow-ups', async () => {
   const state = mock();
+  const commands = [];
   const result = await publishFollowups({
     github: state.github, context, reportUrl, dataSha, windowEnd,
     exists: path => path.endsWith('skill-1/SKILL.md'),
-    runGit: (_command, args) => args[0] === 'show' ? JSON.stringify(dashboard({}, 2)) : '',
+    runGit: (command, args) => {
+      commands.push([command, args]);
+      return args[0] === 'show' ? JSON.stringify(dashboard({}, 2)) : '';
+    },
   });
   assert.deepEqual(result, {
     created: 1, tracked: 0, deferred: 0, sourceUnavailable: 1,
   });
   assert.match(state.created[0].title, /example\/skill-1/);
+  assert.deepEqual(commands.slice(2), [
+    ['git', ['fetch', '--no-tags', '--depth=1', 'origin', 'c'.repeat(40)]],
+    ['git', [
+      'ls-tree', '--name-only', 'c'.repeat(40), '--',
+      'plugins/example/skills/skill-0/SKILL.md',
+    ]],
+  ]);
+});
+
+test('production path fails before writes when a source is active on the pinned default branch',
+  async () => {
+    const state = mock();
+    await assert.rejects(publishFollowups({
+      github: state.github, context, reportUrl, dataSha, windowEnd,
+      exists: () => false,
+      runGit: (_command, args) => {
+        if (args[0] === 'show') return JSON.stringify(dashboard());
+        if (args[0] === 'ls-tree') return `${args.at(-1)}\n`;
+        return '';
+      },
+    }), /unavailable in the workflow checkout but active on the pinned default branch/);
+    assert.deepEqual(state.created, []);
 });
