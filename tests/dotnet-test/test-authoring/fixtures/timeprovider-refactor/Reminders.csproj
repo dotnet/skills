@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Vally stages skills beside this project. Their bundled C# is not production code. -->
+    <_StagedSkill Include="*/SKILL.md" />
+    <Compile Remove="@(_StagedSkill->'%(RelativeDir)**/*.cs')" />
+  </ItemGroup>
+
+</Project>

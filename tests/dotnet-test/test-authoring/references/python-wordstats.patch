@@ -1,0 +1,12 @@
+diff --git a/wordstats/counting.py b/wordstats/counting.py
+index eca50af..3b2949f 100644
+--- a/wordstats/counting.py
++++ b/wordstats/counting.py
+@@ -1,6 +1,6 @@
+ def count_words(text: str) -> int:
+     """Return the number of words in ``text``."""
+-    return len(text.split(" "))
++    return len(text.split())
+ 
+ 
+ def average_word_length(text: str) -> float:

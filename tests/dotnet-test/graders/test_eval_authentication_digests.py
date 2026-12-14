@@ -16,7 +16,7 @@ EVALS = (
     ROOT / "tests/dotnet-test/agent.test-engineer/eval.yaml",
     ROOT / "tests/dotnet-test/agent.test-quality-auditor/eval.yaml",
     ROOT / "tests/dotnet-test/agent.testability-migration/eval.yaml",
-    ROOT / "tests/dotnet-test/code-testing/eval.yaml",
+    ROOT / "tests/dotnet-test/test-authoring/eval.yaml",
 )
 PATTERN = re.compile(
     r"hexdigest\(\)==['\"]([0-9a-f]{64})['\"]"
@@ -26,7 +26,7 @@ CLASSIC_BASELINE_PATTERN = re.compile(
 )
 CLASSIC_EVALS = (
     ROOT / "tests/dotnet-test/agent.test-engineer/eval.yaml",
-    ROOT / "tests/dotnet-test/code-testing/eval.yaml",
+    ROOT / "tests/dotnet-test/test-authoring/eval.yaml",
 )
 CLASSIC_CHECKER = (
     ROOT
@@ -35,16 +35,19 @@ CLASSIC_CHECKER = (
 
 
 class EvalAuthenticationDigestTests(unittest.TestCase):
-    def test_curated_auditor_grading_stages_readonly_composition_dependency(self):
+    def test_curated_auditor_grading_stages_the_readonly_router_once(self):
         document = yaml.safe_load(EVALS[1].read_text(encoding="utf-8-sig"))
         stimulus = next(
             item for item in document["stimuli"]
             if item["name"] == "Route a curated test list to per-test decisions"
         )
-        self.assertIn(
-            "../../plugins/dotnet-test/skills/test-gap-analysis",
+        self.assertEqual(
+            ["../../plugins/dotnet-test/skills/test-review"],
             stimulus["environment"]["skills"],
         )
+        references = ROOT / "plugins/dotnet-test/skills/test-review/references"
+        for name in ("grade-tests.md", "per-test-read-only.md"):
+            self.assertTrue((references / name).is_file(), name)
         output_patterns = [
             grader["config"]["pattern"] for grader in stimulus["graders"]
             if grader["type"] == "output-matches"
@@ -57,15 +60,20 @@ class EvalAuthenticationDigestTests(unittest.TestCase):
             self.assertNotIn("environment", document, path)
             for stimulus in document["stimuli"]:
                 with self.subTest(path=path, stimulus=stimulus["name"]):
+                    invokes_helper = any(
+                        ".eval/authenticated_artifacts.py" in grader.get("config", {}).get("command", "")
+                        for grader in stimulus["graders"]
+                    )
                     helpers = [
                         entry for entry in stimulus["environment"]["files"]
                         if entry["dest"] == ".eval/authenticated_artifacts.py"
                     ]
-                    self.assertEqual(
-                        [{"src": "../graders/authenticated_artifacts.py",
-                          "dest": ".eval/authenticated_artifacts.py"}],
-                        helpers,
-                    )
+                    if invokes_helper or helpers:
+                        self.assertEqual(
+                            [{"src": "../graders/authenticated_artifacts.py",
+                              "dest": ".eval/authenticated_artifacts.py"}],
+                            helpers,
+                        )
 
     def test_migration_clock_contract_digests_match_canonical_files(self):
         eval_path = EVALS[2]
@@ -104,7 +112,7 @@ class EvalAuthenticationDigestTests(unittest.TestCase):
 
     def test_public_cart_baseline_digest_matches_current_fixture(self):
         eval_path = EVALS[0]
-        checker = ROOT / "tests/dotnet-test/code-testing/graders/check_cart_tests.py"
+        checker = ROOT / "tests/dotnet-test/test-authoring/graders/check_cart_tests.py"
         with tempfile.TemporaryDirectory() as directory:
             workspace = Path(directory)
             fixture = workspace / "cart"

@@ -288,7 +288,7 @@ if ("$env:GATE_PR_NUMBER" -ne "") {
     $infraCanarySkills = [ordered]@{
       "dotnet" = "csharp-refactoring"
       "dotnet-msbuild" = "build-perf-diagnostics"
-      "dotnet-test" = "writing-mstest-tests"
+      "dotnet-test" = "dotnet-test-runner"
     }
     $infraCanaryPlugins = @($infraCanarySkills.Keys)
     $entries = @($infraCanarySkills.GetEnumerator() | ForEach-Object {
@@ -298,6 +298,22 @@ if ("$env:GATE_PR_NUMBER" -ne "") {
         -plugin $plugin -contentRoot $contentRoot -selectedSkills @($skill))
       if ($skillEntries.Count -ne 1) {
         throw "Infrastructure canary '$plugin/$skill' does not resolve to exactly one skill evaluation entry."
+      }
+      if ($plugin -eq "dotnet-test") {
+        $skillEntries[0].canary_stimuli = @(
+          "Preserve the runner for a classic packages.config project",
+          "Exclude slow integration tests on VSTest MSTest",
+          "Keep MTP coverage arguments behind the separator in SDK 10 VSTest mode",
+          "Enable diagnostic logs for a native MTP project",
+          "Filter xUnit v3 tests by class on MTP",
+          "Exclude a TUnit category with treenode-filter",
+          "Use the repository unit-test entry point",
+          "SDK 10 VSTest mode bridges to an MSTest.Sdk MTP project",
+          "SDK 9 runner without bridge remains on VSTest",
+          "Negative: VSTest project cannot use MTP hot reload",
+          "Distinguish partially covered branches from covered lines",
+          "Recompute complexity instead of trusting a stale source comment"
+        )
       }
       $skillEntries
     })
@@ -513,7 +529,7 @@ if ($evt -eq 'workflow_dispatch') {
   }
 } elseif ($evalBody) {
   # PR gate: the DEFAULT models run on every authorized /evaluate. Flags
-  # opt into heavier coverage: --mid (cheap models), --sol (gpt-5.6-sol),
+  # opt into heavier coverage: --mid (cheap models), --sol (gpt-6.1-sol),
   # --newer (frontier), --full (the expensive super-set). --full is
   # intentionally under-advertised; warn when it is used so it stays rare.
   # Anchor each flag on token boundaries ((?:^|\s) before, (?=\s|$)
@@ -543,7 +559,7 @@ if ($evt -eq 'workflow_dispatch') {
   #
   #   Mon/Wed/Fri -> default  (the 2 default models; the daily floor)
   #   Tue/Sat     -> mid      (cheap models, lower-cadence signal)
-  #   Thu         -> sol      (gpt-5.6-sol alone; no defaults that day)
+  #   Thu         -> sol      (gpt-6.1-sol alone; no defaults that day)
   #   Sun         -> newer    (frontier models alone; no defaults)
   #
   # Heavy tiers (sol, newer) deliberately REPLACE the defaults on their
@@ -560,17 +576,17 @@ if ($evt -eq 'workflow_dispatch') {
 
 if ($matrixProfile -in @('default','mid','sol','full','newer')) {
   # §10.2 model tiers. Cost-optimized cadence: the two DEFAULT models
-  # ({claude-sonnet-5, gpt-5.6-luna}) carry every PR and every scheduled day that
+  # ({claude-sonnet-5.5, gpt-6-luna}) carry every PR and every scheduled day that
   # no heavier tier occupies. The cheap MID models run at a lower cadence
   # for periodic signal. The SOL and frontier NEWER tiers run
   # once a week and DO NOT co-run the defaults (they replace them that
   # day). FULL is the opt-in PR super-set (defaults + mid); it is
   # expensive and deliberately under-advertised — use sparingly.
   $profileModels = @{
-    'default' = @('claude-sonnet-5', 'gpt-5.6-luna')
-    'mid'     = @('claude-haiku-4.5', 'mai-code-1.1-flash', 'gpt-5.3-codex')
-    'sol'     = @('gpt-5.6-sol')
-    'full'    = @('claude-sonnet-5', 'gpt-5.6-luna', 'claude-haiku-4.5', 'mai-code-1.1-flash', 'gpt-5.3-codex')
+    'default' = @('claude-sonnet-5.5', 'gpt-6-luna')
+    'mid'     = @('claude-haiku-4.5', 'mai-code-2-flash', 'gpt-5.3-codex')
+    'sol'     = @('gpt-6.1-sol')
+    'full'    = @('claude-sonnet-5.5', 'gpt-6-luna', 'claude-haiku-4.5', 'mai-code-2-flash', 'gpt-5.3-codex')
     'newer'   = @('gpt-6-astra', 'claude-opus-5.5')
   }
   # §10.5 judge routing. Primary = cross-family (never the same model, and
@@ -578,13 +594,13 @@ if ($matrixProfile -in @('default','mid','sol','full','newer')) {
   #   - Non-GPT executor legs (Claude/MAI) are judged by gpt-6.1-terra.
   #   - GPT executor legs are judged by claude-haiku-4.5.
   $judgeRoutes = @{
-    'gpt-5.6-luna'            = @{ judge = 'claude-haiku-4.5' }
+    'gpt-6-luna'              = @{ judge = 'claude-haiku-4.5' }
     'claude-haiku-4.5'        = @{ judge = 'gpt-6.1-terra' }
-    'mai-code-1.1-flash'      = @{ judge = 'gpt-6.1-terra' }
+    'mai-code-2-flash'        = @{ judge = 'gpt-6.1-terra' }
     'gpt-5.3-codex'           = @{ judge = 'claude-haiku-4.5' }
-    'gpt-5.6-sol'             = @{ judge = 'claude-haiku-4.5' }
+    'gpt-6.1-sol'             = @{ judge = 'claude-haiku-4.5' }
     'gpt-6-astra'             = @{ judge = 'claude-haiku-4.5' }
-    'claude-sonnet-5'         = @{ judge = 'gpt-6.1-terra' }
+    'claude-sonnet-5.5'       = @{ judge = 'gpt-6.1-terra' }
     'claude-opus-5.5'         = @{ judge = 'gpt-6.1-terra' }
   }
   $models = $profileModels[$matrixProfile]
@@ -593,7 +609,7 @@ if ($matrixProfile -in @('default','mid','sol','full','newer')) {
     foreach ($m in $models) {
       $route = $judgeRoutes[$m]
       if (-not $route) { throw "No judge route defined for model '$m'" }
-      $expanded += @{
+      $entry = @{
         name        = "$($e.name)--$m"
         plugin      = $e.plugin
         target_kind = if ($e.target_kind) { $e.target_kind } else { "skill" }
@@ -604,6 +620,10 @@ if ($matrixProfile -in @('default','mid','sol','full','newer')) {
         model       = $m
         judge       = $route.judge
       }
+      if ($e.ContainsKey("canary_stimuli")) {
+        $entry.canary_stimuli = $e.canary_stimuli
+      }
+      $expanded += $entry
     }
   }
   $entries = $expanded

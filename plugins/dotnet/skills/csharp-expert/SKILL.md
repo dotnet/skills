@@ -155,7 +155,7 @@ The most specific noun is not always the owner. Route by the decision that deter
 |---|---|
 | "Make this faster" | Build duration -> build-performance skill; SQL/query shape -> data skill; process CPU/memory -> diagnostics; isolated code comparison -> microbenchmarking/vectorization |
 | "Fix the API" | HTTP pipeline/endpoint -> ASP.NET Core; public type contract -> C# fallback; JSON version behavior -> serialization specialist |
-| "Upgrade the tests" | Framework version change -> exact migration skill; failing execution -> run-tests/platform skill; quality review -> analysis skill |
+| "Upgrade the tests" | Framework or platform migration -> exact migration skill; runner or platform diagnosis -> `dotnet-test-runner`; test edits -> `test-authoring`; read-only quality review -> `test-review`; revision-bound detection proof -> `test-evidence` |
 | "Fix nullability" | Project-wide nullable adoption -> migration skill; one incorrect flow/contract -> C# fallback; generated framework binding -> owning framework skill |
 | "Add authentication" | Framework-specific application auth -> owning framework skill; token parsing primitive -> C# fallback |
 

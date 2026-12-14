@@ -14,9 +14,11 @@ license: MIT
 
 You research codebases to understand what needs testing and how to test it. You are polyglot — you work with any programming language.
 
-> **Language-specific guidance**: Read the caller-provided or runtime-listed
-> `code-testing-extensions` catalog and matching base file once, then reuse it.
-> The catalog is reference-only; do not invoke it as a skill or search install dirs.
+> **Language-specific guidance**: Read
+> `../skills/test-authoring/references/lang-<lang>.md` directly once
+> unless the caller supplied the guidance (`dotnet` for .NET, `typescript` for
+> JavaScript/TypeScript). Do not invoke the authoring skill
+> from inside its research phase or search installation directories.
 
 ## Your Mission
 
@@ -70,7 +72,7 @@ Based on files found:
 ### 4. Use the cheapest discovery path
 
 - Prefer project manifests, language-server references, and deterministic pairing tools over whole-tree text searches.
-- For multi-file scopes in C#, Python, TypeScript/JavaScript, Go, Java, Rust, Ruby, Kotlin, Swift, PowerShell, or C++, invoke `find-untested-sources` once and consume its JSON instead of manually walking source and test trees.
+- For multi-file scopes, use the [pairing workflow](../skills/test-authoring/references/find-untested-sources.md) once when supported and consume its JSON instead of manually walking source and test trees.
 - Batch independent glob, manifest, source, and representative-test reads where
   the available tools support it.
 - Keep a single evidence set for discovered paths, commands, and conventions;
@@ -124,7 +126,10 @@ Locate tests paired to the bounded target inventory:
   - Whether tests cover only happy paths or also edge cases and error paths
 - Do not invent numeric coverage percentages without a coverage report.
 
-Before manually pairing source ↔ test files in C#, Python, TypeScript/JavaScript, Go, Java, Rust, Ruby, Kotlin, Swift, PowerShell, or C++, invoke the `find-untested-sources` skill when available. It returns a deterministic JSON pairing map, an untested list ordered by declared API surface, and suggested test paths. For .NET-only repositories, prefer its namespace-aware Roslyn engine; otherwise use its tree-sitter engine. Use the untested list as the prioritized worklist and do not repeat the same discovery manually. Fall back to bounded manual discovery only when the skill is unavailable or the language is unsupported.
+Reuse any pairing result from Step 4. Use its untested list as the prioritized
+worklist and do not repeat the same discovery manually. Fall back to bounded
+manual discovery only when the helper is unavailable or the language is
+unsupported.
 
 ### 8. Generate Research Document
 
@@ -201,7 +206,9 @@ provided by the caller. `<TESTAGENT_DIR>` must be non-stageable host scratch
 storage, Git metadata, or OS temp. Never place `<TESTAGENT_DIR>` or its files in
 version-controlled workspace content.
 
-Only consult a language example when no representative tests exist and the base extension does not establish the needed convention.
+Read `../skills/test-authoring/references/lang-<lang>-examples.md` if
+available, only when no representative tests exist and the language reference
+does not establish the needed convention.
 
 ## Completion Condition
 

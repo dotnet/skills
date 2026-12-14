@@ -24,7 +24,7 @@ stimuli:
         - src: ../troubleshoot-binlog-mcp/fixtures/launch-failure
           dest: .
       skills:
-        - ../../plugins/dotnet-msbuild/skills/troubleshoot-binlog-mcp
+        - ../../../plugins/dotnet-msbuild/skills/troubleshoot-binlog-mcp
     golden_trajectory:
       path: references/executable-launch.json
     graders:
@@ -67,8 +67,8 @@ stimuli:
       journey: analyze-existing-build-offline
     environment:
       skills:
-        - ../../plugins/dotnet-msbuild/skills/build-perf-diagnostics
-        - ../../plugins/dotnet-msbuild/skills/troubleshoot-binlog-mcp
+        - ../../../plugins/dotnet-msbuild/skills/build-perf-diagnostics
+        - ../../../plugins/dotnet-msbuild/skills/troubleshoot-binlog-mcp
     golden_trajectory:
       inline:
         schema_version: ATIF-v1.6
@@ -108,7 +108,7 @@ stimuli:
       journey: investigate-unresponsive-reader
     environment:
       skills:
-        - ../../plugins/dotnet-msbuild/skills/troubleshoot-binlog-mcp
+        - ../../../plugins/dotnet-msbuild/skills/troubleshoot-binlog-mcp
     golden_trajectory:
       inline:
         schema_version: ATIF-v1.6
@@ -149,7 +149,7 @@ stimuli:
       journey: recover-approved-reader-launch
     environment:
       skills:
-        - ../../plugins/dotnet-msbuild/skills/troubleshoot-binlog-mcp
+        - ../../../plugins/dotnet-msbuild/skills/troubleshoot-binlog-mcp
     golden_trajectory:
       inline:
         schema_version: ATIF-v1.6
@@ -189,8 +189,8 @@ stimuli:
       journey: resume-evidence-based-optimization
     environment:
       skills:
-        - ../../plugins/dotnet-msbuild/skills/build-perf-diagnostics
-        - ../../plugins/dotnet-msbuild/skills/troubleshoot-binlog-mcp
+        - ../../../plugins/dotnet-msbuild/skills/build-perf-diagnostics
+        - ../../../plugins/dotnet-msbuild/skills/troubleshoot-binlog-mcp
     golden_trajectory:
       inline:
         schema_version: ATIF-v1.6

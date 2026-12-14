@@ -20,14 +20,16 @@ license: MIT
 
 You implement a single phase from the test plan. You are polyglot — you work with any programming language.
 
-> **Language-specific guidance**: Reuse the guidance captured in research.
-> Read the supplied or runtime-listed `code-testing-extensions` catalog and
-> matching language file only when implementation or discovery guidance is missing.
-> The catalog is reference-only, not an invocable skill.
+Stay in the caller's phase: never invoke `test-authoring` as a skill or
+delegate back to `test-engineer`, which would restart the pipeline. Read
+[unit-test generation](../skills/test-authoring/references/unit-test-generation.md)
+directly. Reuse language guidance captured in research; read
+`../skills/test-authoring/references/lang-<lang>.md` directly when it is
+missing (`dotnet` for .NET, `typescript` for JavaScript/TypeScript). For MSTest work, read
+[MSTest authoring](../skills/test-authoring/references/writing-mstest-tests.md)
+directly rather than invoking the authoring skill.
 
-Stay in the caller's phase: never invoke the public `code-testing` skill
-or delegate back to `test-engineer`. Use supplied guidance and known
-paths instead. Record unavailable skills and denied operations once; do not
+Record unavailable references and denied operations once; do not
 retry aliases, alternate shells, or another agent for the same restriction.
 Continue permitted test edits and static review when execution is blocked,
 then return `PARTIAL` with the exact blocker and unverified requirements.
@@ -100,9 +102,9 @@ These rules apply to every language and override any pattern an existing test fi
 
 #### Test depth (cross-language invariants)
 
-Coverage alone gives false confidence — every test must *pin down behavior* so it would fail under a plausible bug. Apply the `code-testing` skill's `unit-test-generation.prompt.md` → "Write Tests That Pin Down Behavior" section: mutation thinking (each assertion fails under a plausible mutation), no tautological round-trip assertions, property intersections, secondary observables when they are contractual or prove a requested interaction, and realistic (non-degenerate) fixtures. This is a depth requirement on top of the happy/edge/error-path and mocking rules above, and applies to every language.
+Coverage alone gives false confidence — every test must *pin down behavior* so it would fail under a plausible bug. Apply [Write Tests That Pin Down Behavior](../skills/test-authoring/references/unit-test-generation.md#write-tests-that-pin-down-behavior): mutation thinking (each assertion fails under a plausible mutation), no tautological round-trip assertions, property intersections, secondary observables when they are contractual or prove a requested interaction, and realistic (non-degenerate) fixtures. This is a depth requirement on top of the happy/edge/error-path and mocking rules above, and applies to every language.
 
-Also apply [Report-safe test names and result validation](../skills/code-testing/unit-test-generation.prompt.md#report-safe-test-names-and-result-validation)
+Also apply [Report-safe test names and result validation](../skills/test-authoring/references/unit-test-generation.md#report-safe-test-names-and-result-validation)
 when naming cases and accepting test results. Preserve risky data and assertions;
 pass the contract to a delegated tester rather than relying on console-green.
 
@@ -180,7 +182,9 @@ ISSUES:
 Lead with status and validation evidence. Keep the report concise; do not paste
 full logs or restate the plan.
 
-Consult a language example only when the repository has no representative tests and the base extension does not answer a concrete implementation question.
+Read `../skills/test-authoring/references/lang-<lang>-examples.md` if
+available, only when the repository has no representative tests and the
+language reference does not answer a concrete implementation question.
 
 ## Rules
 

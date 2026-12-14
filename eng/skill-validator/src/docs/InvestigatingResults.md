@@ -150,7 +150,7 @@ behavior against the corrected executor.
 > or evaluation data stops deployment. This fallback does not repair session-data
 > publication or update the viewer.
 
-> Current Vally PR evaluations default to `claude-sonnet-5` and `gpt-5.6-luna`,
+> Current Vally PR evaluations default to `claude-sonnet-5.5` and `gpt-6-luna`,
 > with judges `gpt-6.1-terra` and `claude-haiku-4.5`, respectively.
 > Explicit profiles and the scheduled cadence can select other models.
 > These defaults do not change the model fields in historical results or the
@@ -228,20 +228,23 @@ stale historical judgment.
 > Evaluation-infrastructure changes use one fixed Vally sentinel from each
 > representative plugin: `dotnet/csharp-refactoring`,
 > `dotnet-msbuild/build-perf-diagnostics`, and
-> `dotnet-test/writing-mstest-tests`, the native-agent sentinel
+> `dotnet-test/dotnet-test-runner`, the native-agent sentinel
 > `dotnet-msbuild/agent.build-perf`, and the agentic-workflow sentinel
-> `agentic-workflows/build-failure-analysis`. This exercises the Vally baseline,
-> isolated, plugin, comparison, and adaptation path, the native custom-agent
-> adapter, and the workflow-prompt SDK lane without making infrastructure
-> validation depend on every unrelated eval in those plugins. Discovery fails
-> if any sentinel is unavailable. Valid version-only root manifest changes do
-> not run model evaluations; repository versioning and manifest checks
-> validate those mechanical edits. Skill, agent, test, and semantic manifest
-> changes keep their normal targeted plugin evaluation surface.
+> `agentic-workflows/build-failure-analysis`. The runner sentinel uses a fixed
+> list of at most 15 named stimuli, not the full runner eval. The sentinels
+> exercise the Vally baseline, isolated, plugin, comparison, and adaptation
+> path, the native custom-agent adapter, and the workflow-prompt SDK lane
+> without making infrastructure validation depend on unrelated evals in those
+> plugins. Discovery fails if any sentinel is unavailable. Valid version-only
+> root manifest changes do not run model evaluations. Repository versioning
+> and manifest checks validate those mechanical edits. Skill, agent, test,
+> and semantic manifest changes keep their normal targeted plugin evaluation
+> surface.
 
-> Current Vally runs use a version-checked SDK 1.0.11/1.0.13/1.0.14/1.0.15 startup guard. It waits for
-> filesystem-provider setup before sessions start and shares concurrent startup
-> calls. Session-provider errors are harness failures, not skill-quality verdicts.
+> Current Vally runs use a version-checked SDK startup guard. On older supported
+> versions it waits for filesystem-provider setup before sessions start and shares
+> concurrent startup calls. SDK 1.0.29 and 1.0.34 handle both natively.
+> Session-provider errors are harness failures, not skill-quality verdicts.
 > This does not change the historical result schema documented below.
 
 > **Vally schema:** Vally adapter results use an independently owned and
@@ -487,9 +490,11 @@ Each scenario includes two required runs (baseline + isolated). It may also incl
 > `dotnet dnx Microsoft.AITools.BinlogMcp --yes --prerelease` stdio launch
 > shape as input, then rewrites it to package version 3.0.2 with a
 > validator-owned NuGet configuration, trusted source, and private package and
-> HTTP caches. Plugin-supplied environment variables, arbitrary runtimes,
-> scripts, projects, and package substitutions are rejected before the server
-> starts.
+> HTTP caches. The validator also disables the server's generic-host
+> configuration reload (`DOTNET_hostBuilder__reloadConfigOnChange=false`), as
+> the shipped manifests do. Plugin-supplied environment variables, arbitrary
+> runtimes, scripts, projects, and package substitutions are rejected before
+> the server starts.
 
 > **Command graders:** A Vally `run-command` grader with an explicit `args`
 > array executes `command` directly with those argument boundaries preserved.

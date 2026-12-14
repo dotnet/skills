@@ -1,0 +1,12 @@
+diff --git a/project/App.csproj b/project/App.csproj
+--- a/project/App.csproj
++++ b/project/App.csproj
+@@ -6,7 +6,7 @@
+     <BuildLabel Condition="'$(BuildLabel)' == ''">local</BuildLabel>
+   </PropertyGroup>
+ 
+-  <Target Name="BeforeBuild">
++  <Target Name="GenerateBuildInfo" BeforeTargets="CoreCompile">
+     <PropertyGroup>
+       <BuildInfoFile>$(IntermediateOutputPath)BuildInfo.g.cs</BuildInfoFile>
+     </PropertyGroup>

@@ -682,6 +682,7 @@ jobs:
           cp "$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/sdk-startup.mjs" \
             "$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/vally.mjs" \
             "$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/runtime-identity.mjs" \
+            "$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/select-canary-stimuli.mjs" \
             "$RUNNER_TEMP/evaluation-tools/"
           npm ci \
             --prefix "$RUNNER_TEMP/evaluation-tools" \
@@ -696,6 +697,21 @@ jobs:
           chmod +x "$RUNNER_TEMP/evaluation-tools/vally.mjs"
           ln -s ../vally.mjs "$RUNNER_TEMP/evaluation-tools/bin/vally"
           echo "$RUNNER_TEMP/evaluation-tools/bin" >> "$GITHUB_PATH"
+
+      - name: Scope infrastructure canary stimuli
+        if: ${{ matrix.entry.canary_stimuli != null }}
+        env:
+          CANARY_STIMULI: ${{ toJSON(matrix.entry.canary_stimuli) }}
+          EXPECTED_EVAL_COUNT: ${{ steps.find-evals.outputs.count }}
+        run: |
+          if [ "$EXPECTED_EVAL_COUNT" != "1" ]; then
+            echo "::error::A stimulus allowlist requires exactly one eval spec"
+            exit 1
+          fi
+          # Keep the canonical path in this job's disposable checkout so fixtures,
+          # Vally retries, and verdict adaptation all resolve the same spec.
+          EVAL_SPEC=$(cat "$RUNNER_TEMP/evaluation-expected-evals.txt")
+          node "$RUNNER_TEMP/evaluation-tools/select-canary-stimuli.mjs" "$EVAL_SPEC"
 
       # Vally has no overfitting judge, so retain skill-validator's standalone
       # `overfitting` command. Its archive comes from prepare-validator in this
