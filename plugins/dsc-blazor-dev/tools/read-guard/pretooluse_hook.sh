@@ -15,7 +15,7 @@ case "$INPUT" in
 esac
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || echo .)"
 for c in python3 python py; do
-  if command -v "$c" >/dev/null 2>&1; then
+  if command -v "$c" >/dev/null 2>&1 && "$c" -c '' >/dev/null 2>&1; then
     printf '%s' "$INPUT" | "$c" "$here/read_guard.py"
     exit 0
   fi

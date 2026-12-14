@@ -29,7 +29,7 @@ ok()   { echo "ok   $1"; }
 bad()  { echo "FAIL $1"; FAIL=1; }
 
 PY=""
-for c in python3 python py; do command -v "$c" >/dev/null 2>&1 && { PY="$c"; break; }; done
+for c in python3 python py; do command -v "$c" >/dev/null 2>&1 && "$c" -c "" >/dev/null 2>&1 && { PY="$c"; break; }; done
 NODE=""; command -v node >/dev/null 2>&1 && NODE=node
 
 # winpath <posix path> -> a path python/node on this OS can open (C:/x/y on Git Bash).
@@ -82,7 +82,15 @@ pre "main-thread-guard deny (main thread writes .razor)" DENY \
   "blazor-dev routing"
 pre "main-thread-guard fast path stays silent" SILENT \
   '{"session_id":"s3","tool_name":"Edit","tool_input":{"file_path":"/a/b.cs","old_string":"/// tpyo","new_string":"/// typo"}}'
-pre "comment-guard deny (subagent adds a comment to .cs)" DENY   '{"session_id":"s9","agent_type":"blazor-dev:blazor-developer","agent_id":"z","tool_name":"Edit","tool_input":{"file_path":"/a/b.cs","old_string":"x = 1;","new_string":"// set x\nx = 1;"}}'   "no comments in code"
+CG_JSON='{"session_id":"s9","agent_type":"blazor-dev:blazor-developer","agent_id":"z","tool_name":"Edit","tool_input":{"file_path":"/a/b.cs","old_string":"x = 1;","new_string":"// set x\nx = 1;"}}'
+cg_out="$(printf '%s' "$CG_JSON" | bash "$PRE")"
+if [ "$(json_get "$cg_out" hookSpecificOutput.updatedInput.new_string 2>/dev/null)" = "x = 1;" ] \
+   && json_get "$cg_out" hookSpecificOutput.additionalContext 2>/dev/null | grep -q "REMOVED" \
+   && ! printf '%s' "$cg_out" | grep -q '"permissionDecision"'; then
+  ok "comment-guard strips the added comment, warns the agent, leaves the permission flow alone"
+else
+  bad "comment-guard rewrite (got: ${cg_out:0:200})"
+fi
 pre "subagent Edit of .cs is allowed" SILENT \
   '{"session_id":"s4","agent_type":"blazor-dev:blazor-developer","agent_id":"y","tool_name":"Edit","tool_input":{"file_path":"/a/b.cs","old_string":"a","new_string":"b"}}'
 pre "main thread Write of .md is allowed" SILENT \
