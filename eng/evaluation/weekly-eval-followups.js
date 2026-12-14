@@ -174,12 +174,10 @@ async function publishFollowups({
     encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, timeout: 30000,
   });
   const dashboard = JSON.parse(raw);
-  const missingSources = [];
-  const findings = findingsFromDashboard(
-    dashboard, windowEnd, exists,
-    (identity, file) => missingSources.push({ identity, file }),
-  );
-  if (missingSources.length > 0) {
+  const candidates = findingsFromDashboard(dashboard, windowEnd, () => true);
+  const findings = [];
+  let sourceUnavailable = 0;
+  if (candidates.length > 0) {
     const { owner, repo } = context.repo;
     const repository = await github.rest.repos.get({ owner, repo });
     const defaultBranch = repository.data?.default_branch;
@@ -194,24 +192,30 @@ async function publishFollowups({
     runGit('git', ['fetch', '--no-tags', '--depth=1', 'origin', defaultSha], {
       stdio: 'pipe', timeout: 60000,
     });
-    for (const source of missingSources) {
+    for (const finding of candidates) {
+      const file = sourceFile(finding.directory);
       const listed = runGit(
-        'git', ['ls-tree', '--name-only', defaultSha, '--', source.file],
+        'git', ['ls-tree', '--name-only', defaultSha, '--', file],
         { encoding: 'utf8', maxBuffer: 1024 * 1024, timeout: 30000 },
       ).trim();
-      if (listed === source.file) {
+      if (listed === '') {
+        sourceUnavailable += 1;
+        continue;
+      }
+      if (listed !== file) throw new Error('Invalid default branch source validation result');
+      if (!(exists ?? fs.existsSync)(file)) {
         throw new Error(
           `Finding source is unavailable in the workflow checkout but active on `
-          + `the pinned default branch: ${source.identity}`,
+          + `the pinned default branch: ${finding.identity}`,
         );
       }
-      if (listed !== '') throw new Error('Invalid default branch source validation result');
+      findings.push(finding);
     }
   }
   const result = await fileFindings({
     github, context, findings, reportUrl, dataSha, weekKey: isoWeekKey(new Date(windowEnd)),
   });
-  return { ...result, sourceUnavailable: missingSources.length };
+  return { ...result, sourceUnavailable };
 }
 
 module.exports = { findingsFromDashboard, fileFindings, publishFollowups };

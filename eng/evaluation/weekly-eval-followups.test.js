@@ -284,7 +284,9 @@ test('production path uses the published report snapshot without agent fields', 
     github: state.github, context, reportUrl, dataSha, windowEnd, exists: () => true,
     runGit: (command, args) => {
       commands.push([command, args]);
-      return args[0] === 'show' ? JSON.stringify(dashboard()) : '';
+      if (args[0] === 'show') return JSON.stringify(dashboard());
+      if (args[0] === 'ls-tree') return `${args.at(-1)}\n`;
+      return '';
     },
   });
   assert.equal(result.created, 1);
@@ -295,6 +297,11 @@ test('production path uses the published report snapshot without agent fields', 
   assert.deepEqual(commands, [
     ['git', ['fetch', '--no-tags', '--depth=1', 'origin', dataSha]],
     ['git', ['show', `${dataSha}:data/skill-value.json`]],
+    ['git', ['fetch', '--no-tags', '--depth=1', 'origin', 'c'.repeat(40)]],
+    ['git', [
+      'ls-tree', '--name-only', 'c'.repeat(40), '--',
+      'plugins/example/skills/skill-0/SKILL.md',
+    ]],
   ]);
   for (const [args, error] of [
     [{ dataSha: 'invalid', windowEnd }, /snapshot unavailable/],
@@ -316,7 +323,11 @@ test('production path reports unavailable sources and continues valid follow-ups
     exists: path => path.endsWith('skill-1/SKILL.md'),
     runGit: (command, args) => {
       commands.push([command, args]);
-      return args[0] === 'show' ? JSON.stringify(dashboard({}, 2)) : '';
+      if (args[0] === 'show') return JSON.stringify(dashboard({}, 2));
+      if (args[0] === 'ls-tree' && args.at(-1).endsWith('skill-1/SKILL.md')) {
+        return `${args.at(-1)}\n`;
+      }
+      return '';
     },
   });
   assert.deepEqual(result, {
@@ -329,7 +340,24 @@ test('production path reports unavailable sources and continues valid follow-ups
       'ls-tree', '--name-only', 'c'.repeat(40), '--',
       'plugins/example/skills/skill-0/SKILL.md',
     ]],
+    ['git', [
+      'ls-tree', '--name-only', 'c'.repeat(40), '--',
+      'plugins/example/skills/skill-1/SKILL.md',
+    ]],
   ]);
+});
+
+test('production path skips a source present only in the stale workflow checkout', async () => {
+  const state = mock();
+  const result = await publishFollowups({
+    github: state.github, context, reportUrl, dataSha, windowEnd,
+    exists: () => true,
+    runGit: (_command, args) => args[0] === 'show' ? JSON.stringify(dashboard()) : '',
+  });
+  assert.deepEqual(result, {
+    created: 0, tracked: 0, deferred: 0, sourceUnavailable: 1,
+  });
+  assert.deepEqual(state.created, []);
 });
 
 test('production path fails before writes when a source is active on the pinned default branch',
