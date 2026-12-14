@@ -34,7 +34,9 @@ fixtures or graders from other suites, changes anywhere under `tests/` between
 the compared revisions conservatively skip the gate. Changes to any other
 tracked file outside the evaluated skills' own directories also skip it, which
 avoids comparing results across evaluator, grader, runner, experiment, or tool
-schema changes. Both baseline- and treatment-arm timeouts make results
+schema changes. It also checks the trusted `github.workflow_sha` used by the
+reusable evaluation workflow against the dashboard commit, since it can differ
+from the PR head. Both baseline- and treatment-arm timeouts make results
 ineligible. Dashboard records must explicitly be timeout- and recovery-free,
 so older records without either-arm timeout or recovery metadata are skipped
 until a new clean baseline is published. A failed comparison step is a workflow

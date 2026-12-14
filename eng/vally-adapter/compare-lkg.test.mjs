@@ -52,7 +52,19 @@ function fixture(t) {
     commit("published dashboard history");
   }
 
-  return { write, commit, git, publish, options: { base: baseline, head, dashboardRef: "dashboard" } };
+  function makeToolingRevision(path) {
+    const dashboardTip = git("rev-parse", "HEAD");
+    git("switch", "--quiet", "--detach", baseline);
+    write(path, "updated trusted tooling");
+    const toolingSha = commit("trusted tooling update");
+    git("switch", "--quiet", "--detach", dashboardTip);
+    return toolingSha;
+  }
+
+  return {
+    write, commit, git, publish, makeToolingRevision,
+    options: { base: baseline, head, toolingSha: baseline, dashboardRef: "dashboard" },
+  };
 }
 
 test("chooses the newest clean matching main result and blocks only beyond 15 pp", (t) => {
@@ -114,6 +126,17 @@ test("shared fixture changes skip both PR and historical comparisons", (t) => {
 
 });
 
+test("trusted tooling changes after the PR branch cannot be missed", (t) => {
+  const { options, publish, makeToolingRevision } = fixture(t);
+  publish([history(options.base, 0.90, 1)]);
+  const toolingSha = makeToolingRevision("eng/vally-adapter/adapt.mjs");
+  const [row] = compareLkg([skill], { ...options, base: toolingSha, toolingSha });
+  assert.equal(row.reason,
+    "Measurement inputs changed outside the evaluated skill directories since the dashboard baseline");
+  assert.equal(row.commit, undefined);
+  assert.equal(row.regressed, undefined);
+});
+
 for (const input of [
   ".github/graders/shared.md",
   "eng/vally-adapter/adapt.mjs",
@@ -150,7 +173,8 @@ test("consolidation gates full evals but skips canary artifacts from the same sk
   const script = fileURLToPath(new URL("./consolidate.mjs", import.meta.url));
   const args = [
     script, "--format", "lkg", "--root", "artifacts",
-    "--base", options.base, "--commit", options.head, "--dashboard-ref", options.dashboardRef,
+    "--base", options.base, "--commit", options.head, "--tooling-sha", options.toolingSha,
+    "--dashboard-ref", options.dashboardRef,
     "--matrix", JSON.stringify([{ name: "demo-canary", canary_stimuli: ["One scenario"] }, { name: "demo-full" }]),
   ];
   const run = (output) => execFileSync(process.execPath, args, {

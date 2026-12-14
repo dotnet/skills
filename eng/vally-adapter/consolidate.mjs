@@ -20,6 +20,7 @@ const { values: opts, positionals } = parseArgs({
     root: { type: "string" },
     commit: { type: "string" },
     base: { type: "string" },
+    "tooling-sha": { type: "string" },
     "dashboard-ref": { type: "string" },
     matrix: { type: "string" },
     help: { type: "boolean", default: false },
@@ -37,7 +38,7 @@ Consolidates per-target results.json into a markdown summary table.
 Options:
   --format <full|simple|lkg>  full: all metrics and details (workflow summary).
                           simple: decision and repair view (PR comment).
-                          lkg: compare against dashboard history; requires --base and --dashboard-ref.
+                          lkg: compare against dashboard history; requires --base, --tooling-sha and --dashboard-ref.
   --output <file>         Write markdown here (default: stdout).
   --root <dir>            Recursively discover results.json and
                           adapter-summary.json under this directory.
@@ -124,7 +125,12 @@ verdicts.sort(
 
 if (opts.format === "lkg") {
   if (!verdicts.length) throw new Error("No verdicts available for LKG comparison");
-  const rows = compareLkg(verdicts, { base: opts.base, head: opts.commit, dashboardRef: opts["dashboard-ref"] });
+  const rows = compareLkg(verdicts, {
+    base: opts.base,
+    head: opts.commit,
+    toolingSha: opts["tooling-sha"],
+    dashboardRef: opts["dashboard-ref"],
+  });
   const markdown = formatLkg(rows);
   if (opts.output) writeFileSync(opts.output, markdown);
   else process.stdout.write(markdown);

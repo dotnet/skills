@@ -37,8 +37,10 @@ function eligible(preference) {
   return preference?.conclusive === true && preference.underpowered === false && isScore(preference.netWin);
 }
 
-export function compareLkg(verdicts, { base, head, dashboardRef }) {
-  if (!sha.test(base) || !sha.test(head)) throw new Error("LKG requires the bound PR base and head SHAs");
+export function compareLkg(verdicts, { base, head, toolingSha, dashboardRef }) {
+  if (!sha.test(base) || !sha.test(head) || !sha.test(toolingSha)) {
+    throw new Error("LKG requires the bound PR base, head, and trusted tooling SHAs");
+  }
   const mergeBase = git("merge-base", base, head);
   const files = new Set(git("ls-tree", "-r", "--name-only", dashboardRef, "--", "data").split("\n"));
   const histories = new Map();
@@ -99,7 +101,10 @@ export function compareLkg(verdicts, { base, head, dashboardRef }) {
 
       // Skill-directory changes are the feature under evaluation. Any other
       // tracked repository change can alter the evaluator or measurement.
-      const historicalInputChange = comparableInputs(commit, head, skillDirectories);
+      // The reusable workflow runs trusted tooling at workflow_sha, which can
+      // differ from the PR head even when the head contains only a skill edit.
+      const historicalInputChange = comparableInputs(commit, head, skillDirectories)
+        ?? comparableInputs(commit, toolingSha, skillDirectories);
       if (historicalInputChange) {
         row.reason = `${historicalInputChange} since the dashboard baseline`;
         continue;

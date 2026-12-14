@@ -1031,7 +1031,8 @@ jobs:
         env:
           BASE_SHA: ${{ needs.gate.outputs.base_sha }}
           HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
-        run: git fetch --filter=blob:none origin "$BASE_SHA" "$HEAD_SHA"
+          TOOLING_SHA: ${{ needs.evaluate.outputs.tooling_sha }}
+        run: git fetch --filter=blob:none origin "$BASE_SHA" "$HEAD_SHA" "$TOOLING_SHA"
 
       - name: Download all result artifacts
         if: needs.evaluate.result != 'skipped'
@@ -1051,6 +1052,7 @@ jobs:
           EXPECTED_ENTRIES: ${{ needs.discover.outputs.entries }}
           BASE_SHA: ${{ needs.gate.outputs.base_sha }}
           HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
+          TOOLING_SHA: ${{ needs.evaluate.outputs.tooling_sha }}
           GH_TOKEN: ${{ github.token }}
         run: |
           PR_NUMBER=${{ needs.gate.outputs.pr_number }}
@@ -1108,7 +1110,7 @@ jobs:
             node eng/vally-adapter/consolidate.mjs --format full --root all-results/ --output summary-body.md --commit "${{ needs.gate.outputs.head_sha }}"
             node eng/vally-adapter/consolidate.mjs --format simple --root all-results/ --output simplified-body.md --commit "${{ needs.gate.outputs.head_sha }}"
             if ! node eng/vally-adapter/consolidate.mjs --format lkg --root all-results/ \
-              --base "$BASE_SHA" --commit "$HEAD_SHA" --matrix "$EXPECTED_ENTRIES" \
+              --base "$BASE_SHA" --commit "$HEAD_SHA" --tooling-sha "$TOOLING_SHA" --matrix "$EXPECTED_ENTRIES" \
               --dashboard-ref refs/remotes/origin/dashboard-eval-data --output lkg-body.md; then
               printf '\n**Delta vs main unavailable:** Check the workflow logs; `evaluation-status` cannot pass without the comparison.\n' > lkg-body.md
             fi
