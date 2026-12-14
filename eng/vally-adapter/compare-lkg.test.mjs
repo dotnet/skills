@@ -41,8 +41,9 @@ function fixture(t) {
   }
   git("init", "-q");
   write("tests/demo/target/eval.yaml", "original");
+  write("plugins/demo/skills/target/SKILL.md", "original skill");
   const baseline = commit("main baseline");
-  write("skill.md", "updated");
+  write("plugins/demo/skills/target/SKILL.md", "updated skill");
   const head = commit("PR");
   git("switch", "--quiet", "--orphan", "dashboard");
 
@@ -57,6 +58,7 @@ function fixture(t) {
 test("chooses the newest clean matching main result and blocks only beyond 15 pp", (t) => {
   const { options, publish } = fixture(t);
   publish([
+    history("a".repeat(40), 0.90, 8),
     history(options.base, 0.40, 2),
     history(options.base, 0.90, 6, {}, { timedOut: true }),
     history(options.base, 0.90, 5, {}, { hadRecovery: true }),
@@ -90,9 +92,10 @@ test("skips missing, unusable, and changed evals without marking a regression", 
   git("switch", "--quiet", "--detach", options.head);
   write("tests/demo/target/fixture.txt", "changed");
   const changedHead = commit("changed measurement");
-  assert.equal(compareLkg([skill], { ...options, head: changedHead })[0].reason, "Eval inputs changed in this PR");
+  assert.equal(compareLkg([skill], { ...options, head: changedHead })[0].reason,
+    "Shared eval inputs may have changed");
   assert.equal(compareLkg([skill], { ...options, base: changedHead, head: changedHead })[0].reason,
-    "Eval inputs differ from the dashboard baseline");
+    "Shared eval inputs may have changed since the dashboard baseline");
 });
 
 test("shared fixture changes skip both PR and historical comparisons", (t) => {
@@ -100,12 +103,38 @@ test("shared fixture changes skip both PR and historical comparisons", (t) => {
   publish([history(options.base, 0.90, 1)]);
   git("switch", "--quiet", "--detach", options.head);
   write("tests/shared/sibling/fixtures/input.txt", "updated shared fixture");
-  const newHead = commit("changed a fixture outside the target directory");
+  const newHead = commit("changed shared fixture");
   assert.equal(compareLkg([skill], { ...options, head: newHead })[0].reason,
-    "Shared eval inputs may have changed in this PR");
+    "Shared eval inputs may have changed");
   assert.equal(compareLkg([skill], { ...options, base: newHead, head: newHead })[0].reason,
-    "Shared eval inputs may differ from the dashboard baseline");
+    "Shared eval inputs may have changed since the dashboard baseline");
+
 });
+
+for (const input of [
+  ".github/graders/shared.md",
+  "eng/vally-adapter/adapt.mjs",
+  "dotnet-skills.experiment.yaml",
+]) {
+  test(`changes to ${input} cannot clear or trigger a comparison`, (t) => {
+    const { options, write, git, commit, publish } = fixture(t);
+    publish([history(options.base, 0.90, 1)]);
+    git("switch", "--quiet", "--detach", options.head);
+    write(input, "updated measurement input");
+    const head = commit("changed measurement input");
+    for (const netWin of [0.1, 0.9]) {
+      const [row] = compareLkg([{ ...skill, netWin }], { ...options, head });
+      assert.equal(row.reason, "Measurement inputs changed outside the evaluated skill directories");
+      assert.equal(row.commit, undefined);
+      assert.equal(row.regressed, undefined);
+    }
+    const [historical] = compareLkg([skill], { ...options, base: head, head });
+    assert.equal(historical.reason,
+      "Measurement inputs changed outside the evaluated skill directories since the dashboard baseline");
+    assert.equal(historical.commit, undefined);
+    assert.equal(historical.regressed, undefined);
+  });
+}
 
 test("consolidation gates full evals but skips canary artifacts from the same skill", (t) => {
   const { options, write, publish } = fixture(t);

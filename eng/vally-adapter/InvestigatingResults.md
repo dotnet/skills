@@ -31,7 +31,10 @@ passes. Inspect the reported dashboard commit and lost stimulus votes before
 changing the skill. New skills, unmatched model pairs, and infrastructure
 canaries that run only a subset of stimuli are skipped. Because specs can stage
 fixtures or graders from other suites, changes anywhere under `tests/` between
-the compared revisions conservatively skip the gate. Dashboard records must
+the compared revisions conservatively skip the gate. Changes to any other
+tracked file outside the evaluated skills' own directories also skip it, which
+avoids comparing results across evaluator, grader, runner, experiment, or tool
+schema changes. Dashboard records must
 explicitly be timeout- and recovery-free, so older records without recovery
 metadata are skipped until a new clean baseline is published. A failed
 comparison step is a workflow error, not evidence of a regression.

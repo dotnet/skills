@@ -15,8 +15,22 @@ function ancestor(older, newer) {
   throw new Error(`Could not check ancestry of ${older}: ${result.error ?? result.stderr}`);
 }
 
-function changed(older, newer, path) {
-  return git("diff", "--no-ext-diff", "--name-only", older, newer, "--", path) !== "";
+function isAvailableCommit(commit) {
+  const result = spawnSync("git", ["cat-file", "-e", `${commit}^{commit}`], { encoding: "utf8" });
+  if (result.status === 0) return true;
+  if (/not a valid object name|could not get object info|bad object/i.test(result.stderr ?? "")) return false;
+  throw new Error(`Could not verify dashboard commit ${commit}: ${result.error ?? result.stderr}`);
+}
+
+function comparableInputs(older, newer, skillDirectories) {
+  const paths = git("diff", "--no-ext-diff", "--name-only", older, newer).split("\n").filter(Boolean);
+  if (paths.some((path) => path.startsWith("tests/"))) {
+    return "Shared eval inputs may have changed";
+  }
+  if (paths.some((path) => !skillDirectories.some((directory) => path.startsWith(directory)))) {
+    return "Measurement inputs changed outside the evaluated skill directories";
+  }
+  return null;
 }
 
 function eligible(preference) {
@@ -29,13 +43,14 @@ export function compareLkg(verdicts, { base, head, dashboardRef }) {
   const files = new Set(git("ls-tree", "-r", "--name-only", dashboardRef, "--", "data").split("\n"));
   const histories = new Map();
   const ancestry = new Map();
-  const testTreeChanges = new Map();
-  function evalTreeChanged(from) {
-    // Vally specs can stage files from other suites, even across plugins.
-    if (!testTreeChanges.has(from)) testTreeChanges.set(from, changed(from, head, "tests/"));
-    return testTreeChanges.get(from);
-  }
   const rows = [];
+
+  const skillDirectories = verdicts
+    .filter((verdict) => verdict.skillKind === "skill"
+      && typeof verdict.plugin === "string" && slug.test(verdict.plugin)
+      && typeof verdict.skillName === "string" && slug.test(verdict.skillName))
+    .map((verdict) => `plugins/${verdict.plugin}/skills/${verdict.skillName}/`);
+  const prInputChange = comparableInputs(mergeBase, head, skillDirectories);
 
   for (const verdict of verdicts) {
     if (verdict.skillKind !== "skill") continue;
@@ -46,18 +61,12 @@ export function compareLkg(verdicts, { base, head, dashboardRef }) {
 
     const row = { plugin, skillName, model, judgeModel, current: verdict.netWin };
     rows.push(row);
-    const path = `tests/${plugin}/${skillName}/`;
     if (verdict.isCanary) {
       row.reason = "Infrastructure canary uses a stimulus subset";
       continue;
     }
-    if (changed(mergeBase, head, path)) {
-      row.reason = "Eval inputs changed in this PR";
-      if (!git("ls-tree", mergeBase, "--", `${path}eval.yaml`)) row.reason += " (new eval; no comparable baseline)";
-      continue;
-    }
-    if (evalTreeChanged(mergeBase)) {
-      row.reason = "Shared eval inputs may have changed in this PR";
+    if (prInputChange) {
+      row.reason = prInputChange;
       continue;
     }
     if (!eligible(verdict) || !["VALID_PASS", "VALID_NO_CHANGE"].includes(verdict.state)
@@ -83,16 +92,15 @@ export function compareLkg(verdicts, { base, head, dashboardRef }) {
           || historical.timedOut !== false || historical.hadRecovery !== false
           || historical.targetActivationFailed || historical.completionRegressed
           || historical.activationContract?.passed === false || !eligible(historical.preference)) continue;
+      if (!isAvailableCommit(commit)) continue;
       if (!ancestry.has(commit)) ancestry.set(commit, ancestor(commit, base));
       if (!ancestry.get(commit)) continue;
 
-      // Do not pick older results to get around a changed measurement.
-      if (changed(commit, head, path)) {
-        row.reason = "Eval inputs differ from the dashboard baseline";
-        break;
-      }
-      if (evalTreeChanged(commit)) {
-        row.reason = "Shared eval inputs may differ from the dashboard baseline";
+      // Skill-directory changes are the feature under evaluation. Any other
+      // tracked repository change can alter the evaluator or measurement.
+      const historicalInputChange = comparableInputs(commit, head, skillDirectories);
+      if (historicalInputChange) {
+        row.reason = `${historicalInputChange} since the dashboard baseline`;
         break;
       }
       row.baseline = historical.preference.netWin;
