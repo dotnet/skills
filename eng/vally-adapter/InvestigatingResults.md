@@ -23,6 +23,17 @@ package-manifest/eval source links.
 
 Every target runs in up to three variants — **baseline** (no target), **isolated** (only the target plus declared dependencies), and **plugin** (the production plugin surface). Skill evals run through Vally (`@microsoft/vally-cli`). Agent evals run through `skill-validator evaluate`, which registers `CustomAgents` directly and retains target activation, nested delegation, invoked skills, tool calls, completion, tokens, and wall time. Both adapters write one `results.json` per expected target, including an explicit invalid result when required evidence is missing.
 
+For PRs, **Delta vs main** is a separate `evaluation-status` gate for skill
+results. It subtracts the newest eligible dashboard `SkillValue` net win
+from the PR `netWin` for the same skill, executor, and judge. A drop of
+more than 15 percentage points blocks even if the existing no-skill verdict
+passes. Inspect the reported dashboard commit and lost stimulus votes before
+changing the skill. New skills, unmatched model pairs, changed files in the
+skill's eval directory, and runs without clean, conclusive evidence are
+reported as skipped. Dashboard records with timeouts or recorded recovery
+are not eligible. Missing history is a skip; a failed comparison step is a
+workflow error, not evidence of a regression.
+
 PR target discovery treats a root `plugin.json` edit as a full-plugin behavior
 change only when fields other than `version` differ. The automated version sync
 stamps generated versions into the root, Claude, and Codex manifests without

@@ -15,6 +15,7 @@ test('activation evidence separates implementation stops after activation', () =
       skillPath: 'plugins/demo/skills/demo-skill',
       passed: false,
       reason: 'test',
+      recoveredErrors: [{ phase: 'executor', kind: 'transient' }],
       scenarios: [{
         scenarioName: 'implement-feature',
         expectActivation: true,
@@ -64,6 +65,7 @@ test('activation evidence separates implementation stops after activation', () =
 
     assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
     const data = JSON.parse(fs.readFileSync(path.join(tempDir, 'demo.json'), 'utf8'));
+    assert.equal(data.entries.SkillValue[0].skills[0].hadRecovery, true);
     const [scenario, legacy] = data.entries.Quality[0].verdictEvidence[0].activationScenarios;
 
     assert.equal(scenario.workKind, 'implementation');
