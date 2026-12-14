@@ -29,6 +29,12 @@ export function compareLkg(verdicts, { base, head, dashboardRef }) {
   const files = new Set(git("ls-tree", "-r", "--name-only", dashboardRef, "--", "data").split("\n"));
   const histories = new Map();
   const ancestry = new Map();
+  const testTreeChanges = new Map();
+  function evalTreeChanged(from) {
+    // Vally specs can stage files from other suites, even across plugins.
+    if (!testTreeChanges.has(from)) testTreeChanges.set(from, changed(from, head, "tests/"));
+    return testTreeChanges.get(from);
+  }
   const rows = [];
 
   for (const verdict of verdicts) {
@@ -41,13 +47,22 @@ export function compareLkg(verdicts, { base, head, dashboardRef }) {
     const row = { plugin, skillName, model, judgeModel, current: verdict.netWin };
     rows.push(row);
     const path = `tests/${plugin}/${skillName}/`;
+    if (verdict.isCanary) {
+      row.reason = "Infrastructure canary uses a stimulus subset";
+      continue;
+    }
     if (changed(mergeBase, head, path)) {
       row.reason = "Eval inputs changed in this PR";
       if (!git("ls-tree", mergeBase, "--", `${path}eval.yaml`)) row.reason += " (new eval; no comparable baseline)";
       continue;
     }
+    if (evalTreeChanged(mergeBase)) {
+      row.reason = "Shared eval inputs may have changed in this PR";
+      continue;
+    }
     if (!eligible(verdict) || !["VALID_PASS", "VALID_NO_CHANGE"].includes(verdict.state)
         || verdict.errors?.length || verdict.recoveredErrors?.length
+        || verdict.executionContext?.executorRecovered
         || verdict.scenarios?.some((scenario) => scenario.timedOut)) {
       row.reason = "PR result is not clean, conclusive evidence";
       continue;
@@ -65,7 +80,7 @@ export function compareLkg(verdicts, { base, head, dashboardRef }) {
       hasSkill = true;
       const commit = entry.commit?.id;
       if (entry.model !== model || entry.judgeModel !== judgeModel || !sha.test(commit)
-          || historical.timedOut !== false || historical.hadRecovery === true
+          || historical.timedOut !== false || historical.hadRecovery !== false
           || historical.targetActivationFailed || historical.completionRegressed
           || historical.activationContract?.passed === false || !eligible(historical.preference)) continue;
       if (!ancestry.has(commit)) ancestry.set(commit, ancestor(commit, base));
@@ -74,6 +89,10 @@ export function compareLkg(verdicts, { base, head, dashboardRef }) {
       // Do not pick older results to get around a changed measurement.
       if (changed(commit, head, path)) {
         row.reason = "Eval inputs differ from the dashboard baseline";
+        break;
+      }
+      if (evalTreeChanged(commit)) {
+        row.reason = "Shared eval inputs may differ from the dashboard baseline";
         break;
       }
       row.baseline = historical.preference.netWin;

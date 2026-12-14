@@ -15,7 +15,7 @@ test('activation evidence separates implementation stops after activation', () =
       skillPath: 'plugins/demo/skills/demo-skill',
       passed: false,
       reason: 'test',
-      recoveredErrors: [{ phase: 'executor', kind: 'transient' }],
+      executionContext: { executorRecovered: true },
       scenarios: [{
         scenarioName: 'implement-feature',
         expectActivation: true,

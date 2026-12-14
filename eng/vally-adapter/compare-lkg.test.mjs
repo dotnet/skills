@@ -13,7 +13,10 @@ const skill = {
 };
 const history = (commit, netWin, date, entry = {}, result = {}) => ({
   commit: { id: commit }, date, model: skill.model, judgeModel: skill.judgeModel,
-  skills: [{ skill: "target", timedOut: false, preference: { netWin, conclusive: true, underpowered: false }, ...result }],
+  skills: [{
+    skill: "target", timedOut: false, hadRecovery: false,
+    preference: { netWin, conclusive: true, underpowered: false }, ...result,
+  }],
   ...entry,
 });
 
@@ -57,6 +60,7 @@ test("chooses the newest clean matching main result and blocks only beyond 15 pp
     history(options.base, 0.40, 2),
     history(options.base, 0.90, 6, {}, { timedOut: true }),
     history(options.base, 0.90, 5, {}, { hadRecovery: true }),
+    history(options.base, 0.90, 5, {}, { hadRecovery: undefined }),
     history(options.base, 0.90, 4, { judgeModel: "other" }),
     history(options.head, 0.90, 3),
     history(options.base, 0.30, 1),
@@ -73,11 +77,13 @@ test("skips missing, unusable, and changed evals without marking a regression", 
     { ...skill, skillName: "new" },
     { ...skill, judgeModel: "other" },
     { ...skill, underpowered: true },
+    { ...skill, executionContext: { executorRecovered: true } },
     { ...skill, skillKind: "agent" },
   ], options);
   assert.deepEqual(rows.map((row) => row.reason), [
     "No dashboard baseline (new skill or no retained history)",
     "No clean dashboard baseline for this executor/judge pair",
+    "PR result is not clean, conclusive evidence",
     "PR result is not clean, conclusive evidence",
   ]);
 
@@ -89,18 +95,39 @@ test("skips missing, unusable, and changed evals without marking a regression", 
     "Eval inputs differ from the dashboard baseline");
 });
 
-test("consolidation exposes a regression to the workflow without replacing the existing verdict", (t) => {
+test("shared fixture changes skip both PR and historical comparisons", (t) => {
+  const { options, write, git, commit, publish } = fixture(t);
+  publish([history(options.base, 0.90, 1)]);
+  git("switch", "--quiet", "--detach", options.head);
+  write("tests/shared/sibling/fixtures/input.txt", "updated shared fixture");
+  const newHead = commit("changed a fixture outside the target directory");
+  assert.equal(compareLkg([skill], { ...options, head: newHead })[0].reason,
+    "Shared eval inputs may have changed in this PR");
+  assert.equal(compareLkg([skill], { ...options, base: newHead, head: newHead })[0].reason,
+    "Shared eval inputs may differ from the dashboard baseline");
+});
+
+test("consolidation gates full evals but skips canary artifacts from the same skill", (t) => {
   const { options, write, publish } = fixture(t);
   publish([history(options.base, 0.40, 1)]);
-  write("artifacts/leg/demo/target/results.json", {
+  const result = {
     model: skill.model, judgeModel: skill.judgeModel,
     verdicts: [{ ...skill, plugin: undefined, model: undefined, judgeModel: undefined }],
-  });
+  };
+  write("artifacts/vally-results-demo-canary/demo/target/results.json", result);
   const script = fileURLToPath(new URL("./consolidate.mjs", import.meta.url));
-  const report = execFileSync(process.execPath, [
+  const args = [
     script, "--format", "lkg", "--root", "artifacts",
     "--base", options.base, "--commit", options.head, "--dashboard-ref", options.dashboardRef,
-  ], { encoding: "utf8", env: { ...process.env, GITHUB_OUTPUT: "github-output" } });
-  assert.match(report, /demo\/target.*executor \/ judge.*Regression/);
-  assert.equal(readFileSync("github-output", "utf8"), "lkg=regression\n");
+    "--matrix", JSON.stringify([{ name: "demo-canary", canary_stimuli: ["One scenario"] }, { name: "demo-full" }]),
+  ];
+  const run = (output) => execFileSync(process.execPath, args, {
+    encoding: "utf8", env: { ...process.env, GITHUB_OUTPUT: output },
+  });
+  assert.match(run("canary-output"), /demo\/target.*Infrastructure canary uses a stimulus subset/);
+  assert.equal(readFileSync("canary-output", "utf8"), "lkg=clear\n");
+
+  write("artifacts/vally-results-demo-full/demo/target/results.json", result);
+  assert.match(run("full-output"), /demo\/target.*executor \/ judge.*Regression/);
+  assert.equal(readFileSync("full-output", "utf8"), "lkg=regression\n");
 });

@@ -967,7 +967,8 @@ foreach ($verdict in $results.verdicts) {
         activationExpected = $activationExpected
         activationFired    = $activationFired
         timedOut           = $anyTimedOut
-        hadRecovery        = @($verdict.recoveredErrors | Where-Object { $null -ne $_ }).Count -gt 0
+        hadRecovery        = ($verdict.executionContext.executorRecovered -eq $true -or
+            @($verdict.recoveredErrors | Where-Object { $null -ne $_ }).Count -gt 0)
         pairedN            = $baseN
         baseAvailable      = $baseAvail
         treatAvailable     = $treatAvail

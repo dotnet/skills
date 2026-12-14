@@ -1108,7 +1108,8 @@ jobs:
             node eng/vally-adapter/consolidate.mjs --format full --root all-results/ --output summary-body.md --commit "${{ needs.gate.outputs.head_sha }}"
             node eng/vally-adapter/consolidate.mjs --format simple --root all-results/ --output simplified-body.md --commit "${{ needs.gate.outputs.head_sha }}"
             if ! node eng/vally-adapter/consolidate.mjs --format lkg --root all-results/ \
-              --base "$BASE_SHA" --commit "$HEAD_SHA" --dashboard-ref refs/remotes/origin/dashboard-eval-data --output lkg-body.md; then
+              --base "$BASE_SHA" --commit "$HEAD_SHA" --matrix "$EXPECTED_ENTRIES" \
+              --dashboard-ref refs/remotes/origin/dashboard-eval-data --output lkg-body.md; then
               printf '\n**Delta vs main unavailable:** Check the workflow logs; `evaluation-status` cannot pass without the comparison.\n' > lkg-body.md
             fi
 

@@ -613,7 +613,7 @@ test("writes an explicit invalid verdict for every expected eval", () => {
   });
 });
 
-test("every verdict records requested and observed execution provenance", () => {
+test("every verdict records requested and observed execution provenance, including executor recovery", () => {
   withTempDir((root) => {
     const manifestPath = join(root, "runtime-identity.json");
     writeFileSync(
@@ -630,7 +630,13 @@ test("every verdict records requested and observed execution provenance", () => 
       "clean",
       5,
       [evalFile, missingEval],
-      createExperimentWithNativeLogs,
+      (directory) => {
+        const runDir = createExperimentWithNativeLogs(directory);
+        const path = join(runDir, "baseline", "results.jsonl");
+        const record = JSON.parse(readFileSync(path, "utf8").trim());
+        writeJsonl(path, [{ ...record, executorRetry: { attempt: 1, recoveredFrom: { status: "timeout" } } }]);
+        return runDir;
+      },
       undefined,
       ["--execution-context", manifestPath, "--reasoning-effort", "high", "--model", "gpt-5.3-codex", "--judge-model", "claude-opus-4.6"],
     );
@@ -647,6 +653,7 @@ test("every verdict records requested and observed execution provenance", () => 
     assert.equal(context.toolSchemas["gpt-5.3-codex"].sha256, "abc");
     assert.equal(context.observed.trials, 2);
     assert.equal(context.observed.trialsWithSessionLog, 2);
+    assert.equal(context.executorRecovered, true);
     assert.deepEqual(context.observed.runtimeVersions, { "1.0.103": 2 });
     assert.deepEqual(context.byVariant.skilled.terminalPhases, { final_answer: 1 });
 
@@ -657,6 +664,7 @@ test("every verdict records requested and observed execution provenance", () => 
     assert.equal(missing.state, VERDICT_STATES.INVALID_INCONCLUSIVE);
     assert.equal(missing.executionContext.toolchain.runtimeVersion, "1.0.103");
     assert.equal(missing.executionContext.observed.trials, 0);
+    assert.equal(missing.executionContext.executorRecovered, false);
   });
 });
 

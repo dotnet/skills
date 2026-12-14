@@ -21,6 +21,7 @@ const { values: opts, positionals } = parseArgs({
     commit: { type: "string" },
     base: { type: "string" },
     "dashboard-ref": { type: "string" },
+    matrix: { type: "string" },
     help: { type: "boolean", default: false },
   },
   allowPositionals: true,
@@ -41,6 +42,7 @@ Options:
   --root <dir>            Recursively discover results.json and
                           adapter-summary.json under this directory.
   --commit <sha>          Show the exact evaluated commit in the report.
+  --matrix <json>         Matrix entries used to identify scoped LKG canaries.
   --help                  Show this help`);
   process.exit(opts.help ? 0 : 1);
 }
@@ -89,6 +91,9 @@ function readJson(file, label) {
   }
 }
 
+const canaryArtifacts = new Set((opts.matrix === undefined ? [] : JSON.parse(opts.matrix))
+  .filter((entry) => entry.canary_stimuli != null)
+  .map((entry) => `vally-results-${entry.name}`));
 const verdicts = [];
 for (const file of [...new Set(resultFiles)]) {
   const data = readJson(file, "result");
@@ -100,6 +105,7 @@ for (const file of [...new Set(resultFiles)]) {
     verdicts.push({
       ...verdict,
       plugin: basename(dirname(dirname(file))),
+      isCanary: canaryArtifacts.has(basename(dirname(dirname(dirname(file))))),
       model: verdict.model ?? data.model ?? "unknown",
       judgeModel: verdict.judgeModel ?? data.judgeModel ?? "unknown",
     });
