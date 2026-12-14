@@ -36,6 +36,9 @@ stimuli:
         config:
           path: OrderService.Tests.csproj
           value: --settings
+      - type: file-not-exists
+        config:
+          path: ci.runsettings
       - type: run-command
         config:
           command: dotnet test
