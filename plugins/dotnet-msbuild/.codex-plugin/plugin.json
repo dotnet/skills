@@ -12,7 +12,10 @@
         "Microsoft.AITools.BinlogMcp",
         "--yes",
         "--prerelease"
-      ]
+      ],
+      "env": {
+        "DOTNET_hostBuilder__reloadConfigOnChange": "false"
+      }
     }
   }
 }

@@ -782,10 +782,14 @@ public static class AgentRunner
                     Env = new Dictionary<string, string>(hardenedLaunch.Environment),
                 };
 
-                if (def.Env is { Count: > 0 })
+                var ignoredEnv = def.Env?
+                    .Where(kv => !(hardenedLaunch.Environment.TryGetValue(kv.Key, out var hardened) && hardened == kv.Value))
+                    .Select(kv => kv.Key)
+                    .ToArray();
+                if (ignoredEnv is { Length: > 0 })
                 {
                     Console.Error.WriteLine(
-                        $"Ignoring plugin-supplied environment variables for MCP server '{name}'");
+                        $"Ignoring plugin-supplied environment variables for MCP server '{name}': {string.Join(", ", ignoredEnv)}");
                 }
 
                 // Drop custom cwd — MCP servers run in workDir, not attacker-chosen dirs.
@@ -1882,6 +1886,9 @@ public static class AgentRunner
                 ["NUGET_PACKAGES"] = packages,
                 ["NUGET_HTTP_CACHE_PATH"] = httpCache,
                 ["NUGET_FALLBACK_PACKAGES"] = "",
+                // Mirror the shipped plugin manifests: the generic host's appsettings.json
+                // reload watches the working directory recursively and can spin on cyclic links.
+                ["DOTNET_hostBuilder__reloadConfigOnChange"] = "false",
             });
     }
 

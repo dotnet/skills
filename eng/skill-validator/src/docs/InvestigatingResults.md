@@ -490,9 +490,11 @@ Each scenario includes two required runs (baseline + isolated). It may also incl
 > `dotnet dnx Microsoft.AITools.BinlogMcp --yes --prerelease` stdio launch
 > shape as input, then rewrites it to package version 3.0.2 with a
 > validator-owned NuGet configuration, trusted source, and private package and
-> HTTP caches. Plugin-supplied environment variables, arbitrary runtimes,
-> scripts, projects, and package substitutions are rejected before the server
-> starts.
+> HTTP caches. The validator also disables the server's generic-host
+> configuration reload (`DOTNET_hostBuilder__reloadConfigOnChange=false`), as
+> the shipped manifests do. Plugin-supplied environment variables, arbitrary
+> runtimes, scripts, projects, and package substitutions are rejected before
+> the server starts.
 
 > **Command graders:** A Vally `run-command` grader with an explicit `args`
 > array executes `command` directly with those argument boundaries preserved.
