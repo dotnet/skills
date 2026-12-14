@@ -150,7 +150,7 @@ behavior against the corrected executor.
 > or evaluation data stops deployment. This fallback does not repair session-data
 > publication or update the viewer.
 
-> Current Vally PR evaluations default to `claude-sonnet-5` and `gpt-5.6-luna`,
+> Current Vally PR evaluations default to `claude-sonnet-5.5` and `gpt-6-luna`,
 > with judges `gpt-6.1-terra` and `claude-haiku-4.5`, respectively.
 > Explicit profiles and the scheduled cadence can select other models.
 > These defaults do not change the model fields in historical results or the
