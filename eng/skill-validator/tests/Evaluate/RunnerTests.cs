@@ -1459,6 +1459,7 @@ public class BuildSessionConfigTests
         Assert.StartsWith(Path.GetTempPath(), entry.Env["NUGET_PACKAGES"]);
         Assert.StartsWith(Path.GetTempPath(), entry.Env["NUGET_HTTP_CACHE_PATH"]);
         Assert.AreEqual("", entry.Env["NUGET_FALLBACK_PACKAGES"]);
+        Assert.AreEqual("false", entry.Env["DOTNET_hostBuilder__reloadConfigOnChange"]);
     }
 
     [TestMethod]
