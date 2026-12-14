@@ -101,8 +101,9 @@ export function compareLkg(verdicts, { base, head, dashboardRef }) {
       const historicalInputChange = comparableInputs(commit, head, skillDirectories);
       if (historicalInputChange) {
         row.reason = `${historicalInputChange} since the dashboard baseline`;
-        break;
+        continue;
       }
+      delete row.reason;
       row.baseline = historical.preference.netWin;
       row.commit = commit;
       row.delta = row.current - row.baseline;
