@@ -14,7 +14,7 @@ const skill = {
 const history = (commit, netWin, date, entry = {}, result = {}) => ({
   commit: { id: commit }, date, model: skill.model, judgeModel: skill.judgeModel,
   skills: [{
-    skill: "target", timedOut: false, hadRecovery: false,
+    skill: "target", timedOut: false, baselineTimedOut: false, hadRecovery: false,
     preference: { netWin, conclusive: true, underpowered: false }, ...result,
   }],
   ...entry,
@@ -61,6 +61,7 @@ test("chooses the newest clean matching main result and blocks only beyond 15 pp
     history("a".repeat(40), 0.90, 8),
     history(options.base, 0.40, 2),
     history(options.base, 0.90, 6, {}, { timedOut: true }),
+    history(options.base, 0.90, 6, {}, { baselineTimedOut: true }),
     history(options.base, 0.90, 5, {}, { hadRecovery: true }),
     history(options.base, 0.90, 5, {}, { hadRecovery: undefined }),
     history(options.base, 0.90, 4, { judgeModel: "other" }),
@@ -80,11 +81,13 @@ test("skips missing, unusable, and changed evals without marking a regression", 
     { ...skill, judgeModel: "other" },
     { ...skill, underpowered: true },
     { ...skill, executionContext: { executorRecovered: true } },
+    { ...skill, scenarios: [{ baselineTimedOut: true }] },
     { ...skill, skillKind: "agent" },
   ], options);
   assert.deepEqual(rows.map((row) => row.reason), [
     "No dashboard baseline (new skill or no retained history)",
     "No clean dashboard baseline for this executor/judge pair",
+    "PR result is not clean, conclusive evidence",
     "PR result is not clean, conclusive evidence",
     "PR result is not clean, conclusive evidence",
   ]);

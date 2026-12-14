@@ -34,10 +34,11 @@ fixtures or graders from other suites, changes anywhere under `tests/` between
 the compared revisions conservatively skip the gate. Changes to any other
 tracked file outside the evaluated skills' own directories also skip it, which
 avoids comparing results across evaluator, grader, runner, experiment, or tool
-schema changes. Dashboard records must
-explicitly be timeout- and recovery-free, so older records without recovery
-metadata are skipped until a new clean baseline is published. A failed
-comparison step is a workflow error, not evidence of a regression.
+schema changes. Both baseline- and treatment-arm timeouts make results
+ineligible. Dashboard records must explicitly be timeout- and recovery-free,
+so older records without either-arm timeout or recovery metadata are skipped
+until a new clean baseline is published. A failed comparison step is a workflow
+error, not evidence of a regression.
 
 PR target discovery treats a root `plugin.json` edit as a full-plugin behavior
 change only when fields other than `version` differ. The automated version sync

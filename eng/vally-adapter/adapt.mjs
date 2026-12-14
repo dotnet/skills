@@ -894,6 +894,7 @@ function roleToDashboard(role) {
   return {
     judgeResult: { overallScore: role.overallScore },
     metrics: role.metrics,
+    timedOut: role.timedOut,
   };
 }
 
@@ -2021,6 +2022,7 @@ function comparisonToVerdict(report, identity, roles, nonActivationStims, target
         : null,
       observedInAnyRole: observedStimulusNames.has(name),
       timedOut: Boolean(skilled?.timedOut),
+      baselineTimedOut: Boolean(baseline?.timedOut),
       stimulusWork: workKind,
       skillActivationIsolated: activationDiagnostics(
         skilled,

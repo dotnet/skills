@@ -875,6 +875,22 @@ test("ordered events require a non-skill tool call after activation", () => {
   );
 });
 
+test("baseline-arm timeouts survive comparison adaptation", () => {
+  const baselineByStim = new Map([
+    ["Scenario 1", [{ trajectory: { endReason: "agent_timeout" } }]],
+  ]);
+  const verdict = comparisonToVerdict(
+    reportFromScores([1, 1, 1, 1, 1]),
+    IDENTITY,
+    { ...EMPTY_ROLES, baselineByStim },
+    new Set(),
+  );
+  const scenario = verdict.scenarios.find((item) => item.scenarioName === "Scenario 1");
+  assert.equal(scenario.baselineTimedOut, true);
+  assert.equal(scenario.baseline.timedOut, true);
+  assert.equal(scenario.timedOut, false);
+});
+
 test("post-activation telemetry distinguishes continuation from activation-only completion", () => {
   const summary = postActivationFromRecords([
     {
