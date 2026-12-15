@@ -243,12 +243,20 @@ public static class AssertionEvaluator
 
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(5);
 
+    private static readonly Regex LeadingInlineFlags = new(@"^\(\?[ims]+\)", RegexOptions.CultureInvariant);
+
+    // A leading flag group such as (?i), (?m) or (?s) declares the complete flag set, as in Vally:
+    // .NET applies it inline and the match is case-sensitive unless it includes i.
+    // Patterns without one keep the legacy case-insensitive default.
+    internal static RegexOptions GetOutputRegexOptions(string pattern) =>
+        LeadingInlineFlags.IsMatch(pattern) ? RegexOptions.None : RegexOptions.IgnoreCase;
+
     private static AssertionResult EvalOutputMatches(Assertion a, string agentOutput)
     {
         var pattern = a.Pattern ?? "";
         try
         {
-            bool matches = Regex.IsMatch(agentOutput, pattern, RegexOptions.IgnoreCase, RegexTimeout);
+            bool matches = Regex.IsMatch(agentOutput, pattern, GetOutputRegexOptions(pattern), RegexTimeout);
             return new AssertionResult(a, matches,
                 matches
                     ? $"Output matches pattern '{pattern}'"
@@ -266,7 +274,7 @@ public static class AssertionEvaluator
         var pattern = a.Pattern ?? "";
         try
         {
-            bool matches = Regex.IsMatch(agentOutput, pattern, RegexOptions.IgnoreCase, RegexTimeout);
+            bool matches = Regex.IsMatch(agentOutput, pattern, GetOutputRegexOptions(pattern), RegexTimeout);
             return new AssertionResult(a, !matches,
                 !matches
                     ? $"Output does not match pattern '{pattern}' (expected)"

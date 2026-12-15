@@ -23,6 +23,25 @@ package-manifest/eval source links.
 
 Every target runs in up to three variants — **baseline** (no target), **isolated** (only the target plus declared dependencies), and **plugin** (the production plugin surface). Skill evals run through Vally (`@microsoft/vally-cli`). Agent evals run through `skill-validator evaluate`, which registers `CustomAgents` directly and retains target activation, nested delegation, invoked skills, tool calls, completion, tokens, and wall time. Both adapters write one `results.json` per expected target, including an explicit invalid result when required evidence is missing.
 
+For PRs, **Delta vs main** is a separate `evaluation-status` gate for skill
+results. It subtracts the newest eligible dashboard `SkillValue` net win
+from the PR `netWin` for the same skill, executor, and judge. A drop of
+more than 15 percentage points blocks even if the existing no-skill verdict
+passes. Inspect the reported dashboard commit and lost stimulus votes before
+changing the skill. New skills, unmatched model pairs, and infrastructure
+canaries that run only a subset of stimuli are skipped. Because specs can stage
+fixtures or graders from other suites, changes anywhere under `tests/` between
+the compared revisions conservatively skip the gate. Changes to any other
+tracked file outside the evaluated skills' own directories also skip it, which
+avoids comparing results across evaluator, grader, runner, experiment, or tool
+schema changes. It also checks the trusted `github.workflow_sha` used by the
+reusable evaluation workflow against the dashboard commit, since it can differ
+from the PR head. Both baseline- and treatment-arm timeouts make results
+ineligible. Dashboard records must explicitly be timeout- and recovery-free,
+so older records without either-arm timeout or recovery metadata are skipped
+until a new clean baseline is published. A failed comparison step is a workflow
+error, not evidence of a regression.
+
 PR target discovery treats a root `plugin.json` edit as a full-plugin behavior
 change only when fields other than `version` differ. The automated version sync
 stamps generated versions into the root, Claude, and Codex manifests without
@@ -130,7 +149,7 @@ When an evaluation has a non-pass or warning, the PR comment includes a ready-to
 
 ## Quick start
 
-The default PR evaluation profile uses `claude-sonnet-5` and `gpt-5.6-luna`.
+The default PR evaluation profile uses `claude-sonnet-5.5` and `gpt-6-luna`.
 Sonnet is judged by `gpt-6.1-terra`; Luna is judged by `claude-haiku-4.5`.
 The `full` profile includes those defaults. Explicit profile selections still
 apply, and scheduled runs use their configured profile.

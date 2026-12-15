@@ -1,0 +1,19 @@
+<Project DefaultTargets="Build">
+  <!-- Build the packaging tasks during restore so Build can load them. -->
+  <Target Name="Restore">
+    <MSBuild Projects="tasks/Tasks.proj" Targets="Build" />
+  </Target>
+
+  <Target Name="Build">
+    <ReadLinesFromFile File="tasks/obj/tasks.manifest">
+      <Output TaskParameter="Lines" ItemName="AvailableTask" />
+    </ReadLinesFromFile>
+    <PropertyGroup>
+      <AvailableTasks>;@(AvailableTask);</AvailableTasks>
+    </PropertyGroup>
+    <Error Condition="!$(AvailableTasks.Contains(';PackageSigning;'))"
+           Code="TASK4062"
+           Text="The &quot;PackageSigning&quot; task could not be loaded from tasks/obj/tasks.manifest. Confirm that the task is declared." />
+    <Message Importance="high" Text="Loaded tasks: @(AvailableTask)" />
+  </Target>
+</Project>

@@ -140,14 +140,14 @@ on:
 
   # Weekly cadence — one profile per day, keyed off the exact cron string via
   # github.event.schedule (see the find-skills step). Deterministic on re-run.
-  #   Mon/Wed/Fri -> default (claude-sonnet-5 + gpt-5.6-luna)
-  #   Tue/Sat     -> mid     (claude-haiku-4.5, mai-code-1.1-flash, gpt-5.3-codex)
-  #   Thu         -> sol      (gpt-5.6-sol only)
+  #   Mon/Wed/Fri -> default (claude-sonnet-5.5 + gpt-6-luna)
+  #   Tue/Sat     -> mid     (claude-haiku-4.5, mai-code-2-flash, gpt-5.3-codex)
+  #   Thu         -> sol      (gpt-6.1-sol only)
   #   Sun         -> newer    (gpt-6-astra, claude-opus-5.5)
   schedule:
     - cron: '0 7 * * 1,3,5'  # default models (Mon/Wed/Fri)
     - cron: '0 7 * * 2,6'    # cheap/mid models (Tue/Sat)
-    - cron: '0 7 * * 4'      # gpt-5.6-sol (Thu)
+    - cron: '0 7 * * 4'      # gpt-6.1-sol (Thu)
     - cron: '0 7 * * 0'      # frontier/newer models (Sun)
 
 concurrency:
@@ -1012,15 +1012,27 @@ jobs:
       needs.discover.outputs.has_entries == 'true'
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pull-requests: write
+    outputs:
+      lkg: ${{ steps.consolidate.outputs.lkg }}
     steps:
       - name: Checkout adapter tooling
         if: needs.evaluate.result != 'skipped'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
+          fetch-depth: 0
           persist-credentials: false
           sparse-checkout: |
             eng/vally-adapter
+
+      - name: Fetch bound PR commits for dashboard comparison
+        if: needs.evaluate.result == 'success'
+        env:
+          BASE_SHA: ${{ needs.gate.outputs.base_sha }}
+          HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
+          TOOLING_SHA: ${{ needs.evaluate.outputs.tooling_sha }}
+        run: git fetch --filter=blob:none origin "$BASE_SHA" "$HEAD_SHA" "$TOOLING_SHA"
 
       - name: Download all result artifacts
         if: needs.evaluate.result != 'skipped'
@@ -1032,11 +1044,15 @@ jobs:
         continue-on-error: ${{ needs.evaluate.result != 'success' }}
 
       - name: Consolidate and post results
+        id: consolidate
         if: always()
         continue-on-error: true
         env:
           EVALUATE_RESULT: ${{ needs.evaluate.result }}
           EXPECTED_ENTRIES: ${{ needs.discover.outputs.entries }}
+          BASE_SHA: ${{ needs.gate.outputs.base_sha }}
+          HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
+          TOOLING_SHA: ${{ needs.evaluate.outputs.tooling_sha }}
           GH_TOKEN: ${{ github.token }}
         run: |
           PR_NUMBER=${{ needs.gate.outputs.pr_number }}
@@ -1093,20 +1109,27 @@ jobs:
             # for the PR comment. Both bind the report to the evaluated commit.
             node eng/vally-adapter/consolidate.mjs --format full --root all-results/ --output summary-body.md --commit "${{ needs.gate.outputs.head_sha }}"
             node eng/vally-adapter/consolidate.mjs --format simple --root all-results/ --output simplified-body.md --commit "${{ needs.gate.outputs.head_sha }}"
+            if ! node eng/vally-adapter/consolidate.mjs --format lkg --root all-results/ \
+              --base "$BASE_SHA" --commit "$HEAD_SHA" --tooling-sha "$TOOLING_SHA" --matrix "$EXPECTED_ENTRIES" \
+              --dashboard-ref refs/remotes/origin/dashboard-eval-data --output lkg-body.md; then
+              printf '\n**Delta vs main unavailable:** Check the workflow logs; `evaluation-status` cannot pass without the comparison.\n' > lkg-body.md
+            fi
 
             INVESTIGATE_PROMPT=""
             # Any non-pass or comparison warning needs repair guidance, but the
             # prompt must preserve the distinction between invalid evidence,
             # unproven improvement, and report-only preference loss.
-            if jq -se '[.[].verdicts[] | select(.state != "VALID_PASS" or ((.errors // []) | length > 0) or ((.recoveredErrors // []) | length > 0))] | length > 0' $JSON_FILES > /dev/null 2>&1; then
+            if grep -Fq '**Regression**' lkg-body.md || jq -se '[.[].verdicts[] | select(.state != "VALID_PASS" or ((.errors // []) | length > 0) or ((.recoveredErrors // []) | length > 0))] | length > 0' $JSON_FILES > /dev/null 2>&1; then
               RUN_ID="${{ github.run_id }}"
-              INVESTIGATE_PROMPT=$(printf '\n> **To investigate non-passing or warning results**, paste this to your AI coding agent:\n>\n> _For PR %s in %s, download eval artifacts with `gh run download %s --repo %s --pattern "vally-results-*" --dir ./eval-results`, then fetch https://raw.githubusercontent.com/%s/%s/eng/vally-adapter/InvestigatingResults.md and follow it. Classify each result as measurement-invalid, underpowered, not-proven, preference-loss, or passing-with-warning. Use stateReason, result accounting, weak scenarios, and judge evidence to give the cause and exact next fix._' \
+              INVESTIGATE_PROMPT=$(printf '\n> **To investigate non-passing or warning results**, paste this to your AI coding agent:\n>\n> _For PR %s in %s, download eval artifacts with `gh run download %s --repo %s --pattern "vally-results-*" --dir ./eval-results`, then fetch https://raw.githubusercontent.com/%s/%s/eng/vally-adapter/InvestigatingResults.md and follow it. Distinguish any dashboard baseline regression from measurement-invalid, underpowered, not-proven, preference-loss, or passing-with-warning results. Use stateReason, result accounting, weak scenarios, and judge evidence to give the cause and exact next fix._' \
                 "${PR_NUMBER}" "${{ github.repository }}" "${RUN_ID}" "${{ github.repository }}" "${{ github.repository }}" "${{ needs.gate.outputs.head_sha }}")
             fi
 
             # PR comment: simplified table + "Full results" link + investigation prompt
             {
               cat simplified-body.md
+              echo ""
+              cat lkg-body.md
               echo ""
               echo "[🔍 Full Results - all metrics and investigation details]($RUN_URL)"
               if [ -n "$INVESTIGATE_PROMPT" ]; then
@@ -1138,6 +1161,8 @@ jobs:
             # Action summary: full table (all columns) + investigation prompt
             {
               cat summary-body.md
+              echo ""
+              cat lkg-body.md
               if [ -n "$SESSION_DATA_NOTE" ]; then
                 echo ""
                 echo "$SESSION_DATA_NOTE"
@@ -1164,7 +1189,7 @@ jobs:
   # Post final evaluation status via commit status API.
   # ==========================================================================
   report-status:
-    needs: [gate, discover, evaluate]
+    needs: [gate, discover, evaluate, comment-on-pr]
     if: always() && needs.gate.result == 'success' && needs.gate.outputs.should_eval == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -1187,6 +1212,7 @@ jobs:
       - name: Set final commit status
         env:
           GH_TOKEN: ${{ github.token }}
+          LKG_RESULT: ${{ needs.comment-on-pr.outputs.lkg }}
         run: |
           if [[ "${{ needs.evaluate.result }}" == "skipped" && "${{ needs.discover.result }}" == "success" && "${{ needs.discover.outputs.has_entries }}" != "true" ]]; then
             STATE="success"
@@ -1194,6 +1220,12 @@ jobs:
           elif [[ "${{ needs.gate.outputs.is_fork }}" == "true" ]]; then
             STATE="failure"
             DESC="Fork PR evaluation requires a trusted branch"
+          elif [[ "${{ needs.evaluate.result }}" == "success" && "$LKG_RESULT" == "regression" ]]; then
+            STATE="failure"
+            DESC="Evaluation regressed against the dashboard baseline"
+          elif [[ "${{ needs.evaluate.result }}" == "success" && "$LKG_RESULT" != "clear" ]]; then
+            STATE="error"
+            DESC="Dashboard baseline comparison did not complete"
           elif [[ "${{ needs.evaluate.result }}" == "success" ]]; then
             STATE="success"
             DESC="Evaluation passed"

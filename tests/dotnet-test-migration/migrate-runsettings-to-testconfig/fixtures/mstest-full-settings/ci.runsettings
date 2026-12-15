@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <RunConfiguration>
+    <DisableParallelization>false</DisableParallelization>
+  </RunConfiguration>
+
+  <TestRunParameters>
+    <Parameter name="Environment" value="staging" />
+    <Parameter name="ApiBaseUrl" value="https://staging.contoso.test/api" />
+  </TestRunParameters>
+
+  <MSTest>
+    <Parallelize>
+      <Workers>4</Workers>
+      <Scope>MethodLevel</Scope>
+    </Parallelize>
+    <TestTimeout>60000</TestTimeout>
+    <CooperativeCancellationTimeout>true</CooperativeCancellationTimeout>
+    <MapInconclusiveToFailed>true</MapInconclusiveToFailed>
+    <CaptureTraceOutput>false</CaptureTraceOutput>
+  </MSTest>
+</RunSettings>

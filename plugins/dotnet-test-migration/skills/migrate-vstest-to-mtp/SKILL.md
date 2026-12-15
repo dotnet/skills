@@ -10,7 +10,9 @@ description: >
   test.runner and TestingPlatformDotnetTestSupport; translating VSTest
   filters, logger, coverage, blame, or dump arguments; replacing VSTest@3;
   and exit code 8 or zero tests. Also use for xUnit v3 MTP filters during a
-  v2-to-v3 upgrade. Do not use for framework conversion, TFM, UWP, or WinUI.
+  v2-to-v3 upgrade. Do not use for framework conversion, TFM, UWP, or WinUI,
+  or for moving .runsettings content into testconfig.json (use
+  migrate-runsettings-to-testconfig).
 license: MIT
 ---
 

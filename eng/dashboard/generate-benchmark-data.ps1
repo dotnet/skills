@@ -814,6 +814,7 @@ foreach ($verdict in $results.verdicts) {
     $activationExpected = 0   # scenarios where the skill is expected to fire
     $activationFired    = 0   # of those, how many actually fired in the treatment arm
     $anyTimedOut        = $false
+    $anyBaselineTimedOut = $false
 
     $baseN = 0; $baseTime = 0.0; $baseTok = 0.0; $baseIn = 0.0; $baseOut = 0.0; $baseCR = 0.0; $baseCW = 0.0
     $treatN = 0; $treatTime = 0.0; $treatTok = 0.0; $treatIn = 0.0; $treatOut = 0.0; $treatCR = 0.0; $treatCW = 0.0
@@ -896,6 +897,9 @@ foreach ($verdict in $results.verdicts) {
         }
 
         if ($scenario.timedOut -eq $true) { $anyTimedOut = $true }
+        if ($scenario.baselineTimedOut -eq $true -or $scenario.baseline.timedOut -eq $true) {
+            $anyBaselineTimedOut = $true
+        }
 
         # Probe both arms' metrics. The adapters normalize missing wall-time/token
         # telemetry to 0, so zero is an availability sentinel here, not measured
@@ -967,6 +971,9 @@ foreach ($verdict in $results.verdicts) {
         activationExpected = $activationExpected
         activationFired    = $activationFired
         timedOut           = $anyTimedOut
+        baselineTimedOut   = $anyBaselineTimedOut
+        hadRecovery        = ($verdict.executionContext.executorRecovered -eq $true -or
+            @($verdict.recoveredErrors | Where-Object { $null -ne $_ }).Count -gt 0)
         pairedN            = $baseN
         baseAvailable      = $baseAvail
         treatAvailable     = $treatAvail

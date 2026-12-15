@@ -6,6 +6,9 @@
 > `eng/vally-adapter/InvestigatingResults.md` for the final schema. This
 > document describes the raw `skill-validator evaluate` output retained under
 > `_agent-evaluation/` for custom-agent diagnosis and for historical results.
+> The separate PR **Delta vs main** gate applies to adapted skill results,
+> not to the native-agent output documented here. Use the Vally results
+> guide above to investigate dashboard baseline regressions.
 >
 > The current Vally workflow makes up to two targeted retry passes before
 > adaptation when a required baseline or isolated-skilled record has an exact
@@ -150,7 +153,7 @@ behavior against the corrected executor.
 > or evaluation data stops deployment. This fallback does not repair session-data
 > publication or update the viewer.
 
-> Current Vally PR evaluations default to `claude-sonnet-5` and `gpt-5.6-luna`,
+> Current Vally PR evaluations default to `claude-sonnet-5.5` and `gpt-6-luna`,
 > with judges `gpt-6.1-terra` and `claude-haiku-4.5`, respectively.
 > Explicit profiles and the scheduled cadence can select other models.
 > These defaults do not change the model fields in historical results or the
@@ -490,9 +493,11 @@ Each scenario includes two required runs (baseline + isolated). It may also incl
 > `dotnet dnx Microsoft.AITools.BinlogMcp --yes --prerelease` stdio launch
 > shape as input, then rewrites it to package version 3.0.2 with a
 > validator-owned NuGet configuration, trusted source, and private package and
-> HTTP caches. Plugin-supplied environment variables, arbitrary runtimes,
-> scripts, projects, and package substitutions are rejected before the server
-> starts.
+> HTTP caches. The validator also disables the server's generic-host
+> configuration reload (`DOTNET_hostBuilder__reloadConfigOnChange=false`), as
+> the shipped manifests do. Plugin-supplied environment variables, arbitrary
+> runtimes, scripts, projects, and package substitutions are rejected before
+> the server starts.
 
 > **Command graders:** A Vally `run-command` grader with an explicit `args`
 > array executes `command` directly with those argument boundaries preserved.
