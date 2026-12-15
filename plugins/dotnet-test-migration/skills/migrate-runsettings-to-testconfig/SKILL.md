@@ -81,6 +81,8 @@ decide where each setting can go:
 | Package | Version | Unlocks |
 |---|---|---|
 | MSTest | 3.7+ | `mstest` section in testconfig.json |
+| MSTest | 3.9+ | Correct `mstest.parallelism.enabled` behavior |
+| xUnit.net v3 | 3.0+ | `xUnit` section in testconfig.json when running on MTP |
 | Microsoft.Testing.Platform | 1.5+ | `--config-file` |
 | Microsoft.Testing.Platform | 2.3+ | `environmentVariables` and `commandLineOptions` sections |
 | Microsoft.Testing.Platform | 2.4+ | `commandLineOptionDefaults` section |
@@ -95,6 +97,12 @@ silently, so a typo or guessed key looks like success. JSON keys are case-insens
 containing the same key twice in different casing fails to load.
 
 **MSTest section** (`<MSTest>` -> `"mstest"`, MSTest 4.x names):
+
+Use the parallelism rows only on MSTest 3.9+. On 3.7 and 3.8, `parallelism.enabled`
+changes test ordering instead of controlling parallelism. If the runsettings controls
+parallelism on those versions, keep the active MSTest runsettings and do not add an `mstest`
+JSON section, or upgrade MSTest before translating it. Do not split MSTest settings between
+the two files.
 
 | runsettings | testconfig.json |
 |---|---|
@@ -119,9 +127,15 @@ Timeouts are positive milliseconds; `0` is rejected. Omit the key for "no timeou
 
 | Framework | Rule |
 |---|---|
-| xUnit.net v3 | `<xUnit><Name>` -> `"xUnit": { "name": ... }` (camelCase, same values). xUnit v3 on MTP rejects `--settings` (`Unknown option '--settings'`), so its runsettings stopped applying the moment MTP was enabled; remove any `--settings` argument. |
+| xUnit.net v3 | On 3.0+, translate only entries documented for the installed version's `xUnit` testconfig section (for example `Culture` -> `xUnit.culture`). Below 3.0, use native `xunit.runner.json` for supported settings or upgrade before adding an `xUnit` section. On any version, keep or move a setting to `xunit.runner.json` only if the actual runner honors it; otherwise report that there is no verified equivalent. xUnit v3 on MTP rejects `--settings`, so remove that argument from MTP invocations. |
 | NUnit | NUnit has **no** testconfig.json section; an `NUnit` object is ignored. Keep the `<NUnit>` section (for example `Where`, `NumberOfTestWorkers`, `DefaultTimeout`) in a trimmed `.runsettings` still passed with `--settings`, or replace each entry with an equivalent you can prove (attribute, `filter` option). Never delete it outright. |
 | xUnit.net v2 via YTest.MTP.XUnit2 | Keep `xunit.runner.json`; there is no `xUnit` testconfig section for v2. |
+
+Do not copy xUnit `ParallelizeAssembly`, `AppDomain`, or `ShadowCopy` to `testconfig.json`.
+`ParallelizeAssembly` is runner-level, not a substitute for in-assembly collection parallelism;
+`AppDomain` and `ShadowCopy` are legacy settings that do not apply to xUnit v3 tests.
+Compare the [testconfig.json keys](https://xunit.net/docs/config-testconfig-json) with the
+[native runner keys](https://xunit.net/docs/config-xunit-runner-json) for the installed version.
 
 **Platform-level entries**:
 
@@ -159,13 +173,15 @@ injected at CI time, keep them on the CI command line rather than in a committed
 ### Step 5: Remove the old wiring, then verify
 
 1. Remove `--settings` / `RunSettingsFilePath` / CI `runSettingsFile` references and the
-   `.runsettings` file, except what Step 3 kept (NUnit section). For MSTest, a runsettings with an
+   `.runsettings` file only for consumers that no longer need them. Keep any active runsettings
+   retained in Step 3, or still used by a VSTest invocation. For MSTest, a runsettings with an
    `<MSTest>` section **plus** a testconfig.json with an `mstest` section throws
    `Both '.runsettings' and '.testconfig.json' files have been detected`. Once an `mstest` section
    exists, every MSTest runsettings value, including `RunConfiguration/DisableParallelization`, is
    ignored, so finish the translation before deleting.
 2. `dotnet build`, then confirm `<AssemblyName>.testconfig.json` exists in the output folder (or
-   that `--config-file` is on the command line).
+   that `--config-file` is on the command line) if you added or updated a testconfig. If you use
+   `xunit.runner.json`, confirm the selected runner configuration is in the output folder.
 3. `dotnet test`: same pass/fail/skip counts as before the migration, and expected artifacts
    (TRX, coverage) exist. A failing test that reads a parameter, environment variable, or culture
    means a setting was lost: fix the configuration, never the test.
@@ -184,8 +200,8 @@ not run, say so; do not claim the migration is verified.
 
 | Pitfall | Fix |
 |---|---|
-| `"workers"`/`"scope"` set but parallelism never starts | Add `"enabled": true` |
-| `DisableParallelization` dropped; `[assembly: Parallelize]` now runs tests concurrently | `mstest.parallelism.enabled: false` |
+| `"workers"`/`"scope"` set but parallelism never starts | On MSTest 3.9+, add `"enabled": true`; on 3.7/3.8, keep the XML or upgrade |
+| `DisableParallelization` dropped; `[assembly: Parallelize]` now runs tests concurrently | On MSTest 3.9+, use `mstest.parallelism.enabled: false`; on 3.7/3.8, keep the XML or upgrade |
 | Root-level testconfig.json "does nothing" | Move it into the project folder, or pass it with `--config-file` |
 | Settings appear accepted but have no effect | A guessed key; check it against the tables |
 | NUnit filter or workers lost after deleting the runsettings | Keep a trimmed NUnit-only runsettings |
