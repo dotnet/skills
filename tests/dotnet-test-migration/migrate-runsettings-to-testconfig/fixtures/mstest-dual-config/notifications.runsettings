@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <TestRunParameters>
+    <Parameter name="SmtpHost" value="smtp.test.contoso.local" />
+  </TestRunParameters>
+
+  <MSTest>
+    <Parallelize>
+      <Workers>3</Workers>
+      <Scope>ClassLevel</Scope>
+    </Parallelize>
+    <TestTimeout>20000</TestTimeout>
+    <MapInconclusiveToFailed>true</MapInconclusiveToFailed>
+    <TreatDiscoveryWarningsAsErrors>false</TreatDiscoveryWarningsAsErrors>
+  </MSTest>
+</RunSettings>
