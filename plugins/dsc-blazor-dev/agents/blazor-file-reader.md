@@ -5,8 +5,8 @@ description: >
   Razor components, SQL scripts, JSON, resx), returns structured bullets with EXACT line ranges
   and a READ: line of offset/limit ranges, so the calling agent loads only what it needs instead
   of the whole file. Locates and describes — never judges, reviews or proposes fixes. Use from
-  any agent before reading a file over ~350 lines, or when the read-guard hook denies a full
-  read (editing a file never needs a full read: a ranged Read of the lines to change is enough).
+  any agent before reading a file over ~350 lines, or when the read-guard hook returned only
+  lines 1-350 and an outline of a file (editing a file never needs a full read: a ranged Read of the lines to change is enough).
 tools: Read, Grep, Glob
 model: haiku
 effort: low

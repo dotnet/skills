@@ -1,0 +1,21 @@
+Assets loaded by ../outline.mjs (tree-sitter outline for the read-guard). No npm install.
+
+web-tree-sitter.js, web-tree-sitter.wasm
+  package    web-tree-sitter 0.27.0 (npm), copied unchanged from node_modules/web-tree-sitter
+             of DSC-Group-Srl/dsc-code-reader, where it is pinned exactly in package.json
+  license    MIT, LICENSE-web-tree-sitter (Copyright (c) 2018 Max Brunsfeld)
+  sha256     web-tree-sitter.js   7c49e3c1d87e24e0bb4c2def909d17154dfde281f5f8280225450090bb4b8110
+             web-tree-sitter.wasm c03bccdc3b448a32848f5ae327e209c982bbb0840d43eec8bc2d5759544a1ed3
+
+tree-sitter-c_sharp.wasm.br
+  grammar    tree-sitter/tree-sitter-c-sharp v0.23.5, commit cac6d5fb595f5811a076336682d5d595ac1c9e85,
+             ABI 15; release asset tree-sitter-c_sharp.wasm as vendored in
+             dsc-code-reader/vendor/tree-sitter-c-sharp (dsc-code-reader commit a33d734e)
+  original   tree-sitter-c_sharp.wasm, 5,350,581 bytes,
+             sha256 6f69e1cae44e1c32c1eccc170dc5a9778fb94ff716f71113fe1f8c4299aa2f40
+  compressed node:zlib brotliCompressSync, quality 11, 178,414 bytes,
+             sha256 36dff105de4472760195d5a7f52759283db1ad88110be76e99aa9291421bc96e
+  license    MIT, LICENSE-tree-sitter-c-sharp
+
+Updating: take a new grammar release whose ABI web-tree-sitter 0.27 loads (13-15), recompress
+with brotli, update the hashes above, run `python ../read_guard.py --self-test`.

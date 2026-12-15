@@ -23,6 +23,22 @@
         ]
       }
     ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cmd",
+            "args": [
+              "/c",
+              "${CLAUDE_PLUGIN_ROOT}/tools/environment/run-bash.cmd",
+              "${CLAUDE_PLUGIN_ROOT}/tools/prompt-reminder/prompt_hook.sh"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "hooks": [
@@ -50,6 +66,21 @@
               "/c",
               "${CLAUDE_PLUGIN_ROOT}/tools/environment/run-bash.cmd",
               "${CLAUDE_PLUGIN_ROOT}/tools/wait-guard/posttooluse_hook.sh"
+            ],
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cmd",
+            "args": [
+              "/c",
+              "${CLAUDE_PLUGIN_ROOT}/tools/environment/run-bash.cmd",
+              "${CLAUDE_PLUGIN_ROOT}/tools/spec-guard/answers_hook.sh"
             ],
             "timeout": 10
           }

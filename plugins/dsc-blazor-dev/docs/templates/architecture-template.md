@@ -26,6 +26,10 @@
 
 ## Implementation Phases
 
+*(Waves of **this** requirement only — together they cover all of it. A part outside every wave
+needs the user's answer ref `A-<n>`: ask, never cut it here. No deferral wording: `phase 2`,
+`out of scope`, `follow-up`, `later` … — see the spec-create forbidden list.)*
+
 ## Technical Decisions
 
 ## Dependencies

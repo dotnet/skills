@@ -14,9 +14,11 @@
 # ancestor up to the repository root. C# lives in many repos that never use
 # this plugin's workflow; they are left alone.
 #
-# The deny reason tells the model exactly what to do instead. If the user has
-# explicitly asked for the main thread to write the code itself, set
-# BLZ_MAIN_THREAD_GUARD_DISABLE=1 (per machine / per session).
+# The deny reason is one short line: the model has already spent the tokens of
+# the denied input, and a brief that repeats the code would spend them again.
+# If the user has explicitly asked for the main thread to write the code itself,
+# set BLZ_MAIN_THREAD_GUARD_DISABLE=1 (per machine / per session).
+# Telemetry: hook_event main-thread-guard deny code-edit <inputChars>.
 #
 # Fast path: a *truly* trivial main-thread edit is let through so a typo fix
 # does not need a subagent round trip. ALL of these must hold, otherwise the
@@ -127,6 +129,9 @@ if fast_path_ok; then
   exit 0
 fi
 
-JSON_SAFE_PATH="$(printf '%s' "$FILE_PATH" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+hook_event() { :; }
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)/../metrics/hook_event.sh" >/dev/null 2>&1 || true
+tin="${INPUT#*\"tool_input\"}"; [ "$tin" = "$INPUT" ] && tin=""
+hook_event main-thread-guard deny code-edit "${#tin}" >/dev/null 2>&1 || true
 
-printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"blazor-dev routing: the main thread must not write or edit C#/Razor source itself (path: %s). Do not retry this Write/Edit. Instead: (1) tell the user which agent you are delegating to; (2) LOW complexity -> launch blazor-dev:blazor-developer via the Task tool; MEDIUM/HIGH -> /blazor-dev:blazor-spec-create then blazor-dev:blazor-conductor; (3) the requirement doc goes in requirements/{req}/{req}.spec.md, never an external artifact; (4) the delegated agent must return its Skills Evidencing block, and you must include it in your reply; (5) fast path: only a single-line Edit of a /// doc comment is allowed in the main thread (max 3 per session). If the user explicitly told you to edit the code yourself, say so and ask them to set BLZ_MAIN_THREAD_GUARD_DISABLE=1."}}\n' "$JSON_SAFE_PATH"
+printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Denied: the main thread does not write .cs/.razor/.cshtml files. Delegate with Task to blazor-developer; describe the change, do not paste the code into the brief."}}'

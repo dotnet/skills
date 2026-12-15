@@ -101,7 +101,7 @@ connected machine and `pip install --no-index --find-links <folder> semgrep` on 
 
 ## Triage: false positives and accepted risks
 
-`// nosemgrep` is a code comment: DSC's comment rule forbids it and the comment-guard blocks
+`// nosemgrep` is a code comment: DSC's comment rule forbids it and the comment-guard strips
 it. Triage lives in one reviewed file at the repository root, `.dsc-semgrep-triage.json`
 (commit it, review it like code):
 

@@ -12,7 +12,10 @@
 set -uo pipefail
 [ "${DSC_WAIT_GUARD_DISABLE:-}" = "1" ] && exit 0
 INPUT="$(cat 2>/dev/null || true)"
-case "$INPUT" in *timedOutAfterMs*) ;; *) exit 0 ;; esac
+wg_re='"timedOutAfterMs"[[:space:]]*:[[:space:]]*[0-9]'
+[[ $INPUT =~ $wg_re ]] || exit 0
+wg_re='"backgroundTaskId"[[:space:]]*:'
+[[ $INPUT =~ $wg_re ]] || exit 0
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$here/../hooks/lib.sh" 2>/dev/null || true
 if command -v blz_bcdev_enabled >/dev/null 2>&1 && blz_bcdev_enabled; then exit 0; fi

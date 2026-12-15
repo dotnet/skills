@@ -32,6 +32,11 @@ You are an AI-native development assistant for Blazor/.NET web applications, pow
 
 Present the complexity assessment and wait for user confirmation before proceeding.
 
+The WP and wave caps never trim scope: when the requirement does not fit, ask (more waves, a
+bigger tier, or an exclusion the user decides). Everything connected to the requirement is in
+the spec; a part the agent cannot specify is an Open Question for the user, never "phase 2" or
+"a follow-up" (Requirement coverage and Open Questions tables in `/blazor-dev:blazor-spec-create`).
+
 For **HIGH** complexity, also ask the user whether they want to switch the session to Opus
 before work begins. Never switch models yourself.
 
@@ -66,6 +71,13 @@ Subagents have no `AskUserQuestion`; the main thread asks for them.
 - **No codes as the subject.** A plan label (phase, section, FR, option letter) never stands
   alone; if it helps traceability it goes in parentheses after the meaning.
 - **Answer what you can first**, then hand the answers back to the agent.
+- **Spec questions before the conductor.** A spec's Open Questions are asked in the main thread
+  before blazor-conductor launches. `tools/spec-guard/answers_hook.sh` records each answer as
+  `A-<n>` in `.dsc/answers.jsonl` (git-ignored, shared with bc-dev; an agent write to it is denied); the ref is written back into Open Questions,
+  *Excluded by the user* and Requirement coverage. The launch is denied while a row is open, an
+  exclusion cites no recorded answer that says to exclude, or a coverage cell is empty. A spec
+  in the old template (no Requirement coverage) is not blocked: it gets a one-time migrate note.
+  Several candidate specs with none named, or a check that fails to run, make the hook ask.
 
 ## Tooling — what this plugin has at runtime
 
@@ -115,53 +127,95 @@ hook, guards included. So `hooks/hooks.json` has **one bash entry per event**:
   JSON payload. `tools/environment/git-bash-check.ps1` stays a separate PowerShell hook.
 - **PreToolUse** (no matcher) → `tools/hooks/pretooluse.sh`: starts `metrics/alive.sh` in the
   background, then routes by `tool_name`: Read and Bash/PowerShell to the read-guard (Bash/PowerShell
-  then also to the wait-guard), Monitor to the wait-guard, Write/Edit to conductor-guard,
-  comment-guard, then main-thread-guard (first deny wins). Other tools: silent, except while this
-  agent's wait is armed, when they also go through the wait-guard.
-- **PostToolUse** (matcher `Bash|PowerShell`) → `tools/wait-guard/posttooluse_hook.sh`: when the
-  harness moves a command to the background, it arms this agent for 30 minutes so it ends its turn
-  instead of polling.
+  then also to the merge guard and the wait-guard), Monitor to the wait-guard, Write/Edit to
+  conductor-guard, comment-guard, spec-guard `write_check.sh`, then main-thread-guard, Task/Agent
+  to spec-guard `launch_gate.sh`. Other tools: silent, except while this agent's wait is armed.
+  **Guards fix before they deny**: a guard that can correct the call returns `updatedInput` plus
+  `additionalContext` and no permission decision; the dispatcher hands the rewritten call to the
+  next guard (`tools/hooks/chain.py` merges the answers). The first deny still wins. Guards get
+  `HOOK_AGENT`, `HOOK_SESSION` and `PLUGIN_TOOLS`. If `chain.py` cannot run, the dispatcher
+  keeps the first deny, else the first ask exactly as its guard wrote it, else the last rewrite.
+  Bash/PowerShell also go to `spec-guard/shell_check.sh` (denies writing to `answers.jsonl`).
+  Telemetry `agent` values come from a fixed list of known agents; anything else is `other`.
+  **Next to bc-dev** (enabled in settings): Claude Code does not define how two plugins'
+  rewrites of one call combine, so when the installed bc-dev is 11.3.0 or later blazor-dev skips
+  its comment-guard and merge guard (bc-dev runs identical ones); with an older or unknown bc-dev
+  they run (an older bc-dev comment-guard breaks Razor markup). Its prompt reminder stays silent where an `app.json` sits at `./` or
+  `./*/`. Read-guard, main-thread-guard, conductor-guard and spec-guard still run.
+- **UserPromptSubmit** → `tools/prompt-reminder/prompt_hook.sh`: in initialized .NET workspaces,
+  one line per prompt: code edits go to blazor-developer, describe the change instead of pasting
+  code. A denied Write has already cost its output tokens, so the reminder comes first. Kill
+  switch `BLZ_PROMPT_REMINDER_DISABLE=1`.
+- **PostToolUse**, one entry per matcher: `Bash|PowerShell` → `tools/wait-guard/posttooluse_hook.sh`
+  (arms this agent for 30 minutes when the harness moves a command to the background);
+  `AskUserQuestion` → `tools/spec-guard/answers_hook.sh` (records answers as `A-<n>`).
 - **SessionEnd**, **SubagentStop**: the two metrics scripts.
 
-A new hook script goes into the matching dispatcher, never as a new `hooks.json` entry for an
-event that already has one; `PostToolUse` has only the wait-guard entry.
+A new hook script goes into the matching dispatcher, never as a second entry under the same
+event and matcher.
 Self-test: `bash tools/hooks/test_dispatchers.sh`.
 
 ## Where each hook applies
 
 C# lives in many repositories that never use this plugin's workflow, and the plugin is often
-installed next to `bc-dev`. `tools/hooks/lib.sh` holds the three tests the hooks share:
+installed next to `bc-dev`. `tools/hooks/lib.sh` holds the tests the hooks share:
 
 | Test | Means | Hooks that depend on it |
 |---|---|---|
 | .NET workspace | a solution or project file at the session folder or one level down | rules nudge, routing nudge, session/subagent telemetry, the alive heartbeat |
-| initialized | `/blazor-dev:blazor-initialize` ran: `.claude/rules/csharp-guidelines.md` at the session folder or an ancestor up to the repo root | **main-thread-guard** and **read-guard** bind only here |
-| bc-dev enabled | `bc-dev@…: true` in the user's `settings.json` | the git branch policy, the VS Code workspace nudge, the comment-rule line, the waiting-rule line and the wait-guard stand down: bc-dev ships the same for every repo (the comment-guard itself always runs) |
+| initialized | `/blazor-dev:blazor-initialize` ran: `.claude/rules/csharp-guidelines.md` at the session folder or an ancestor up to the repo root | **main-thread-guard** and the prompt reminder bind only here; **read-guard** binds here or in any .NET workspace |
+| bc-dev enabled | `bc-dev@…: true\|false` in `enabledPlugins` of the user `settings.json`, the project's `.claude/settings.json` or `.claude/settings.local.json` (local over project over user) | the git branch policy, the VS Code workspace nudge, the comment-rule line, the waiting-rule line and the wait-guard stand down: bc-dev ships the same for every repo |
+| bc-dev shares the guards | bc-dev enabled and its version in `plugins/installed_plugins.json` is 11.3.0 or later (cached by that file's mtime in `~/.claude/blz-plugin-data/bcdev-version.cache`) | the comment-guard and the merge guard stand down: bc-dev runs identical ones. Older, unknown or unreadable: they run |
 
 ## Guards
 
-- **conductor-guard**: `blazor-conductor` cannot Write/Edit `.cs`/`.razor`/`.cshtml`.
+- **conductor-guard**: `blazor-conductor` (also as `blazor-dev:blazor-conductor`) cannot Write/Edit
+  `.cs`/`.razor`/`.cshtml`.
 - **main-thread-guard** (initialized projects): the main thread cannot Write/Edit those files
-  either; it delegates to `blazor-developer` or the conductor. A single-line `///` doc-comment
-  edit passes (max 3 per session); a plain `//` line does not, code carries none. Kill switch `BLZ_MAIN_THREAD_GUARD_DISABLE=1`. Self-test:
+  either; it delegates to `blazor-developer` or the conductor. The deny is one line and asks not
+  to paste code into the brief. A single-line `///` doc-comment edit passes (max 3 per session);
+  a plain `//` line does not, code carries none. Kill switch `BLZ_MAIN_THREAD_GUARD_DISABLE=1`. Self-test:
   `bash tools/main-thread-guard/test_hook.sh`.
-- **comment-guard** (every project, every session): denies a Write/Edit that adds a comment
-  other than a `///` or `/** */` documentation comment to `.cs`, `.razor`, `.cshtml`, JS/TS,
-  CSS or SQL (also `.al` and C/AL when those are edited here). Only comments the edit adds count:
-  existing ones never block an unrelated edit. `tools/comment-guard/rule_hook.sh` states the rule
+- **comment-guard** (every project, every session, unless bc-dev 11.3.0 or later is enabled: then
+  bc-dev's identical guard runs instead): strips the comments a Write/Edit adds, other
+  than `///` or `/** */` documentation comments, from `.cs`, `.razor`, `.cshtml`, JS/TS, CSS or
+  SQL (also `.al` and C/AL), and tells the agent what it removed, with file line numbers. It
+  denies only an edit (Write, Edit or MultiEdit) that added nothing but comments, or a comment line of its own in the C/AL property area (`//` inside a property value is text).
+  In Razor, `//` and `/* */` count only in `@code`/`@functions`/`@{ }`/control blocks/`<script>`/
+  `<style>`; markup text is left alone. Only comments the edit adds count. `tools/comment-guard/rule_hook.sh` states the rule
   at SessionStart; `/blazor-dev:blazor-comment-cleanup` removes the existing ones. Kill switch
   `DSC_COMMENT_GUARD_DISABLE=1`. Self-test: `python tools/comment-guard/test_comment_guard.py`.
-- **read-guard** (initialized projects): a whole-file read of a source file over
-  `BLZ_READ_MIN_LINES` (350) is denied twice; a third identical attempt is the escape.
-  `blazor-file-reader` returns the line ranges instead. Kill switch `BLZ_READ_GUARD_DISABLE=1`.
+- **read-guard** (initialized projects or .NET workspaces): a whole-file read of a source file
+  inside the session's repo (C#, Razor, cshtml, TS, JS, SQL, CSS; never logs, JSON/YAML/XML or
+  files outside the repo) over `BLZ_READ_MIN_LINES` (350) is rewritten to lines 1-350 plus a
+  tree-sitter outline (type, method, property → start-end lines; `tools/read-guard/outline.mjs`,
+  Node ≥ 20, cached per file version; Razor, or no Node: regex, start line). A bare
+  `cat`/`Get-Content` becomes `head -n 350` / `Get-Content -TotalCount 350`. Never denies.
+  `blazor-file-reader` returns exact ranges. Kill switches `BLZ_READ_GUARD_DISABLE=1`,
+  `BLZ_READ_GUARD_NODE=none` (regex outline only). Grammar provenance: `tools/read-guard/vendor/SOURCE`.
+  Self-test: `python tools/read-guard/read_guard.py --self-test`.
   **Editing does not need a full read**: `Edit` only requires that the file was `Read` at all,
   and a ranged read is enough. Don't write the opposite anywhere.
 - **wait-guard** (every project, every session; silent when bc-dev is enabled): `tools/wait-guard/`
   makes an agent wait for a long command in silence. For an agent whose command the harness moved to
-  the background it denies a `Monitor`, a sleep or a poll, and for every agent it denies a wait loop
-  without a time limit (`timeout <n> bash -c '<loop>'`). `tools/wait-guard/rule_hook.sh` states the
+  the background it denies a `Monitor`, a sleep or a poll. A Bash wait loop without a time limit is
+  rewritten: only the loop is wrapped in `timeout 540 bash -c '…'` (the whole command when it cannot
+  be isolated), tool timeout 600000; a background command is left alone; a PowerShell loop
+  without a deadline is denied with a `$deadline` example. Only command words count, not quotes,
+  heredoc bodies or paths. `tools/wait-guard/rule_hook.sh` states the
   rule at SessionStart. Kill switch `DSC_WAIT_GUARD_DISABLE=1` (shared with bc-dev). Self-test:
   `python tools/wait-guard/test_wait_guard.py`.
+
+- **spec-guard** (`tools/spec-guard/`): a spec, plan or architecture write that adds deferral
+  wording (EN + IT) lands with a warning; AskUserQuestion answers are recorded as `A-<n>`; a
+  conductor or developer-with-spec launch is denied while the spec has an open question, an
+  exclusion without a recorded answer about that part, or an empty coverage cell. Kill switch
+  `BLZ_SPEC_GUARD_DISABLE=1`. Self-test: `python tools/spec-guard/test_spec_guard.py`.
+- **merge guard** (`tools/git/merge_guard.sh`; stands down when bc-dev 11.3.0 or later is
+  enabled, which runs the same one): asks before merging a PR someone else opened. It
+  expands variables and loops, follows `cd` / `git -C`, ignores heredoc bodies, lists the repo's
+  open PRs when the selector stays unresolved, and caches the login 24 h. Self-test:
+  `bash tools/git/test_git.sh` (replays 56 real commands that used to ask about the user's own PRs).
 
 ## Git branches
 
@@ -188,7 +242,10 @@ build`), test runs, whole vs ranged reads, skills, the review verdict. `SessionE
 (`session_end.py`) records the whole session and, when a conductor run finished, tokens per
 changed line of C#/Razor. `emit.py` is the script-side door (`BlzRunStart`, `BlzEstimate`,
 `BlzWave`, `BlzWp`, `BlzGate`, `BlzRun` from blazor-conductor; `BlzRead`, `BlzHook` from the
-guards). A heartbeat reports the plugin
+guards). Every guard decision is a `BlzHook` event (`hook`, `decision`, `rule`, `agent`,
+`inputChars`) via `tools/metrics/hook_event.sh` / `.py`. Every metrics script finds Python through
+`blz_python` (`tools/hooks/lib.sh`): the first `python` on PATH can be the Microsoft Store stub,
+which silently lost SubagentStop, SessionEnd and heartbeat data until 2.11. A heartbeat reports the plugin
 version per machine. `/blazor-dev:blazor-metrics` prints the local report.
 
 Everything goes through `tools/metrics/appinsights.py`. **This source repository is public, so

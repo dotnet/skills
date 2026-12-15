@@ -3,8 +3,10 @@
 # DSC wait guard -- PreToolUse, routed by tools/hooks/pretooluse.sh for Bash|PowerShell|Monitor,
 # and for any other tool only while this agent's wait is armed. It denies, for an agent whose command was
 # moved to the background: a Monitor, a sleep or a poll that is not a real result, and any wait
-# loop with no time limit (Bash: timeout <n> bash -c '<loop>'; PowerShell: a deadline in the
-# condition). Without an armed wait it denies only the unbounded loop. The rules and their
+# loop with no time limit. Without an armed wait it rewrites an unbounded Bash loop into
+# timeout 540 bash -c '<loop>' (updatedInput, no permission decision) and denies an unbounded
+# PowerShell loop (a deadline belongs in its condition). Only the command field is matched,
+# never the description. The rules and their
 # exceptions live in wait_guard.py; self-test: python tools/wait-guard/test_wait_guard.py
 # Kill switch: DSC_WAIT_GUARD_DISABLE=1. No python on PATH -> silent. Silent when bc-dev is
 # enabled too: bc-dev runs the same guard. The state folder is DSC_WAIT_GUARD_DIR, default
@@ -23,8 +25,11 @@ wg_key="${wg_key//[^A-Za-z0-9_-]/_}"
 armed=0
 [ -n "$wg_key" ] && [ -e "$dir/$wg_key.json" ] && armed=1
 if [ "$armed" = "0" ]; then
-  case "$INPUT" in
-    *sleep*|*Sleep*|*until*|*while*|*tail*|*wait*|*Monitor*) ;;
+  wg_cmd=""
+  wg_re='"command"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)"'
+  [[ $INPUT =~ $wg_re ]] && wg_cmd="${BASH_REMATCH[1]}"
+  case "$wg_cmd" in
+    *sleep*|*Sleep*|*until*|*while*|*tail*|*wait*) ;;
     *) exit 0 ;;
   esac
 fi

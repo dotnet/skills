@@ -54,7 +54,7 @@ EF Core migrations + snapshot, `.vscode/*`.
 
 ## Deferred
 
-- {what} — surfaced in wave {k} by {WP-n | review} — {later wave | backlog}
+- {what} — surfaced in wave {k} by {WP-n | review} — {later wave (wave n of this run) | backlog (A-<n>)}
 ```
 
 ## Rules
@@ -70,5 +70,9 @@ EF Core migrations + snapshot, `.vscode/*`.
   - *New/Ext*: `New` = a new file; `Ext` = an existing file of this solution that changes.
   - *Count*: a plain integer. *Est. complexity*: `S`, `M` or `L` for the row as a whole.
 - MEDIUM: 1–3 WPs in ≤2 waves. HIGH: ≤6 WPs in ≤3 waves. Split only for disjoint files or a
-  real dependency.
+  real dependency. The caps never trim scope: a requirement that does not fit is a question to
+  the user (more waves, a bigger tier, or an exclusion the user decides), never a smaller plan.
+- **Deferred** holds `later wave` (a wave of this same run). `backlog` is valid only with the
+  answer ref `A-<n>` of the user's decision; a finding that touches the requirement is a
+  question to the user, not a Deferred row.
 - No code blocks, no step-by-step TDD recipes (the implementer owns the method).

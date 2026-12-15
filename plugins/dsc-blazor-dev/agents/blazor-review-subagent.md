@@ -65,6 +65,10 @@ at the same time; never build, test or publish there.
   endpoints, disabled certificate validation, secrets in appsettings, JS interop `eval`
 - **Test coverage**: real tests per WP (xUnit for services/logic, bUnit for component behavior)
   that actually exercise the new code path; every acceptance criterion has a test
+- **Coverage** (`native:coverage`): every row of the spec's Requirement coverage whose WPs have
+  merged maps to merged code or tests (`file:line`); on the last wave, every row. `Excluded (A-<n>)`
+  rows are skipped. A row with no code → MAJOR (NEEDS_REVISION, blocking): write the issue as
+  `native:coverage — <row>`
 - **Tenant isolation** (data access changed): every query scoped by tenant identifier, no
   shared-cache leakage across tenants
 - **Secrets**: nothing server-only (connection strings, API keys) leaked into `Client/`
@@ -102,6 +106,6 @@ Do not implement fixes. Return the review to the conductor and stop.
 
 ## Large files
 
-Never load a source file over ~350 lines whole: the read-guard denies it in a project
-initialized with this plugin. `Grep` for the class or method and `Read` with `offset`/`limit`,
-or ask `blazor-file-reader` for the exact ranges. Never create a git branch yourself.
+Don't load a source file over ~350 lines whole. In a project initialized with this plugin the
+read-guard turns a whole-file read into lines 1-350 plus an outline of the file. `Grep` for the
+class or method and `Read` with `offset`/`limit`, or ask `blazor-file-reader` for the exact ranges. Never create a git branch yourself.

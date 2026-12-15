@@ -121,6 +121,9 @@ return the same summary with `WP-shared`.
 - Blockers: {… incl. TOOL_BLOCKED | none}
 - Unplanned findings: {one line each, what/where | none} — the conductor triages them
 
+Rework: {bug | requirement-change | review-finding | refactor | other}
+(only when you changed lines committed before this run, at the start of a line; otherwise drop it)
+
 ### KB
 - {type · title · what and why: a root cause, a workaround, an approach that failed | none} — the conductor writes it
 ```
@@ -131,6 +134,6 @@ tests means the WP is not complete.
 
 ## Large files
 
-Never load a source file over ~350 lines whole: the read-guard denies it in a project
-initialized with this plugin. `Grep` for the class or method and `Read` with `offset`/`limit`,
-or ask `blazor-file-reader` for the exact ranges. Editing never needs a full read.
+Don't load a source file over ~350 lines whole. In a project initialized with this plugin the
+read-guard turns a whole-file read into lines 1-350 plus an outline of the file. `Grep` for the
+class or method and `Read` with `offset`/`limit`, or ask `blazor-file-reader` for the exact ranges. Editing never needs a full read.

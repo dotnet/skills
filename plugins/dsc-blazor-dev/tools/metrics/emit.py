@@ -7,6 +7,16 @@
     python emit.py BlzRead action=blocked lines=1840 chars=90211
     python emit.py BlzHook hook=read-guard decision=deny ms=41
     python emit.py BlzHook hook=freshdesk-guard decision=ask tool=createTicketNote calls=2
+    python emit.py BlzHook hook=comment-guard decision=fix rule=strip agent=main inputChars=1840
+
+`BlzHook` is one guard decision (tools/metrics/hook_event.sh / hook_event.py send it):
+`hook` from HOOK_NAMES, `decision` from HOOK_DECISIONS (fix = the guard rewrote the call,
+warn = it only told the agent), `rule` and `agent` short slugs (`^[a-z][a-z0-9-]{0,39}$`; the
+agent is the part of the agent type after the last ':'), `inputChars` the length of the tool
+input the guard judged, an integer: the output tokens a deny wasted. On every event `agent`
+must name a known agent (KNOWN_AGENTS: the agents bc-dev and blazor-dev ship, Explore, Plan,
+general-purpose, claude-code-guide, main); any other agent, e.g. a project's own, is `other`. `BlzRead` also takes
+`agent` and `via` (read | shell). Anything else in those keys is dropped.
     python emit.py BlzIssue issueNo=<entryNo> source=<spec|user|freshdesk|history|branch>
 
 `BlzIssue` links the SESSION to a DSC Business Central Issue (its entryNo): from then on every
@@ -107,10 +117,10 @@ EVENTS: dict[str, set[str]] = {
     "BlzGate": {"gate"} | RUN_KEYS,
     "BlzLane": {"result", "lockWaitS", "publishS", "runS", "passed", "failed", "errored",
                  "skipped", "staleRecovered", "wave", "envType"} | RUN_KEYS,
-    "BlzRead": {"action", "lines", "chars", "threshold"},
+    "BlzRead": {"action", "lines", "chars", "threshold", "agent", "via"},
     # tool/calls: freshdesk-guard reports the allowlisted Freshdesk tool name (or "other") and
     # the session's call count - never a ticket id, text or tool_input.
-    "BlzHook": {"hook", "decision", "ms", "tool", "calls"},
+    "BlzHook": {"hook", "decision", "ms", "tool", "calls", "rule", "agent", "inputChars"},
     # The session's link to a DSC BC Issue: the entryNo (digits) and where the link came from.
     "BlzIssue": {"issueNo", "source"},
     "BlzRunStart": {"tier", "wpsPlanned", "waves", "lane"} | RUN_KEYS,
@@ -124,14 +134,47 @@ LIVE_EVENTS = {"BlzRunStart", "BlzWave", "BlzWp", "BlzRun", "BlzLane", "BlzEstim
 # Events that advance a live run's active-time clock (BlzAlive included: it is the only
 # signal while subagents work between two conductor events).
 TICK_EVENTS = LIVE_EVENTS | {"BlzAlive"}
-STRING_KEYS = {"tier", "lane", "outcome", "result", "action", "hook", "decision", "envType",
+STRING_KEYS = {"tier", "lane", "outcome", "result", "action", "hook", "decision", "envType", "rule", "via",
                "stage", "verdict", "req", "runId", "agent", "tool", "model", "estSource",
                "issueNo", "gate", "source"}
 # String keys whose value must also come from a closed set.
 ENUM_VALUES = {"estSource": {"stima-sviluppo", "manual", "none"},
+               "hook": {"read-guard", "wait-guard", "comment-guard", "conductor-guard", "main-thread-guard",
+                        "al-go-guard", "merge-guard", "bc-guard", "freshdesk-guard", "issue-run-guard",
+                        "spec-guard", "startup-hint"},
+               "decision": {"deny", "ask", "fix", "warn", "allow"},
+               "via": {"read", "shell"},
                "source": {"spec", "user", "freshdesk", "history", "branch"},
                "gate": {"fixloop", "conflict", "stall", "blocked", "contradiction", "other", "autostop"}}
 RE_TOKEN = re.compile(r"^[A-Za-z0-9_.:-]{1,40}$")
+RE_SLUG = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
+SLUG_EVENTS = {"BlzHook", "BlzRead"}
+SLUG_KEYS = {"rule", "agent"}
+# `agent` is an allowlist, not a slug: a project can define its own agent types (often named
+# after the customer), and those must not reach telemetry. The agents both DSC plugins ship
+# (agents/*.md of bc-dev and blazor-dev), Claude Code's built-in ones and the main thread keep
+# their name; any other agent becomes "other". Compared on the part after the last ':', lower case.
+KNOWN_AGENTS = frozenset({
+    # bc-dev
+    "al-agent-builder", "al-architect", "al-conductor", "al-demo-architect", "al-developer",
+    "al-documentation-conductor", "al-documentation-docx-subagent", "al-documentation-subagent",
+    "al-file-reader", "al-implement-subagent", "al-planning-subagent", "al-review-subagent",
+    "al-triage", "dredd",
+    # blazor-dev
+    "blazor-architect", "blazor-audit", "blazor-conductor", "blazor-developer", "blazor-file-reader",
+    "blazor-implement-subagent", "blazor-planning-subagent", "blazor-presales",
+    "blazor-review-subagent", "blazor-triage",
+    # Claude Code built-ins and the main thread
+    "explore", "plan", "general-purpose", "claude-code-guide", "main",
+})
+
+
+def known_agent(value: str) -> str:
+    """The agent value as given when it names a known agent, else "other"."""
+    short = (value or "").rsplit(":", 1)[-1].strip().lower()
+    return value if short in KNOWN_AGENTS else "other"
+
+INT_KEYS = {"inputChars"}
 RE_NUM = re.compile(r"^-?\d+(?:\.\d+)?$")
 # Keys that stay strings even when they look numeric (a req called "042", an Issue "1234").
 NEVER_NUMERIC = {"req", "runId", "issueNo"}
@@ -604,7 +647,15 @@ def build(event: str, pairs: list[str], cwd: str, session: str = "") -> tuple[di
         k, v = p.split("=", 1)
         if k not in allowed:
             continue
-        if RE_NUM.match(v) and k not in NEVER_NUMERIC:
+        if k == "agent":
+            v = known_agent(v)
+        if k in INT_KEYS:
+            if v.isdigit():
+                meas[k] = float(int(v))
+        elif event in SLUG_EVENTS and k in SLUG_KEYS:
+            if RE_SLUG.match(v):
+                props[k] = v
+        elif RE_NUM.match(v) and k not in NEVER_NUMERIC:
             meas[k] = float(v)
         elif k in STRING_KEYS and RE_TOKEN.match(v) and v in ENUM_VALUES.get(k, {v}):
             props[k] = v
@@ -1122,6 +1173,7 @@ def self_test() -> int:
          and "48213" not in json.dumps(fd)),
         ("freshdesk hook: free-text tool value rejected", fd_bad and "tool" not in fd_bad[0]),
     ]
+    checks += _self_test_hook_event(cwd)
 
     # Live snapshot: a two-wave run, timed with a fake clock.
     s = "sess-0001-self-test"
@@ -1381,6 +1433,57 @@ def _self_test_numstat() -> list[tuple[str, bool]]:
         ("run base read from the archived plan", found == base[:12]),
         ("plan lookup refuses a path-shaped req", traversal == ""),
         ("no path in the totals", not any("/" in k or ".cs" in k.lower() for k in t)),
+    ]
+
+
+def _own_agents() -> set[str]:
+    d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "agents")
+    try:
+        return {f[:-3].lower() for f in os.listdir(d) if f.endswith(".md")}
+    except OSError:
+        return set()
+
+
+def _self_test_hook_event(cwd: str) -> list[tuple[str, bool]]:
+    """BlzHook / BlzRead from the guard helpers: enums, slugs and an integer only."""
+    ok = build("BlzHook", ["hook=comment-guard", "decision=fix", "rule=strip", "agent=al-developer",
+                           "inputChars=1840"], cwd)
+    bad = build("BlzHook", ["hook=C:/secret/x.al", "decision=blocked", "rule=Strip This",
+                            "agent=bc-dev:al-developer", "inputChars=12.5", "text=hello world"], cwd)
+    neg = build("BlzHook", ["hook=read-guard", "decision=deny", "inputChars=-4"], cwd)
+    rd = build("BlzRead", ["action=fixed", "lines=900", "agent=main", "via=shell"], cwd)
+    rd_bad = build("BlzRead", ["action=fixed", "agent=Main Thread", "via=pipe"], cwd)
+    return [
+        ("hook event: enums, slugs and inputChars kept",
+         ok[0].get("hook") == "comment-guard" and ok[0].get("decision") == "fix"
+         and ok[0].get("rule") == "strip" and ok[0].get("agent") == "al-developer"
+         and ok[1].get("inputChars") == 1840.0),
+        ("hook event: path hook, unknown decision, free-text rule dropped",
+         not ({"hook", "decision", "rule", "text"} & set(bad[0]))),
+        ("hook event: agent with a plugin prefix is not a slug", "agent" not in bad[0]),
+        ("hook event: inputChars must be a whole number", "inputChars" not in bad[1] and "inputChars" not in neg[1]),
+        ("hook event: no path or text anywhere", "secret" not in json.dumps(bad) and "hello" not in json.dumps(bad)),
+        ("read event: agent and via kept", rd[0].get("agent") == "main" and rd[0].get("via") == "shell"),
+        ("read event: unknown agent becomes other, bad via dropped",
+         rd_bad[0].get("agent") == "other" and "via" not in rd_bad[0]),
+        ("agent allowlist: a project-defined agent never reaches telemetry",
+         all(build(ev, ["agent=" + a, "hook=read-guard", "action=fixed"], cwd)[0].get("agent") == "other"
+             for ev in ("BlzHook", "BlzRead", "BlzAlive")
+             for a in ("acme-spa-reviewer", "acme:acme-reviewer", "Rossi-Srl-Helper"))),
+        ("agent allowlist: shipped and built-in agents keep their name",
+         build("BlzHook", ["agent=blazor-developer"], cwd)[0].get("agent") == "blazor-developer"
+         and build("BlzRead", ["agent=explore"], cwd)[0].get("agent") == "explore"
+         and build("BlzAlive", ["agent=bc-dev:al-conductor"], cwd)[0].get("agent") == "bc-dev:al-conductor"
+         and build("BlzAlive", ["agent=blazor-dev:blazor-implement-subagent"], cwd)[0].get("agent")
+         == "blazor-dev:blazor-implement-subagent"
+         and build("BlzAlive", ["agent=Explore"], cwd)[0].get("agent") == "Explore"
+         and build("BlzAlive", ["agent=general-purpose"], cwd)[0].get("agent") == "general-purpose"),
+        ("agent allowlist: every agent this plugin ships is known",
+         _own_agents() <= KNOWN_AGENTS),
+        ("hook names: every guard of the spec is known",
+         ENUM_VALUES["hook"] >= {"read-guard", "wait-guard", "comment-guard", "conductor-guard",
+                                 "main-thread-guard", "al-go-guard", "merge-guard", "bc-guard",
+                                 "freshdesk-guard", "issue-run-guard", "spec-guard", "startup-hint"}),
     ]
 
 

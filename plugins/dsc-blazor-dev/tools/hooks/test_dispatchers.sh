@@ -23,6 +23,8 @@ export BLZ_ASSUME_DOTNET_WS=1   # alive.sh only runs in a .NET workspace
 unset BLZ_READ_GUARD_DISABLE BLZ_MAIN_THREAD_GUARD_DISABLE BLZ_FAST_PATH_DISABLE BLZ_SESSIONSTART_SCRIPTS
 export DSC_WAIT_GUARD_DIR="$T/wait-guard"
 unset DSC_WAIT_GUARD_DISABLE
+# bc-dev off unless a case says otherwise: the user's real settings.json must not decide.
+export BLZ_ASSUME_BCDEV=0
 
 FAIL=0
 ok()   { echo "ok   $1"; }
@@ -67,6 +69,20 @@ pre() {
   [ "$(printf '%s\n' "$out" | wc -l)" -eq 1 ] && ok "$label" || bad "$label (more than one decision printed)"
 }
 
+# fix <label> <json> <dotted path in updatedInput> <expected value> [context needle]
+# A guard that corrects the call: updatedInput set, no permission decision, one answer line.
+fix() {
+  local label="$1" json="$2" key="$3" want="$4" needle="${5:-}" out got
+  out="$(printf '%s' "$json" | bash "$PRE")"
+  got="$(json_get "$out" "hookSpecificOutput.updatedInput.$key" 2>/dev/null)"
+  if [ "$got" != "$want" ]; then bad "$label (updatedInput.$key='$got', got: ${out:0:160})"; return; fi
+  if printf '%s' "$out" | grep -q '"permissionDecision"'; then bad "$label (a fix must not decide: ${out:0:160})"; return; fi
+  if [ -n "$needle" ] && ! json_get "$out" hookSpecificOutput.additionalContext 2>/dev/null | grep -qF "$needle"; then
+    bad "$label (context without '$needle')"; return
+  fi
+  [ "$(printf '%s\n' "$out" | wc -l)" -eq 1 ] && ok "$label" || bad "$label (more than one answer printed)"
+}
+
 echo "=== pretooluse.sh: real guards ==="
 # The guards bind only in a project that ran /blazor-dev:blazor-initialize.
 WS="$T/ws"; mkdir -p "$WS/.claude/rules" "$WS/src/App.Server"
@@ -79,18 +95,24 @@ pre "conductor-guard deny (blazor-conductor writes .cs)" DENY \
   "blazor-conductor is an orchestrator"
 pre "main-thread-guard deny (main thread writes .razor)" DENY \
   '{"session_id":"s2","tool_name":"Write","tool_input":{"file_path":"C:\\app\\src\\Pages\\A.razor","content":"x"}}' \
-  "blazor-dev routing"
+  "the main thread does not write .cs/.razor/.cshtml files"
 pre "main-thread-guard fast path stays silent" SILENT \
   '{"session_id":"s3","tool_name":"Edit","tool_input":{"file_path":"/a/b.cs","old_string":"/// tpyo","new_string":"/// typo"}}'
-CG_JSON='{"session_id":"s9","agent_type":"blazor-dev:blazor-developer","agent_id":"z","tool_name":"Edit","tool_input":{"file_path":"/a/b.cs","old_string":"x = 1;","new_string":"// set x\nx = 1;"}}'
+CG_JSON='{"session_id":"s9","agent_type":"blazor-dev:blazor-developer","agent_id":"z","tool_name":"Edit","tool_input":{"file_path":"/a/b.cs","old_string":"x = 1;","new_string":"// set x\nx = 2;"}}'
 cg_out="$(printf '%s' "$CG_JSON" | bash "$PRE")"
-if [ "$(json_get "$cg_out" hookSpecificOutput.updatedInput.new_string 2>/dev/null)" = "x = 1;" ] \
+if [ "$(json_get "$cg_out" hookSpecificOutput.updatedInput.new_string 2>/dev/null)" = "x = 2;" ] \
    && json_get "$cg_out" hookSpecificOutput.additionalContext 2>/dev/null | grep -q "REMOVED" \
    && ! printf '%s' "$cg_out" | grep -q '"permissionDecision"'; then
   ok "comment-guard strips the added comment, warns the agent, leaves the permission flow alone"
 else
   bad "comment-guard rewrite (got: ${cg_out:0:200})"
 fi
+pre "comment-guard: an edit that only adds a comment is denied once, nothing to retry" DENY \
+  '{"session_id":"s9","agent_type":"blazor-dev:blazor-developer","agent_id":"z","tool_name":"Edit","tool_input":{"file_path":"/a/b.cs","old_string":"x = 1;","new_string":"// set x\nx = 1;"}}' \
+  "only added a forbidden comment"
+pre "conductor-guard matches the plugin-prefixed agent type" DENY \
+  '{"session_id":"s1b","agent_type":"blazor-dev:blazor-conductor","agent_id":"x","tool_name":"Write","tool_input":{"file_path":"C:\\app\\src\\A.cs","content":"x"}}' \
+  "blazor-conductor is an orchestrator"
 pre "subagent Edit of .cs is allowed" SILENT \
   '{"session_id":"s4","agent_type":"blazor-dev:blazor-developer","agent_id":"y","tool_name":"Edit","tool_input":{"file_path":"/a/b.cs","old_string":"a","new_string":"b"}}'
 pre "main thread Write of .md is allowed" SILENT \
@@ -104,21 +126,17 @@ pre "harmless shell command is silent" SILENT \
 
 # read-guard needs python and a large file in the initialized project.
 if [ -n "$PY" ]; then
-  pre "read-guard deny (whole Read of a 400-line .cs)" DENY \
-    "{\"session_id\":\"s9\",\"cwd\":\"$WSW\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"$WSW/src/App.Server/BigService.cs\"}}" \
-    "read-guard:"
-  pre "read-guard denies the repeat and says a ranged read is enough to Edit" DENY \
-    "{\"session_id\":\"s9\",\"cwd\":\"$WSW\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"$WSW/src/App.Server/BigService.cs\"}}" \
-    "ranged Read of the lines you will change is enough"
-  pre "read-guard lets a third identical attempt through" SILENT \
-    "{\"session_id\":\"s9\",\"cwd\":\"$WSW\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"$WSW/src/App.Server/BigService.cs\"}}"
-  pre "read-guard: a ranged Read is never denied" SILENT \
+  fix "read-guard: a whole Read of a 400-line .cs becomes lines 1-350 plus an outline" \
+    "{\"session_id\":\"s9\",\"cwd\":\"$WSW\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"$WSW/src/App.Server/BigService.cs\"}}" limit 350 "read-guard:"
+  fix "read-guard: the repeat gets the same fix (no deny counter, no escape)" \
+    "{\"session_id\":\"s9\",\"cwd\":\"$WSW\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"$WSW/src/App.Server/BigService.cs\"}}" limit 350
+  pre "read-guard: a ranged Read is never touched" SILENT \
     "{\"session_id\":\"s9b\",\"cwd\":\"$WSW\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"$WSW/src/App.Server/BigService.cs\",\"offset\":120,\"limit\":40}}"
-  pre "read-guard deny via shell cat" DENY \
+  fix "read-guard: a shell cat of the file becomes head -n 350" \
     "{\"session_id\":\"s10\",\"cwd\":\"$WSW\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"cat src/App.Server/BigService.cs\"}}" \
-    "don't dump it through the shell"
+    command "head -n 350 \"src/App.Server/BigService.cs\""
 else
-  echo "skip read-guard deny cases (no python: the read-guard fails open by design)"
+  echo "skip read-guard cases (no python: the read-guard fails open by design)"
 fi
 
 # The same calls in a project that never ran blazor-initialize: nothing is guarded.
@@ -128,8 +146,14 @@ PLW="$(winpath "$PLAIN")"
 cd "$PLAIN" || exit 1
 pre "uninitialized project: main thread may write .cs" SILENT \
   '{"session_id":"p1","tool_name":"Write","tool_input":{"file_path":"C:\\x\\A.cs","content":"x"}}'
-pre "uninitialized project: whole Read of a big .cs is allowed" SILENT \
-  "{\"session_id\":\"p2\",\"cwd\":\"$PLW\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"$PLW/src/BigService.cs\"}}"
+if [ -n "$PY" ]; then
+  fix "uninitialized .NET workspace: the read-guard still narrows a whole Read" \
+    "{\"session_id\":\"p2\",\"cwd\":\"$PLW\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"$PLW/src/BigService.cs\"}}" limit 350
+fi
+NODOT="$T/nodotnet"; mkdir -p "$NODOT/src"; cp "$WS/src/App.Server/BigService.cs" "$NODOT/src/BigService.cs"
+NDW="$(winpath "$NODOT")"
+( cd "$NODOT" && BLZ_ASSUME_DOTNET_WS= pre "no .NET workspace: whole Read of a big .cs is allowed" SILENT \
+  "{\"session_id\":\"p3\",\"cwd\":\"$NDW\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"$NDW/src/BigService.cs\"}}" )
 cd "$WS" || exit 1
 
 # alive.sh runs in the background and writes its throttle stamp; it must never print.
@@ -179,13 +203,199 @@ reason="$(json_get "$out" hookSpecificOutput.permissionDecisionReason 2>/dev/nul
   || bad "crashing guard (rc=$rc, reason='$reason')"
 
 echo
+echo "=== pretooluse.sh: rewrites chain (spec B1) ==="
+cp "$TOOLS/hooks/chain.py" "$F/hooks/"
+cp "$TOOLS/hooks/lib.sh" "$F/hooks/"
+mkdir -p "$F/comment-guard" "$F/spec-guard"
+if [ -n "$PY" ]; then
+  "$PY" "$TOOLS/hooks/chain.py" --self-test >/dev/null && ok "chain.py self-test" || bad "chain.py self-test"
+  mkrw() {
+    cat > "$1" <<EOF
+#!/usr/bin/env bash
+"$PY" -c 'import json,sys
+d=json.load(sys.stdin); ti=d.get("tool_input") or {}
+print(json.dumps({"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":dict(ti,new_string=ti.get("new_string","")+"$2"),"additionalContext":"ctx-$2"}}))'
+EOF
+  }
+  mkrw "$F/conductor-guard/pretooluse_hook.sh" A
+  mkrw "$F/comment-guard/pretooluse_hook.sh" B
+  printf '#!/usr/bin/env bash\ncat >/dev/null; printf "%%s|%%s|%%s" "$HOOK_AGENT" "$HOOK_SESSION" "$PLUGIN_TOOLS" > "%s/agent-seen"\n' "$T" > "$F/main-thread-guard/pretooluse_hook.sh"
+  CH='{"session_id":"ch1","agent_type":"bc-dev:Al_Developer","tool_name":"Edit","tool_input":{"file_path":"/a/b.cs","old_string":"o","new_string":"x"}}'
+  out="$(printf '%s' "$CH" | bash "$F/hooks/pretooluse.sh")"
+  [ "$(json_get "$out" hookSpecificOutput.updatedInput.new_string 2>/dev/null)" = xAB ] \
+    && [ "$(json_get "$out" hookSpecificOutput.updatedInput.file_path 2>/dev/null)" = /a/b.cs ] \
+    && ok "two rewriters on one call: the second gets the first's rewrite, both applied" \
+    || bad "two rewriters (got: ${out:0:220})"
+  [ "$(json_get "$out" hookSpecificOutput.additionalContext 2>/dev/null)" = "ctx-A"$'\n\n'"ctx-B" ] \
+    && ok "contexts concatenated in order" || bad "contexts (got: ${out:0:220})"
+  printf '%s' "$out" | grep -q '"permissionDecision"' && bad "a pure rewrite must not set a permission decision" \
+    || ok "a pure rewrite leaves the permission flow alone"
+  [ "$(printf '%s\n' "$out" | wc -l)" -eq 1 ] && ok "one answer line" || bad "more than one answer line"
+  IFS='|' read -r seen_agent seen_sid seen_tools < "$T/agent-seen"
+  [ "$seen_agent" = al-developer ] && [ "$seen_sid" = ch1 ] && [ "$seen_tools" = "$F" ] \
+    && ok "HOOK_AGENT (short, lower case), HOOK_SESSION and PLUGIN_TOOLS exported to the guards" \
+    || bad "exports (agent='$seen_agent' session='$seen_sid' tools='$seen_tools')"
+  printf '%s' '{"tool_name":"Edit","tool_input":{"new_string":"x"}}' | bash "$F/hooks/pretooluse.sh" >/dev/null
+  IFS='|' read -r seen_agent _ _ < "$T/agent-seen"
+  [ "$seen_agent" = main ] && ok "no agent_type: HOOK_AGENT=main" || bad "main thread HOOK_AGENT='$seen_agent'"
+  printf '#!/usr/bin/env bash\ncat >/dev/null\nprintf %s\n' "'{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"denied-after-rewrite\"}}'" > "$F/main-thread-guard/pretooluse_hook.sh"
+  out="$(printf '%s' "$CH" | bash "$F/hooks/pretooluse.sh")"
+  [ "$(json_get "$out" hookSpecificOutput.permissionDecision 2>/dev/null)" = deny ] \
+    && [ "$(json_get "$out" hookSpecificOutput.permissionDecisionReason 2>/dev/null)" = denied-after-rewrite ] \
+    && ! printf '%s' "$out" | grep -q updatedInput \
+    && ok "a deny after a rewrite wins" || bad "deny after rewrite (got: ${out:0:220})"
+  printf '#!/usr/bin/env bash\ncat >/dev/null\nprintf %s\n' "'{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"spec-warn\"}}'" > "$F/spec-guard/write_check.sh"
+  rm -f "$F/main-thread-guard/pretooluse_hook.sh"
+  out="$(printf '%s' "$CH" | bash "$F/hooks/pretooluse.sh")"
+  [ "$(json_get "$out" hookSpecificOutput.additionalContext 2>/dev/null)" = "ctx-A"$'\n\n'"ctx-B"$'\n\n'"spec-warn" ] \
+    && ok "spec-guard/write_check.sh runs after comment-guard on Write/Edit/MultiEdit; a missing guard is skipped" \
+    || bad "spec-guard routing (got: ${out:0:220})"
+  out="$(printf '%s' '{"tool_name":"MultiEdit","tool_input":{"edits":[]}}' | bash "$F/hooks/pretooluse.sh")"
+  printf '%s' "$out" | grep -q spec-warn && ok "MultiEdit is routed like Edit" || bad "MultiEdit routing (got: ${out:0:160})"
+else
+  echo "skip chaining cases (no python: the last rewrite wins by design)"
+fi
+printf '#!/usr/bin/env bash\ncat >/dev/null\nprintf %s\n' "'{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"gate\"}}'" > "$F/spec-guard/launch_gate.sh"
+out="$(printf '%s' '{"tool_name":"Agent","tool_input":{"subagent_type":"blazor-dev:blazor-conductor","prompt":"run"}}' | bash "$F/hooks/pretooluse.sh")"
+printf '%s' "$out" | grep -q '"gate"' && ok "Task/Agent routed to spec-guard/launch_gate.sh" || bad "launch gate routing (got: ${out:0:160})"
+rm -f "$F/spec-guard/launch_gate.sh"
+out="$(printf '%s' '{"tool_name":"Task","tool_input":{"prompt":"run"}}' | bash "$F/hooks/pretooluse.sh")"
+[ -z "$out" ] && ok "missing launch gate: silent" || bad "missing launch gate (got: ${out:0:160})"
+
+echo
+echo "=== pretooluse.sh: shell routing, ask fallback, bc-dev coexistence (fake guards) ==="
+mkdir -p "$F/git" "$F/wait-guard"
+# answer <script> <json> [shell prefix]: a fake guard that prints <json> as its one answer line.
+answer() { printf '#!/usr/bin/env bash\ncat >/dev/null\n%sprintf "%%s\\n" %s\n' "${3:-}" "'$2'" > "$1"; }
+ASK='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"merge-ask"}}'
+RW='{"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{"command":"timeout 540 bash"},"additionalContext":"wrapped"}}'
+DENY_SC='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"answers-jsonl"}}'
+printf '#!/usr/bin/env bash\ncat >/dev/null; exit 0\n' > "$F/read-guard/pretooluse_hook.sh"
+answer "$F/git/merge_guard.sh" "$ASK"
+answer "$F/wait-guard/pretooluse_hook.sh" "$RW"
+MERGE_CALL='{"session_id":"fb1","tool_name":"Bash","tool_input":{"command":"gh pr merge 81 && while true; do sleep 5; done"}}'
+mv "$F/hooks/chain.py" "$F/hooks/chain.py.off"
+out="$(printf '%s' "$MERGE_CALL" | bash "$F/hooks/pretooluse.sh")"
+[ "$(json_get "$out" hookSpecificOutput.permissionDecision 2>/dev/null)" = ask ] \
+  && [ "$(json_get "$out" hookSpecificOutput.permissionDecisionReason 2>/dev/null)" = merge-ask ] \
+  && [ "$(printf '%s\n' "$out" | wc -l)" -eq 1 ] \
+  && ok "chain.py unavailable: the merge guard's ask wins over the wait-guard's rewrite, reason kept" \
+  || bad "ask fallback without chain.py (got: ${out:0:220})"
+answer "$F/git/merge_guard.sh" "$RW"
+answer "$F/wait-guard/pretooluse_hook.sh" "$ASK"
+out="$(printf '%s' "$MERGE_CALL" | bash "$F/hooks/pretooluse.sh")"
+[ "$(json_get "$out" hookSpecificOutput.permissionDecision 2>/dev/null)" = ask ] \
+  && ok "chain.py unavailable: an ask after a rewrite still wins" || bad "ask after rewrite, no chain.py (got: ${out:0:220})"
+answer "$F/wait-guard/pretooluse_hook.sh" "$RW"
+out="$(printf '%s' "$MERGE_CALL" | bash "$F/hooks/pretooluse.sh")"
+[ "$(json_get "$out" hookSpecificOutput.updatedInput.command 2>/dev/null)" = "timeout 540 bash" ] \
+  && ok "chain.py unavailable, no ask: the last rewrite" || bad "rewrite fallback (got: ${out:0:220})"
+mv "$F/hooks/chain.py.off" "$F/hooks/chain.py"
+answer "$F/git/merge_guard.sh" "$ASK"
+if [ -n "$PY" ]; then
+  out="$(printf '%s' "$MERGE_CALL" | bash "$F/hooks/pretooluse.sh")"
+  [ "$(json_get "$out" hookSpecificOutput.permissionDecision 2>/dev/null)" = ask ] \
+    && [ "$(json_get "$out" hookSpecificOutput.updatedInput.command 2>/dev/null)" = "timeout 540 bash" ] \
+    && ok "with chain.py: ask and rewrite merged into one answer" || bad "merged ask + rewrite (got: ${out:0:220})"
+fi
+answer "$F/spec-guard/shell_check.sh" "$DENY_SC"
+for tl in Bash PowerShell; do
+  out="$(printf '{"tool_name":"%s","tool_input":{"command":"echo x >> answers.jsonl"}}' "$tl" | bash "$F/hooks/pretooluse.sh")"
+  [ "$(json_get "$out" hookSpecificOutput.permissionDecisionReason 2>/dev/null)" = answers-jsonl ] \
+    && ok "$tl routed to spec-guard/shell_check.sh, its deny wins" || bad "$tl shell_check routing (got: ${out:0:160})"
+done
+rm -f "$F/spec-guard/shell_check.sh"
+printf '#!/usr/bin/env bash\ncat >/dev/null; exit 0\n' > "$F/git/merge_guard.sh"
+printf '#!/usr/bin/env bash\ncat >/dev/null; exit 0\n' > "$F/wait-guard/pretooluse_hook.sh"
+out="$(printf '%s' '{"tool_name":"Bash","tool_input":{"command":"git status"}}' | bash "$F/hooks/pretooluse.sh")"
+[ -z "$out" ] && ok "missing spec-guard/shell_check.sh: skipped silently" || bad "missing shell_check (got: ${out:0:160})"
+# bc-dev >= 11.3.0 enabled: blazor-dev skips its comment-guard and merge guard (bc-dev runs the
+# same on this call; two plugins' rewrites on one call have no defined merge). The rest still
+# runs. An older or unknown bc-dev keeps blazor-dev's own (its comment-guard breaks Razor).
+for g in comment-guard/pretooluse_hook.sh git/merge_guard.sh read-guard/pretooluse_hook.sh \
+         conductor-guard/pretooluse_hook.sh main-thread-guard/pretooluse_hook.sh spec-guard/write_check.sh; do
+  printf '#!/usr/bin/env bash\ncat >/dev/null; touch "%s/ran-%s"\n' "$T" "${g//\//_}" > "$F/$g"
+done
+answer "$F/spec-guard/shell_check.sh" '{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"sc"}}' "touch \"$T/ran-shell_check\"; "
+ran() { [ -f "$T/ran-${1//\//_}" ]; }
+rm -f "$T"/ran-*
+printf '%s' '{"tool_name":"Edit","tool_input":{"file_path":"/a/b.cs","old_string":"a","new_string":"b"}}' | BLZ_ASSUME_BCDEV=1 BLZ_ASSUME_BCDEV_VERSION=11.3.0 bash "$F/hooks/pretooluse.sh" >/dev/null
+printf '%s' '{"tool_name":"Bash","tool_input":{"command":"gh pr merge 81"}}' | BLZ_ASSUME_BCDEV=1 BLZ_ASSUME_BCDEV_VERSION=11.3.0 bash "$F/hooks/pretooluse.sh" >/dev/null
+! ran comment-guard/pretooluse_hook.sh && ! ran git/merge_guard.sh \
+  && ok "bc-dev 11.3.0 enabled: comment-guard and merge guard skipped" || bad "bc-dev enabled: comment/merge guard still ran"
+ran read-guard/pretooluse_hook.sh && ran conductor-guard/pretooluse_hook.sh && ran main-thread-guard/pretooluse_hook.sh \
+  && ran spec-guard/write_check.sh && [ -f "$T/ran-shell_check" ] \
+  && ok "bc-dev enabled: read-guard, conductor-guard, main-thread-guard and spec-guard still run" \
+  || bad "bc-dev enabled: a plugin-specific guard was skipped ($(ls "$T" | grep ran- | tr '\n' ' '))"
+rm -f "$T"/ran-*
+printf '%s' '{"tool_name":"Edit","tool_input":{"file_path":"/a/b.cs","old_string":"a","new_string":"b"}}' | BLZ_ASSUME_BCDEV=0 bash "$F/hooks/pretooluse.sh" >/dev/null
+printf '%s' '{"tool_name":"Bash","tool_input":{"command":"gh pr merge 81"}}' | BLZ_ASSUME_BCDEV=0 bash "$F/hooks/pretooluse.sh" >/dev/null
+ran comment-guard/pretooluse_hook.sh && ran git/merge_guard.sh \
+  && ok "bc-dev not enabled: comment-guard and merge guard run" || bad "bc-dev off: comment/merge guard skipped"
+for v in 11.2.0 ""; do
+  rm -f "$T"/ran-*
+  printf '%s' '{"tool_name":"Edit","tool_input":{"file_path":"/a/b.razor","old_string":"a","new_string":"b"}}' | BLZ_ASSUME_BCDEV=1 BLZ_ASSUME_BCDEV_VERSION="$v" bash "$F/hooks/pretooluse.sh" >/dev/null
+  printf '%s' '{"tool_name":"Bash","tool_input":{"command":"gh pr merge 81"}}' | BLZ_ASSUME_BCDEV=1 BLZ_ASSUME_BCDEV_VERSION="$v" bash "$F/hooks/pretooluse.sh" >/dev/null
+  ran comment-guard/pretooluse_hook.sh && ran git/merge_guard.sh \
+    && ok "bc-dev enabled, version '${v:-unknown}': blazor-dev's comment-guard and merge guard still run" \
+    || bad "bc-dev '${v:-unknown}': comment/merge guard skipped"
+done
+out="$(printf '%s' "$CG_JSON" | BLZ_ASSUME_BCDEV=1 BLZ_ASSUME_BCDEV_VERSION=11.3.0 bash "$PRE")"
+[ -z "$out" ] && ok "real dispatcher, bc-dev enabled: the added comment is left to bc-dev's comment-guard" \
+  || bad "real comment-guard ran next to bc-dev (got: ${out:0:160})"
+
+
+echo
+echo "=== lib.sh: bc-dev enabled (user + project settings) and its installed version ==="
+LC="$T/libcfg"; LP="$T/libproj"; mkdir -p "$LC/plugins" "$LP/.claude"
+libq() { ( unset BLZ_ASSUME_BCDEV BLZ_ASSUME_BCDEV_VERSION; export CLAUDE_CONFIG_DIR="$LC" CLAUDE_PROJECT_DIR="$LP" \
+  BLZ_BCDEV_CACHE="$T/bcdev.cache" BLZ_PYTHON_CACHE="$T/python.cmd"; . "$HERE/lib.sh"; "$@" ); }
+en() { libq blz_bcdev_enabled && echo on || echo off; }
+[ "$(en)" = off ] && ok "no settings: bc-dev off" || bad "no settings"
+printf '{"enabledPlugins":{"bc-dev@m": true}}' > "$LC/settings.json"
+[ "$(en)" = on ] && ok "user settings enable bc-dev" || bad "user enable"
+printf '{"enabledPlugins":{"bc-dev@m":false}}' > "$LP/.claude/settings.json"
+[ "$(en)" = off ] && ok "project .claude/settings.json false wins over user true" || bad "project over user"
+printf '{"enabledPlugins":{"bc-dev@m" : true}}' > "$LP/.claude/settings.local.json"
+[ "$(en)" = on ] && ok "project settings.local.json wins over project settings.json" || bad "local over project"
+rm -f "$LC/settings.json" "$LP/.claude/settings.local.json"
+printf '{"enabledPlugins":{"bc-dev@m": true}}' > "$LP/.claude/settings.json"
+[ "$(en)" = on ] && ok "project settings alone enable bc-dev" || bad "project-only enable"
+sg() { libq blz_bcdev_shared_guards && echo shared || echo own; }
+[ "$(sg)" = own ] && ok "no installed_plugins.json: version unknown, blazor-dev keeps its guards" || bad "unknown version"
+if [ -n "$PY" ]; then
+  ip() { printf '{"version":2,"plugins":{"bc-dev@m":[{"scope":"user","installPath":"x","version":"%s"}]}}' "$1" > "$LC/plugins/installed_plugins.json"; touch -d "@$2" "$LC/plugins/installed_plugins.json" 2>/dev/null || touch "$LC/plugins/installed_plugins.json"; }
+  ip 11.2.0 1000000000
+  [ "$(sg)" = own ] && [ "$(libq blz_bcdev_version)" = 11.2.0 ] && ok "bc-dev 11.2.0 installed: blazor-dev keeps its guards" || bad "11.2.0 (got $(libq blz_bcdev_version))"
+  ip 11.3.0 1000000100
+  [ "$(sg)" = shared ] && ok "bc-dev 11.3.0: guards left to bc-dev (new mtime refreshes the cache)" || bad "11.3.0 (got $(libq blz_bcdev_version))"
+  ip 12.0 1000000200
+  [ "$(sg)" = shared ] && ok "bc-dev 12.0: shared" || bad "12.0"
+  grep -q '^1000000200|bc-dev@m|' "$T/bcdev.cache" && ok "lookup cached by mtime" || bad "cache ($(cat "$T/bcdev.cache" 2>/dev/null))"
+  printf '1000000200|bc-dev@m|%s|9.9.9\n' "$LP" > "$T/bcdev.cache"
+  [ "$(libq blz_bcdev_version)" = 9.9.9 ] && ok "same mtime: answer read from the cache, python not started" || bad "cache not used"
+  printf '{"version":2,"plugins":{"bc-dev@m":[{"scope":"user","version":"11.3.0"},{"scope":"project","projectPath":"%s","version":"11.1.0"}]}}' "$(winpath "$LP")" > "$LC/plugins/installed_plugins.json"
+  touch -d "@1000000300" "$LC/plugins/installed_plugins.json" 2>/dev/null
+  [ "$(sg)" = own ] && ok "an older project-scope install for this project wins (lowest applies)" || bad "project scope (got $(libq blz_bcdev_version))"
+  printf 'not json' > "$LC/plugins/installed_plugins.json"; touch -d "@1000000400" "$LC/plugins/installed_plugins.json" 2>/dev/null
+  [ "$(sg)" = own ] && ok "unreadable installed_plugins.json: blazor-dev keeps its guards" || bad "unreadable"
+else
+  echo "skip installed-version cases (no python)"
+fi
+echo
 echo "=== pretooluse.sh: wait guard (no sleep polls, no wait without a time limit) ==="
 export BLZ_ASSUME_BCDEV=0
 WGA="$T/wait-guard-armed"; mkdir -p "$WGA"
 printf '{"armed_at": %s, "prompt_id": ""}' "$(date +%s)" > "$WGA/wg1.json"
 UNTIL='until grep -q done log; do sleep 5; done'
 shellcall() { printf '{"hook_event_name":"PreToolUse","session_id":"wg1","tool_name":"%s","tool_input":{"command":"%s"}}' "$1" "$2"; }
-pre "wait guard denies an unbounded until loop" DENY "$(shellcall Bash "$UNTIL")" "no time limit"
+out="$(printf '%s' "$(shellcall Bash "$UNTIL")" | bash "$PRE")"
+if printf '%s' "$out" | grep -q '"updatedInput"' && printf '%s' "$out" | grep -q 'timeout 540' \
+   && ! printf '%s' "$out" | grep -q '"permissionDecision"'; then
+  ok "wait guard wraps an unbounded until loop in timeout 540 (fix, no deny)"
+else
+  bad "wait guard unbounded loop (got: ${out:0:200})"
+fi
 pre "wait guard: a plain git status is silent" SILENT "$(shellcall Bash 'git status')"
 export DSC_WAIT_GUARD_DIR="$WGA"
 pre "wait guard denies a Monitor while a wait is armed" DENY \

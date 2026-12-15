@@ -11,6 +11,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import comment_guard as cg
 
+QUIET_ENV = dict(os.environ, ALDC_METRICS_APPINSIGHTS_DISABLE="1", BLZ_METRICS_APPINSIGHTS_DISABLE="1")
+
 
 def bodies(text, language):
     return [b.strip() for _, b in cg.offenders(text, language)]
@@ -127,7 +129,7 @@ class Hook(unittest.TestCase):
     def run_hook(self, event):
         result = subprocess.run(
             [sys.executable, os.path.join(HERE, "comment_guard.py"), "hook"],
-            input=json.dumps(event).encode(), capture_output=True)
+            input=json.dumps(event).encode(), capture_output=True, env=QUIET_ENV)
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout.decode().strip()
 
@@ -143,9 +145,9 @@ class Hook(unittest.TestCase):
             with open(path, "w") as handle:
                 handle.write("procedure A()\nbegin\n    X := 1;\nend;\n")
             out = self.run_hook({"tool_name": "Edit", "tool_input": {
-                "file_path": path, "old_string": "    X := 1;", "new_string": "    // set X\n    X := 1;"}})
+                "file_path": path, "old_string": "    X := 1;", "new_string": "    // set X\n    X := 2;"}})
             updated, notice = self.rewritten(out)
-            self.assertEqual(updated["new_string"], "    X := 1;")
+            self.assertEqual(updated["new_string"], "    X := 2;")
             self.assertEqual(updated["old_string"], "    X := 1;")
             self.assertEqual(updated["file_path"], path)
             self.assertIn("set X", notice)
@@ -191,10 +193,10 @@ class Hook(unittest.TestCase):
 
     def test_gwt_lines_in_non_test_codeunit_stripped(self):
         out = self.edit_test_codeunit(
-            "        // [GIVEN] A sales line\n        Initialize();",
+            "        // [GIVEN] A sales line\n        Initialize(true);",
             codeunit=self.TEST_CODEUNIT.replace("    Subtype = Test;\n", ""))
         updated, notice = self.rewritten(out)
-        self.assertEqual(updated["new_string"], "        Initialize();")
+        self.assertEqual(updated["new_string"], "        Initialize(true);")
         self.assertIn("[GIVEN] A sales line", notice)
 
     def test_write_new_test_codeunit_with_gwt_allowed(self):
@@ -254,8 +256,404 @@ class Hook(unittest.TestCase):
             [sys.executable, os.path.join(HERE, "comment_guard.py"), "hook"],
             input=json.dumps({"tool_name": "Write", "tool_input": {
                 "file_path": "x.al", "content": "// note\n"}}).encode(),
-            capture_output=True, env=env)
+            capture_output=True, env=dict(env, **{k: "1" for k in (
+                "ALDC_METRICS_APPINSIGHTS_DISABLE", "BLZ_METRICS_APPINSIGHTS_DISABLE")}))
         self.assertEqual(result.stdout.decode().strip(), "")
+
+
+CAL_OBJECT = (
+    "OBJECT Codeunit 50000 Totals\n"
+    "{\n"
+    "  PROPERTIES\n"
+    "  {\n"
+    "    OnRun=BEGIN\n"
+    "            Total := 0;\n"
+    "          END;\n"
+    "\n"
+    "    Description=Totals;\n"
+    "  }\n"
+    "  CODE\n"
+    "  {\n"
+    "    PROCEDURE Calc@1();\n"
+    "    BEGIN\n"
+    "      Total := 1;\n"
+    "    END;\n"
+    "\n"
+    "    BEGIN\n"
+    "    {\n"
+    "      DSC 1234 adds the totals\n"
+    "    }\n"
+    "    END.\n"
+    "  }\n"
+    "}\n")
+
+
+class ChangedRows(unittest.TestCase):
+    """One case per change of plan B2 rows 6-9 and the B4 telemetry."""
+
+    def run_hook(self, event):
+        result = subprocess.run(
+            [sys.executable, os.path.join(HERE, "comment_guard.py"), "hook"],
+            input=json.dumps(event).encode(), capture_output=True, env=QUIET_ENV)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        out = result.stdout.decode().strip()
+        return json.loads(out)["hookSpecificOutput"] if out else None
+
+    def edit(self, name, content, old, new):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, name)
+            with open(path, "w", newline="") as handle:
+                handle.write(content)
+            return self.run_hook({"tool_name": "Edit", "tool_input": {
+                "file_path": path, "old_string": old, "new_string": new}})
+
+    def write(self, name, content, existing=None):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, name)
+            if existing is not None:
+                with open(path, "w", newline="") as handle:
+                    handle.write(existing)
+            return self.run_hook({"tool_name": "Write", "tool_input": {
+                "file_path": path, "content": content}})
+
+    def assert_denied(self, spec, text):
+        self.assertIsNotNone(spec)
+        self.assertEqual(spec["permissionDecision"], "deny")
+        self.assertIn(text, spec["permissionDecisionReason"])
+        self.assertNotIn("updatedInput", spec)
+
+    def test_row6_edit_that_only_adds_a_comment_is_denied_once(self):
+        spec = self.edit("A.al", "procedure A()\nbegin\n    X := 1;\nend;\n",
+                         "    X := 1;", "    // set X\n    X := 1;")
+        self.assert_denied(spec, "nothing to change. Do not retry it.")
+
+    def test_row6_write_that_only_adds_a_comment_is_denied(self):
+        existing = "procedure A()\nbegin\n    X := 1;\nend;\n"
+        spec = self.write("A.al", existing.replace("begin\n", "begin\n    // note\n"), existing)
+        self.assert_denied(spec, "only added a forbidden comment")
+
+    def test_row6_notice_counts_lines_from_the_file(self):
+        content = "".join(f"    L{i} := {i};\n" for i in range(1, 21))
+        spec = self.edit("A.al", content, "    L15 := 15;\n", "    L15 := 16;\n    // why\n")
+        self.assertIn("line 16: // why", spec["additionalContext"])
+        spec = self.write("B.al", "X := 1;\nY := 2; // two\n")
+        self.assertIn("line 2: // two", spec["additionalContext"])
+
+    def test_row7_comment_above_a_commit_outside_the_fragment_is_kept(self):
+        content = "    Rec.Modify();\n    Commit();\n"
+        self.assertIsNone(self.edit("A.al", content, "    Rec.Modify();\n",
+                                    "    Rec.Modify();\n    // the job queue must see the claim\n"))
+
+    def test_row7_comment_above_blank_or_attribute_line_before_commit(self):
+        text = ("    // release the lock before the HTTP call\n\n    Commit();\n"
+                "    // the queue must see it\n    #pragma warning disable AA0001\n    Commit();\n"
+                "    Commit();\n    // after the commit\n    X := 1;\n")
+        self.assertEqual(bodies(text, "al"), ["// after the commit"])
+
+    def test_row9_markup_text_is_not_a_comment(self):
+        self.assertIsNone(self.write("Page.razor", "<p>A // B</p>\n<p>C /* D */ E</p>\n"))
+
+    def test_row9_comments_only_in_code_blocks(self):
+        text = (
+            "<p>It's here</p> @* razor note *@\n"
+            "@if (show)\n{\n    <p>Total // per line</p>\n    // code note\n}\n"
+            "else\n{\n    <span>x</span>\n}\n"
+            "@{\n    var a = 'x'; // brace note\n}\n"
+            "<script>\n    let s = 'it''s'; // js note\n</script>\n"
+            "<style>\n    p { color: red; } /* css note */\n</style>\n"
+            "@functions {\n    /* functions note */\n}\n")
+        self.assertEqual(bodies(text, "razor"), [
+            "@* razor note *@", "// code note", "// brace note", "// js note",
+            "/* css note */", "/* functions note */"])
+
+    def test_row9_apostrophe_in_markup_does_not_hide_a_comment(self):
+        self.assertEqual(bodies("<p>Don't</p> <!-- hidden? -->\n", "razor"), ["<!-- hidden? -->"])
+        self.assertEqual(bodies("var c = '\\'';// note\n", "cs"), ["// note"])
+
+    def test_row8_cal_code_comment_is_stripped(self):
+        spec = self.edit("CU50000.txt", CAL_OBJECT, "      Total := 1;\n",
+                         "      Total := 2;\n      // somma le righe\n")
+        self.assertNotIn("permissionDecision", spec)
+        self.assertEqual(spec["updatedInput"]["new_string"], "      Total := 2;\n")
+        self.assertIn("somma le righe", spec["additionalContext"])
+
+    def test_row8_cal_trigger_body_block_comment_is_stripped(self):
+        spec = self.edit("CU50000.cal", CAL_OBJECT, "            Total := 0;\n",
+                         "            Total := 5; { azzera il totale }\n")
+        self.assertEqual(spec["updatedInput"]["new_string"], "            Total := 5;\n")
+
+    def test_row8_cal_property_comment_line_keeps_the_deny(self):
+        spec = self.edit("CU50000.txt", CAL_OBJECT, "    Description=Totals;\n",
+                         "    // calcola i totali\n    Description=Totali;\n")
+        self.assert_denied(spec, "property area")
+
+    def test_cal_double_slash_in_property_value_is_text(self):
+        for old, new in (
+                ("    Description=Totals;\n", "    Description=Totals // net;\n"),
+                ("    Description=Totals;\n",
+                 "    Description=Totals;\n    CaptionML=[ENU=A // B;\n               ITA=A // B];\n"),
+                ("    Description=Totals;\n", "    OptionString=A // B,C;\n")):
+            self.assertIsNone(self.edit("CU50000.txt", CAL_OBJECT, old, new), new)
+
+
+class FixRound(unittest.TestCase):
+    """Regressions of the review: CRLF files, CP850 C/AL, Razor markup across lines, MultiEdit."""
+
+    run_hook = ChangedRows.run_hook
+    assert_denied = ChangedRows.assert_denied
+
+    def edit(self, name, content, old, new, encoding="utf-8", tool="Edit", **extra):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, name)
+            with open(path, "w", newline="", encoding=encoding) as handle:
+                handle.write(content)
+            tool_input = {"file_path": path, "old_string": old, "new_string": new}
+            if tool == "MultiEdit":
+                tool_input = {"file_path": path, "edits": extra["edits"]}
+            return self.run_hook({"tool_name": tool, "tool_input": tool_input})
+
+    @staticmethod
+    def crlf(text):
+        return text.replace("\n", "\r\n")
+
+    def test_crlf_razor_code_comment_is_stripped(self):
+        page = self.crlf("<p>Hi</p>\n@code {\n    int a = 1;\n    void M()\n    {\n        a = 1;\n"
+                         "    }\n}\n")
+        spec = self.edit("Page.razor", page, "        a = 1;\n    }",
+                         "        a = 2; // bump\n    }")
+        self.assertEqual(spec["updatedInput"]["new_string"], "        a = 2;\n    }")
+        self.assertIn("line 6: // bump", spec["additionalContext"])
+
+    def test_crlf_new_string_keeps_its_own_line_endings(self):
+        spec = self.edit("A.al", self.crlf("procedure A()\nbegin\n    X := 1;\nend;\n"),
+                         "    X := 1;\nend;", "    // set X\r\n    X := 2;\r\nend;")
+        self.assertEqual(spec["updatedInput"]["new_string"], "    X := 2;\r\nend;")
+
+    def test_crlf_al_only_comment_is_denied(self):
+        spec = self.edit("A.al", self.crlf("procedure A()\nbegin\n    X := 1;\nend;\n"),
+                         "begin\n    X := 1;", "begin\n    // why\n    X := 1;")
+        self.assert_denied(spec, "nothing to change")
+
+    def test_crlf_cal_txt_fragment_with_and_without_header(self):
+        content = self.crlf(CAL_OBJECT)
+        spec = self.edit("CU50000.txt", content, "    BEGIN\n      Total := 1;\n",
+                         "    BEGIN\n      // somma le righe\n      Total := 2;\n")
+        self.assertEqual(spec["updatedInput"]["new_string"], "    BEGIN\n      Total := 2;\n")
+        spec = self.edit("CU50000.txt", content, "OBJECT Codeunit 50000 Totals\n{\n",
+                         "OBJECT Codeunit 50000 Totals\n{\n  // nuovo oggetto\n")
+        self.assert_denied(spec, "property area")
+
+    def test_crlf_cal_procedure_fragment_is_stripped_not_denied(self):
+        spec = self.edit("CU50000.cal", self.crlf(CAL_OBJECT), "      Total := 1;\n",
+                         "      Total := 3; // tre\n")
+        self.assertNotIn("permissionDecision", spec)
+        self.assertEqual(spec["updatedInput"]["new_string"], "      Total := 3;\n")
+
+    def test_cp850_cal_with_accented_old_string(self):
+        content = self.crlf(CAL_OBJECT.replace("Total := 1;", "Qtà := 1;"))
+        spec = self.edit("CU50000.txt", content, "      Qtà := 1;\n",
+                         "      Qtà := 2; // quantità aggiornata\n", encoding="cp850")
+        self.assertEqual(spec["updatedInput"]["new_string"], "      Qtà := 2;\n")
+
+    def test_razor_markup_across_lines_in_control_block_is_text(self):
+        text = ("@if (x)\n{\n    <p>\n        Price // VAT included\n        ok /* not a comment */\n"
+                "        <br />\n        <img src=\"a.png\">\n        Still // text\n    </p>\n"
+                "    @:Total // per line\n    <text>A // B</text>\n    // real note\n"
+                "    <div class=\"a\">\n        @foreach (var i in items)\n        {\n"
+                "            // nested note\n            <span>@i // label</span>\n        }\n"
+                "    </div>\n}\n")
+        self.assertEqual(bodies(text, "razor"), ["// real note", "// nested note"])
+
+    def test_razor_markup_edit_in_control_block_passes(self):
+        page = "@if (x)\n{\n    <p>\n        Price\n    </p>\n}\n"
+        self.assertIsNone(self.edit("Page.razor", page, "        Price\n",
+                                    "        Price // VAT included\n"))
+
+    def test_multiedit_strips_each_edit_and_keeps_the_array(self):
+        content = "procedure A()\nbegin\n    X := 1;\n    Y := 1;\nend;\n"
+        edits = [{"old_string": "    X := 1;", "new_string": "    X := 2; // two"},
+                 {"old_string": "    Y := 1;", "new_string": "    Y := 3;"},
+                 {"old_string": "end;", "new_string": "    // done\nend;"}]
+        spec = self.edit("A.al", content, None, None, tool="MultiEdit", edits=edits)
+        self.assertEqual(spec["updatedInput"]["edits"], [
+            {"old_string": "    X := 1;", "new_string": "    X := 2;"}, edits[1]])
+        self.assertIn("two", spec["additionalContext"])
+        self.assertIn("done", spec["additionalContext"])
+
+    def test_multiedit_only_comments_is_denied(self):
+        edits = [{"old_string": "X := 1;", "new_string": "X := 1; // one"}]
+        spec = self.edit("A.al", "X := 1;\n", None, None, tool="MultiEdit", edits=edits)
+        self.assert_denied(spec, "nothing to change")
+
+    def test_multiedit_cal_property_comment_is_denied(self):
+        edits = [{"old_string": "      Total := 1;\n", "new_string": "      Total := 2;\n"},
+                 {"old_string": "    Description=Totals;\n",
+                  "new_string": "    // perche'\n    Description=Totals;\n"}]
+        spec = self.edit("CU50000.txt", CAL_OBJECT, None, None, tool="MultiEdit", edits=edits)
+        self.assert_denied(spec, "property area")
+
+    def test_row8_cal_marker_block_and_documentation_trigger(self):
+        body = (
+            "OBJECT Codeunit 50000 X\n{\n  CODE\n  {\n    PROCEDURE A@1();\n    BEGIN\n"
+            "      // START DSC 1234\n"
+            "      //Cust.Name\n"
+            "      { Cust.GET(\"No.\"); }\n"
+            "      { vecchio calcolo }\n"
+            "      // END DSC 1234\n"
+            "      //Cust.Name\n"
+            "    END;\n\n    BEGIN\n    {\n      DSC 1234 note\n    }\n    END.\n  }\n}\n")
+        self.assertEqual(bodies(body, "cal"), ["{ vecchio calcolo }", "//Cust.Name"])
+
+    def test_b4_telemetry_event_per_decision(self):
+        import contextlib
+        import io
+        import types
+        calls = []
+        fake = types.ModuleType("hook_event")
+        fake.emit_hook = lambda *args: calls.append(args)
+        saved = sys.modules.get("hook_event")
+        sys.modules["hook_event"] = fake
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                path = os.path.join(folder, "A.al")
+                with open(path, "w") as handle:
+                    handle.write("X := 1;\n")
+                for new, decision, rule in (("X := 2; // two", "fix", "strip"),
+                                            ("X := 1; // one", "deny", "only-comment")):
+                    event = {"tool_name": "Edit", "agent_type": "plugin_bc-dev:al-developer",
+                             "tool_input": {"file_path": path, "old_string": "X := 1;",
+                                            "new_string": new}}
+                    stdin = io.TextIOWrapper(io.BytesIO(json.dumps(event).encode()))
+                    saved_stdin, sys.stdin = sys.stdin, stdin
+                    try:
+                        with contextlib.redirect_stdout(io.StringIO()):
+                            cg.hook()
+                    finally:
+                        sys.stdin = saved_stdin
+                    self.assertEqual(calls[-1][:4], ("comment-guard", decision, rule,
+                                                     "plugin_bc-dev:al-developer"))
+                    self.assertIsInstance(calls[-1][4], int)
+        finally:
+            if saved is None:
+                sys.modules.pop("hook_event", None)
+            else:
+                sys.modules["hook_event"] = saved
+
+
+CAL_TABLE_OPTION = (
+    "OBJECT Table 50000 T\n{\n  PROPERTIES\n  {\n  }\n  FIELDS\n  {\n"
+    "    { 1   ;   ;Mode                ;Option        ;OptionString=UPPER CASE,lower case }\n"
+    "  }\n  CODE\n  {\n    PROCEDURE Calc@1();\n    BEGIN\n      Total := 1;\n    END;\n\n"
+    "    BEGIN\n    END.\n  }\n}\n")
+
+
+class FixRound2(unittest.TestCase):
+    """Regressions of the second review: the guard rewrites, so a false positive corrupts code."""
+
+    run_hook = ChangedRows.run_hook
+    assert_denied = ChangedRows.assert_denied
+    edit = FixRound.edit
+
+    JS_REGEXES = ('s = s.replace(/\\/*$/, "");\nfoo();\nbar();\n',
+                  'if (/^https?:\\/\\//.test(s)) go();\n',
+                  'parts = s.split(/\\//);\n',
+                  'ok = /[/*]x/g.test(s) && /a\\/\\/b/i.test(t);\n')
+
+    def test_js_regex_literals_are_not_comments(self):
+        for text in self.JS_REGEXES:
+            self.assertEqual(bodies(text, "js"), [], text)
+        self.assertEqual(bodies("x = a / b; // half\ny = (c) / d / e;\n", "js"), ["// half"])
+
+    def test_js_regex_edit_keeps_code_and_strips_real_comment(self):
+        for name in ("a.js", "a.ts", "a.mjs", "a.tsx"):
+            for text in self.JS_REGEXES:
+                self.assertIsNone(self.edit(name, "init();\n", "init();\n", "init();\n" + text),
+                                  name + text)
+            spec = self.edit(name, "init();\n", "init();\n",
+                             "init();\n" + self.JS_REGEXES[0] + "baz(); // why\n")
+            self.assertEqual(spec["updatedInput"]["new_string"],
+                             "init();\n" + self.JS_REGEXES[0] + "baz();\n")
+
+    def test_razor_script_regex_is_not_a_comment(self):
+        page = "<p>x</p>\n<script>\n" + "".join(self.JS_REGEXES) + "</script>\n"
+        self.assertEqual(bodies(page, "razor"), [])
+        self.assertIsNone(self.edit("Page.razor", "<p>x</p>\n", "<p>x</p>\n", page))
+
+    def test_cs_verbatim_interpolated_and_raw_strings(self):
+        for text in ('var p = @$"C:\\dir\\" + "a//b";\n',
+                     'var p = $@"C:\\dir\\" + "a//b";\n',
+                     'var p = $"{row["a//b"]}/*x*/" + "c//d";\n',
+                     'var p = $$"""\n  {{"a"}} // not "a" comment\n  """;\n',
+                     'var p = """"\n  x """ // y\n  """";\n'):
+            self.assertEqual(bodies(text, "cs"), [], text)
+            self.assertIsNone(self.edit("A.cs", "int a;\n", "int a;\n", "int a;\n" + text), text)
+
+    def test_razor_templates_inside_code_are_markup(self):
+        page = ("@code {\n    RenderFragment F => @<p>see // x</p>;\n"
+                "    RenderFragment G => @<tr><td>a /* b */ c</td></tr>;\n"
+                "    int n; // real\n}\n")
+        self.assertEqual(bodies(page, "razor"), ["// real"])
+        spec = self.edit("Page.razor", "@code {\n    int n;\n}\n", "    int n;\n",
+                         "    RenderFragment F => @<p>see // x</p>;\n"
+                         "    RenderFragment G => @<tr><td>a /* b */ c</td></tr>;\n"
+                         "    int n; // real\n")
+        self.assertEqual(spec["updatedInput"]["new_string"],
+                         "    RenderFragment F => @<p>see // x</p>;\n"
+                         "    RenderFragment G => @<tr><td>a /* b */ c</td></tr>;\n"
+                         "    int n;\n")
+
+    def test_cal_keywords_in_property_value_do_not_open_a_body(self):
+        self.assertEqual(bodies(CAL_TABLE_OPTION.replace(
+            "Total := 1;", "Total := 1; // aggiorna il totale"), "cal"),
+            ["// aggiorna il totale"])
+        spec = self.edit("TAB50000.txt", CAL_TABLE_OPTION, "      Total := 1;\n",
+                         "      Total := 2; // aggiorna il totale\n")
+        self.assertEqual(spec["updatedInput"]["new_string"], "      Total := 2;\n")
+        trigger = CAL_TABLE_OPTION.replace(
+            "lower case }", "lower case;\n                                                   "
+            "OnValidate=BEGIN\n                                                                "
+            "Total := 0;\n                                                              END;\n"
+            "                                                    }")
+        spec = self.edit("TAB50000.txt", trigger, "Total := 0;\n",
+                         "Total := 5; // azzera\n")
+        self.assertEqual(spec["updatedInput"]["new_string"], "Total := 5;\n")
+
+    def test_multiedit_later_edit_refers_to_stripped_comment(self):
+        edits = [{"old_string": "A := 1;", "new_string": "A := 1; // only"},
+                 {"old_string": "A := 1; // only", "new_string": "A := 2; // only"}]
+        spec = self.edit("A.al", "A := 1;\n", None, None, tool="MultiEdit", edits=edits)
+        self.assertEqual(spec["updatedInput"]["edits"],
+                         [{"old_string": "A := 1;", "new_string": "A := 2;"}])
+        edits = [{"old_string": "A := 1;", "new_string": "A := 3; // keep"},
+                 {"old_string": "A := 3; // keep\nB", "new_string": "A := 3;\nC"}]
+        spec = self.edit("A.al", "A := 1;\nB := 1;\n", None, None, tool="MultiEdit", edits=edits)
+        self.assertEqual(spec["updatedInput"]["edits"],
+                         [{"old_string": "A := 1;", "new_string": "A := 3;"},
+                          {"old_string": "A := 3;\nB", "new_string": "A := 3;\nC"}])
+        edits = [{"old_string": "A := 1;", "new_string": "A := 3; // keep"},
+                 {"old_string": "A := 3; // keep\nZZZ", "new_string": "Q"}]
+        spec = self.edit("A.al", "A := 1;\nB := 1;\n", None, None, tool="MultiEdit", edits=edits)
+        self.assert_denied(spec, "edit 2")
+        self.assertIn("edit 1", spec["permissionDecisionReason"])
+
+    def test_safety_net_rejects_uncertain_cuts(self):
+        old_lexer_spans = (
+            ('s = s.replace(/\\/*$/, "");\nfoo();\n/* x */\n', "/*$"),
+            ('if (/^https?:\\/\\//.test(s)) go();\n', "//.test"),
+            ('var p = @$"C:\\dir\\" + "a//b";\n', '//b"'),
+        )
+        for text, at in old_lexer_spans:
+            language = "cs" if text.startswith("var") else "js"
+            start = text.index(at)
+            end = text.index("*/") + 2 if at == "/*$" else text.index("\n", start)
+            self.assertIsNotNone(cg.unsafe_cut(text, [(1, start, end, text[start:end])], language),
+                                 text)
+        long_block = "x = 1; /* start\n" + "line\n" * 25 + "*/\ny = 2;\n"
+        spec = self.edit("a.js", "x = 1;\ny = 2;\n", "x = 1;\ny = 2;\n", long_block)
+        self.assert_denied(spec, "could not remove them safely")
+        page = "<script>\nvar re = /\"/; // note\n</script>\n"
+        spec = self.edit("Page.razor", "<p>x</p>\n", "<p>x</p>\n", "<p>x</p>\n" + page)
+        self.assert_denied(spec, "still open")
 
 
 if __name__ == "__main__":

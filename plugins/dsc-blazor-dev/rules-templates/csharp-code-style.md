@@ -15,7 +15,7 @@
 ## Comments — documentation comments only (HARD RULE)
 
 Code carries **no comments** except documentation comments. A guard (`tools/comment-guard`)
-denies any edit that adds one.
+strips any comment an edit adds and tells you; an edit that only adds comments is denied.
 
 **Allowed**
 - `///` XML documentation comments on types, members and public/internal methods (`<summary>`,

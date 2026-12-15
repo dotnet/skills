@@ -8,6 +8,9 @@
 # other agent (blazor-developer, blazor-implement-subagent, ...) is
 # unaffected. Mirrors bc-dev's tools/conductor-guard/pretooluse_hook.sh.
 #
+# Plugin agents arrive with a prefix (blazor-dev:blazor-conductor), so only the part after
+# the last ':' is compared. Telemetry: hook_event conductor-guard deny code-edit <inputChars>.
+#
 # Run on PreToolUse Write|Edit by tools/hooks/pretooluse.sh (hooks/hooks.json).
 set -euo pipefail
 
@@ -22,7 +25,7 @@ AGENT_TYPE="$(extract_str_field "$INPUT" "agent_type")"
 TOOL_NAME="$(extract_str_field "$INPUT" "tool_name")"
 FILE_PATH="$(extract_str_field "$INPUT" "file_path")"
 
-if [ "$AGENT_TYPE" != "blazor-conductor" ]; then
+if [ "${AGENT_TYPE##*:}" != "blazor-conductor" ]; then
   exit 0
 fi
 
@@ -38,5 +41,9 @@ case "$LOWER_PATH" in
 esac
 
 JSON_SAFE_PATH="$(printf '%s' "$FILE_PATH" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+hook_event() { :; }
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)/../metrics/hook_event.sh" >/dev/null 2>&1 || true
+tin="${INPUT#*\"tool_input\"}"; [ "$tin" = "$INPUT" ] && tin=""
+hook_event conductor-guard deny code-edit "${#tin}" >/dev/null 2>&1 || true
 
 printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"blazor-conductor is an orchestrator and must not write or edit C#/Razor source itself (path: %s). Delegate this change to blazor-implement-subagent via the Task tool instead."}}\n' "$JSON_SAFE_PATH"

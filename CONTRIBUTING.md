@@ -423,7 +423,8 @@ If you're not sure whether something belongs under `skills/` or `agents/`, a goo
 Skills and agents in this repo should be:
 
 - **Actionable**: the agent can follow them without guesswork.
-- **Minimal**: no extra features or scope creep; focus on the task.
+- **Minimal**: no extra features or scope creep in the skill itself; focus on the task. This is
+  about skill authoring, never about requirement scope: a spec still covers the whole requirement.
 - **Verifiable**: always include a way to validate success.
 - **Tool-conscious**: don't assume capabilities that might not exist in every runtime.
 

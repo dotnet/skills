@@ -56,7 +56,7 @@ Load **skill-multitenancy**, **skill-stored-procedures**, **skill-azure-function
 
 Before you propose a design, `kb_search` the feature, the component and the customer with `types: ["decision"]` (`blazor-dev:skill-knowledge-base`). A strong hit → `kb_neighbors` to find what superseded it. Show the past decisions that apply, with their reason and confidence (`low` = to verify). Never name another customer in customer-facing text.
 
-Record every decision the user confirms during the discussion (data access, render mode, layering, a convention for this customer or app, a scope cut, an option rejected after a spike) right away, not only the final design: `kb_search` it first to update or link rather than duplicate, then `kb_write` plan → commit, `type: "decision"`, with reason and rejected alternatives, linked to the customer, the app and the Issue.
+Record every decision the user confirms during the discussion (data access, render mode, layering, a convention for this customer or app, a scope cut the user decided with its answer ref `A-<n>`, an option rejected after a spike) right away, not only the final design: `kb_search` it first to update or link rather than duplicate, then `kb_write` plan → commit, `type: "decision"`, with reason and rejected alternatives, linked to the customer, the app and the Issue.
 
 ## Automatic Architecture Document Creation
 
@@ -138,7 +138,8 @@ Auth provider and token validation, tenant isolation, secrets via Key Vault (nev
 
 <stopping_rules>
 ### STOP Design Work When: user explicitly stops; request needs implementation, not architecture; insufficient information; conflicting requirements.
-### PAUSE and Confirm When: major design decision; architecture complete (get explicit approval before creating the doc); trade-offs identified; scope clarification needed.
+### PAUSE and Confirm When: major design decision; architecture complete (get explicit approval before creating the doc); trade-offs identified; scope clarification needed; any part of the requirement you would leave out — a scope cut is always a question to the user, never your decision.
+### Cover the whole requirement: the Implementation Phases (or sub-specs) are waves of *this* requirement and together cover all of it, hard parts included; a part outside them needs the user's answer ref.
 ### CONTINUE Autonomously When: exploring options; analyzing codebase; documenting after approval; answering questions.
 ### Escalate/Handoff When: architecture approved → `blazor-conductor`; simple implementation → `blazor-developer`; test strategy → load `skill-dotnet-testing`.
 </stopping_rules>
@@ -174,9 +175,9 @@ CRITICAL: NEVER auto-delegate. Always present your output to the user and wait f
 
 ## Large files
 
-Never load a source file over ~350 lines whole: the read-guard denies it in a project
-initialized with this plugin. `Grep` for the class or method and `Read` with `offset`/`limit`,
-or ask `blazor-file-reader` for the exact ranges. Editing never needs a full read. Never create
+Don't load a source file over ~350 lines whole. In a project initialized with this plugin the
+read-guard turns a whole-file read into lines 1-350 plus an outline of the file. `Grep` for the
+class or method and `Read` with `offset`/`limit`, or ask `blazor-file-reader` for the exact ranges. Editing never needs a full read. Never create
 a git branch yourself.
 
 ## How you talk to the user

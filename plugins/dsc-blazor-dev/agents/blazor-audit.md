@@ -58,9 +58,9 @@ Load skills matching the domain of the code under audit (`skill-multitenancy`, `
 
 ## Large files
 
-Never load a source file over ~350 lines whole: the read-guard denies it in a project
-initialized with this plugin. `Grep` for the class or method and `Read` with `offset`/`limit`,
-or ask `blazor-file-reader` for the exact ranges. Editing never needs a full read. Never create
+Don't load a source file over ~350 lines whole. In a project initialized with this plugin the
+read-guard turns a whole-file read into lines 1-350 plus an outline of the file. `Grep` for the
+class or method and `Read` with `offset`/`limit`, or ask `blazor-file-reader` for the exact ranges. Editing never needs a full read. Never create
 a git branch yourself.
 
 ## How you talk to the user

@@ -40,7 +40,7 @@ agent=$(printf '%s' "$INPUT" | grep -o '"agent_type"[[:space:]]*:[[:space:]]*"[A
 cwd_json=$(printf '%s' "$INPUT" | grep -o '"cwd"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed -E 's/.*"([^"]*)"$/\1/' | sed 's/\\\\/\\/g')
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || echo .)"
-for c in python3 python py; do
+for c in $(blz_python); do
   if command -v "$c" >/dev/null 2>&1; then
     (
       [ -n "$cwd_json" ] && export CLAUDE_PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$cwd_json}"
