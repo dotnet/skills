@@ -294,7 +294,7 @@ public static partial class ReferenceScanner
     private static partial Regex UrlRegex();
 
     // URL extraction can leave Markdown emphasis markers and table separators attached.
-    [GeneratedRegex(@"^https?://learn\.microsoft\.com(?::[0-9]+)?/[a-z]{2}-(?:[a-z]{2}|[a-z]{4}(?:-[a-z]{2})?)(?=[/?#`]|[*_~]*(?:\||$))",
+    [GeneratedRegex(@"^https?://learn\.microsoft\.com(?::[0-9]+)?/[a-z]{2,3}-(?:[a-z]{2}|[a-z]{4}(?:-[a-z]{2})?)(?=[/?#`]|[*_~]*(?:\||$))",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LearnLocaleUrlRegex();
 
