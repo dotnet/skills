@@ -7,8 +7,10 @@ tags:
 # migrate-static-to-wrapper, and testability-obstacle suites. Voting stimuli grade the
 # audit answer, the generated wrapper, or the migrated workspace and never which reference file
 # was read. The obj/ exclusion scenario stays retired because generated bin/ and obj/ fixtures
-# cannot be carried in a self-contained fixture tree. Three expect_activation "false" stimuli
-# keep non-C# code, an already-injected abstraction, and a plain test run out of this skill.
+# cannot be carried in a self-contained fixture tree. Two expect_activation "false" stimuli
+# keep non-C# code and a plain test run out of this skill. The already-abstracted wrapper
+# stimulus votes on the decline itself: loading the skill is optional there, because the
+# description's exclusion alone steers models away from a redundant wrapper.
 defaults:
   timeout: 15m
   runs: 1
@@ -971,7 +973,6 @@ stimuli:
       My code already uses IFileSystem from System.IO.Abstractions everywhere.
       Can you generate a file system wrapper for me?
     tags:
-      expect_activation: "false"
       capability: already-abstracted-guard
       risk: redundant-wrapper-layer
       journey: avoid-duplicate-abstraction
