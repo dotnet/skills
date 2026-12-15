@@ -1,6 +1,6 @@
 # ASP.NET Core Breaking Changes (.NET 11)
 
-These breaking changes affect ASP.NET Core projects. Sources: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/overview and https://learn.microsoft.com/en-us/aspnet/core/migration/100-to-110
+These breaking changes affect ASP.NET Core projects. Sources: https://learn.microsoft.com/aspnet/core/breaking-changes/11/overview and https://learn.microsoft.com/aspnet/core/migration/100-to-110
 
 ## Source-Incompatible Changes
 
@@ -38,7 +38,7 @@ if (await editContext.ValidateAsync())
 - **Event handlers:** a synchronous `EditContext.OnFieldChanged` handler that calls `Validate()` would have to become `async void`. Validate the whole form from the submit path instead. Where per-field validation is needed while the user types, call `ValidateAsync()` from the input's own async event handler (for example `@onchange` or `@bind:after`), which the component awaits.
 - **Custom validators:** subscribe to `OnValidationRequested` and register async work with `ValidationRequestedEventArgs.AddAsyncValidator(...)`. `AddAsyncValidator` throws `InvalidOperationException` when validation was started by the synchronous `Validate()`, so every caller must use `ValidateAsync()` once a validator registers async work.
 
-Sources: https://github.com/dotnet/aspnetcore/pull/67662, https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.components.forms.editcontext.validate?view=aspnetcore-11.0
+Sources: https://github.com/dotnet/aspnetcore/pull/67662, https://learn.microsoft.com/dotnet/api/microsoft.aspnetcore.components.forms.editcontext.validate?view=aspnetcore-11.0
 
 ### Obsolete Blazor APIs removed
 
@@ -59,7 +59,7 @@ Learn lists this as source incompatible, but it is also a binary break for third
 
 **Fix:** Update your own code to the replacements. Before upgrading, check that each third-party Blazor component library has a version built for .NET 11, and run UI or render tests rather than relying on a clean build.
 
-Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/blazor-obsolete-apis-removed
+Source: https://learn.microsoft.com/aspnet/core/breaking-changes/11/blazor-obsolete-apis-removed
 
 ### MVC compatibility options removed
 
@@ -67,7 +67,7 @@ Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/blazor
 
 **Fix:** Delete the calls: `services.AddMvc().SetCompatibilityVersion(CompatibilityVersion.Latest)` becomes `services.AddMvc()`.
 
-Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/mvc-compatibility-options-removed
+Source: https://learn.microsoft.com/aspnet/core/breaking-changes/11/mvc-compatibility-options-removed
 
 ### ConcurrencyLimiter middleware removed
 
@@ -75,7 +75,7 @@ Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/mvc-co
 
 **Fix:** Migrate to the rate limiting middleware (the 9.x and 10.x packages still restore and can be used while targeting `net11.0` as an interim step): `AddRateLimiter(o => o.AddConcurrencyLimiter("policy", ...))`, `app.UseRateLimiter()`, and `.RequireRateLimiting("policy")`.
 
-Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/concurrencylimiter-removed
+Source: https://learn.microsoft.com/aspnet/core/breaking-changes/11/concurrencylimiter-removed
 
 ### New Blazor analyzers BL0011 to BL0016
 
@@ -120,7 +120,7 @@ If the pipeline runs `app.UseAntiforgery()`, the token-based result takes preced
 - **Global opt-out (escape hatch):** set the configuration key `DisableCsrfProtection` to `true` (for example `ASPNETCORE_DisableCsrfProtection=true`). Prefer per-endpoint opt-outs. The automatic middleware also satisfies the antiforgery requirement of form-bound endpoints, so with the global opt-out the app must call `app.UseAntiforgery()`; without either middleware, requests to those endpoints throw at run time.
 - **Reverse proxies:** when a request has no `Sec-Fetch-Site` header, the `Origin` fallback compares against the scheme and host the app sees. If a proxy terminates TLS or rewrites the host, process forwarded headers (`UseForwardedHeaders`) so they match the public URL. Smoke-test form POSTs through the real proxy.
 
-Sources: https://learn.microsoft.com/en-us/aspnet/core/migration/100-to-110, https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery
+Sources: https://learn.microsoft.com/aspnet/core/migration/100-to-110, https://learn.microsoft.com/aspnet/core/security/anti-request-forgery
 
 ### Blazor server-side rendering defers antiforgery validation to middleware
 
@@ -128,7 +128,7 @@ Sources: https://learn.microsoft.com/en-us/aspnet/core/migration/100-to-110, htt
 
 **Fix:** If the app relies on antiforgery tokens (for example, for browsers that don't send `Sec-Fetch-Site`, or JavaScript that reads the token), call `app.UseAntiforgery()`.
 
-Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/blazor-server-side-rendering-deferred-cross-site-request-forgery-protection
+Source: https://learn.microsoft.com/aspnet/core/breaking-changes/11/blazor-server-side-rendering-deferred-cross-site-request-forgery-protection
 
 ### Empty validation message placeholders are rendered with `hidden` in static SSR
 
@@ -153,7 +153,7 @@ builder.Services.AddOpenApi(options =>
 
 Also update OpenAPI snapshot tests that compare the `openapi` version field.
 
-Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/openapi-version-default-3-2
+Source: https://learn.microsoft.com/aspnet/core/breaking-changes/11/openapi-version-default-3-2
 
 ### QuickGrid uses URL-based pagination and sorting
 
@@ -171,7 +171,7 @@ Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/openap
 - Update custom CSS and UI test selectors that target the old buttons, for example `button.col-title` becomes `button.col-title, a.col-title`, and `nav button:disabled` becomes `nav button:disabled, nav a[aria-disabled="true"]`.
 - To keep `<button>` markup in interactive render modes, set the `Microsoft.AspNetCore.Components.QuickGrid.EnableUrlBasedQuickGridNavigationAndSorting` AppContext switch to `false`. The state is still read from and written to the URL.
 
-Source: https://learn.microsoft.com/en-us/aspnet/core/migration/100-to-110#quickgrid-adopts-url-based-pagination-and-sorting
+Source: https://learn.microsoft.com/aspnet/core/migration/100-to-110#quickgrid-adopts-url-based-pagination-and-sorting
 
 ### OpenAPI document includes all ProducesResponseType entries per status code
 
@@ -179,7 +179,7 @@ Source: https://learn.microsoft.com/en-us/aspnet/core/migration/100-to-110#quick
 
 **Fix:** Remove duplicate or stale `[ProducesResponseType]` declarations that were previously masked, update OpenAPI snapshot tests, and check downstream client generators.
 
-Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/openapi-multiple-produces-per-status
+Source: https://learn.microsoft.com/aspnet/core/breaking-changes/11/openapi-multiple-produces-per-status
 
 ### OpenAPI server URL no longer has a trailing slash when PathBase is empty
 
@@ -187,7 +187,7 @@ Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/openap
 
 **Fix:** Update OpenAPI fixtures and contract tests, and check tools that concatenate the server URL with paths.
 
-Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/openapi-server-url-trailing-slash
+Source: https://learn.microsoft.com/aspnet/core/breaking-changes/11/openapi-server-url-trailing-slash
 
 ### Kestrel tightens HTTP protocol compliance
 
@@ -195,7 +195,7 @@ Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/openap
 
 **Fix:** Make sure clients, gateways, and HTTP/1.1-to-HTTP/2 proxies strip connection-specific headers, and that clients send only one of `Content-Length` or `Transfer-Encoding`.
 
-Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/kestrel-strict-protocol-compliance
+Source: https://learn.microsoft.com/aspnet/core/breaking-changes/11/kestrel-strict-protocol-compliance
 
 ### Hosting emits OpenTelemetry HTTP semantic-convention tags by default
 
@@ -203,7 +203,7 @@ Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/kestre
 
 **Fix:** Upgrade `OpenTelemetry.Instrumentation.AspNetCore` if tags are duplicated, and update enrichers or dashboards that depended on the old route format. `AppContext.SetSwitch("Microsoft.AspNetCore.Hosting.SuppressActivityOpenTelemetryData", true)` restores only the old tag behavior.
 
-Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/http-activity-otel-semconv
+Source: https://learn.microsoft.com/aspnet/core/breaking-changes/11/http-activity-otel-semconv
 
 ### Response compression always emits Vary: Accept-Encoding
 
@@ -211,7 +211,7 @@ Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/http-a
 
 **Fix:** Usually none. Make sure caches and CDNs normalize `Accept-Encoding`.
 
-Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/response-compression-always-vary
+Source: https://learn.microsoft.com/aspnet/core/breaking-changes/11/response-compression-always-vary
 
 ### Passkey sign-in enforces email/phone confirmation and lockout
 
@@ -219,7 +219,7 @@ Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/respon
 
 **Fix:** Handle both results in the sign-in UI, as for password sign-in.
 
-Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/passkey-signin-enforces-confirmation-lockout
+Source: https://learn.microsoft.com/aspnet/core/breaking-changes/11/passkey-signin-enforces-confirmation-lockout
 
 ### Blazor enhanced navigation no longer preloads resources
 
@@ -227,7 +227,7 @@ Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/passke
 
 **Fix:** Add explicit preload links in `<HeadContent>` for resources a page needs after enhanced navigation.
 
-Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/blazor-enhanced-nav-preloading-disabled
+Source: https://learn.microsoft.com/aspnet/core/breaking-changes/11/blazor-enhanced-nav-preloading-disabled
 
 ### Blazor custom event registration throws when the name matches a browser event
 
@@ -235,7 +235,7 @@ Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/blazor
 
 **Fix:** Rename the custom event (for example with a library prefix) and update the matching `[EventHandler]` attribute and `@on...` usages.
 
-Source: https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/blazor-custom-event-name-collision
+Source: https://learn.microsoft.com/aspnet/core/breaking-changes/11/blazor-custom-event-name-collision
 
 ### Blazor Virtualize&lt;T&gt; default OverscanCount changed from 3 to 15
 

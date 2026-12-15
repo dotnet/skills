@@ -90,7 +90,7 @@ request and response type exposed in the API. These comments are automatically
 included in the generated OpenAPI specification, producing richer documentation
 without extra metadata calls.
 
-Reference: https://learn.microsoft.com/en-us/aspnet/core/fundamentals/openapi/openapi-comments
+Reference: https://learn.microsoft.com/aspnet/core/fundamentals/openapi/openapi-comments
 
 **Date and time values — use `DateTimeOffset`:** When a DTO includes a date or
 time property, always use `DateTimeOffset` instead of `DateTime`.
@@ -98,7 +98,7 @@ time property, always use `DateTimeOffset` instead of `DateTime`.
 conversions, and serializes to ISO 8601 with offset information in JSON — which
 is what API consumers expect.
 
-Reference: https://learn.microsoft.com/en-us/dotnet/api/system.datetimeoffset
+Reference: https://learn.microsoft.com/dotnet/api/system.datetimeoffset
 **JSON serialization options — preserve existing behavior by default:** For
 existing APIs, do **not** introduce stricter serialization/deserialization settings
 unless the project already uses them or the user explicitly asks for them. Settings
@@ -280,7 +280,7 @@ etc.) to .NET 9+ projects. Swashbuckle has known compatibility issues with
 Swashbuckle is acceptable. If the project already has Swashbuckle installed,
 keep it unless the user asks to remove it.
 
-Reference: https://learn.microsoft.com/en-us/aspnet/core/fundamentals/openapi/overview
+Reference: https://learn.microsoft.com/aspnet/core/fundamentals/openapi/overview
 
 **OpenAPI metadata on endpoints:** Add descriptive metadata so the generated
 documentation is useful, not just a list of routes. For minimal APIs, chain
@@ -498,9 +498,9 @@ paths (e.g., non-existent IDs). Match the port to `launchSettings.json`.
 
 ## More Info
 
-- [ASP.NET Core Web API overview](https://learn.microsoft.com/en-us/aspnet/core/web-api/) — fundamental concepts for building Web APIs
-- [OpenAPI in ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/openapi/overview) — built-in OpenAPI support in .NET 9+
-- [OpenAPI from XML comments](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/openapi/openapi-comments) — how XML doc comments flow into the OpenAPI spec
-- [Minimal APIs overview](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/overview) — routing, parameter binding, and response types
-- [Handle errors in ASP.NET Core APIs](https://learn.microsoft.com/en-us/aspnet/core/web-api/handle-errors) — Problem Details and exception handling
-- [DateTimeOffset](https://learn.microsoft.com/en-us/dotnet/api/system.datetimeoffset) — preferred type for date/time values in APIs
+- [ASP.NET Core Web API overview](https://learn.microsoft.com/aspnet/core/web-api/) — fundamental concepts for building Web APIs
+- [OpenAPI in ASP.NET Core](https://learn.microsoft.com/aspnet/core/fundamentals/openapi/overview) — built-in OpenAPI support in .NET 9+
+- [OpenAPI from XML comments](https://learn.microsoft.com/aspnet/core/fundamentals/openapi/openapi-comments) — how XML doc comments flow into the OpenAPI spec
+- [Minimal APIs overview](https://learn.microsoft.com/aspnet/core/fundamentals/minimal-apis/overview) — routing, parameter binding, and response types
+- [Handle errors in ASP.NET Core APIs](https://learn.microsoft.com/aspnet/core/web-api/handle-errors) — Problem Details and exception handling
+- [DateTimeOffset](https://learn.microsoft.com/dotnet/api/system.datetimeoffset) — preferred type for date/time values in APIs
