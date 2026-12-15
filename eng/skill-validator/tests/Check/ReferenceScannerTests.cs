@@ -207,6 +207,9 @@ public class ReferenceScannerTests
     [DataRow("```\nhttps://learn.microsoft.com/fr-fr/dotnet\n```", 2)]
     [DataRow("See <https://learn.microsoft.com/sr-latn-rs>.", 1)]
     [DataRow("Use `https://learn.microsoft.com/ja-jp`.", 1)]
+    [DataRow("**https://learn.microsoft.com/en-us**", 1)]
+    [DataRow("| Docs | https://learn.microsoft.com/en-us|", 1)]
+    [DataRow("| Docs | _https://learn.microsoft.com/en-us_|", 1)]
     public void ScanFile_LearnUrlWithLocale_Flags(string content, int lineNumber)
     {
         var file = CreateTempFile(content);
@@ -225,6 +228,7 @@ public class ReferenceScannerTests
     [DataRow("https://learn.microsoft.com/dotnet/en-us/page")]
     [DataRow("https://learn.microsoft.com/dotnet?locale=en-us")]
     [DataRow("https://learn.microsoft.com/en-us-guide")]
+    [DataRow("https://learn.microsoft.com/en-us_guide")]
     [DataRow("https://learn.microsoft.com.evil.org/en-us/dotnet")]
     public void ScanFile_UrlWithoutLearnLocalePrefix_NoError(string url)
     {
