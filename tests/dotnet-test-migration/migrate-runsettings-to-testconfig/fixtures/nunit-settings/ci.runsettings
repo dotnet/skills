@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <TestRunParameters>
+    <Parameter name="Carrier" value="contoso-freight" />
+  </TestRunParameters>
+
+  <NUnit>
+    <Where>cat != Nightly</Where>
+    <NumberOfTestWorkers>2</NumberOfTestWorkers>
+  </NUnit>
+</RunSettings>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <TestRunParameters>
+    <Parameter name="CatalogEndpoint" value="https://catalog.contoso.test" />
+  </TestRunParameters>
+
+  <MSTest>
+    <Parallelize>
+      <Workers>2</Workers>
+      <Scope>ClassLevel</Scope>
+    </Parallelize>
+    <TestTimeout>45000</TestTimeout>
+  </MSTest>
+</RunSettings>
