@@ -894,6 +894,7 @@ function roleToDashboard(role) {
   return {
     judgeResult: { overallScore: role.overallScore },
     metrics: role.metrics,
+    timedOut: role.timedOut,
   };
 }
 
@@ -2021,6 +2022,7 @@ function comparisonToVerdict(report, identity, roles, nonActivationStims, target
         : null,
       observedInAnyRole: observedStimulusNames.has(name),
       timedOut: Boolean(skilled?.timedOut),
+      baselineTimedOut: Boolean(baseline?.timedOut),
       stimulusWork: workKind,
       skillActivationIsolated: activationDiagnostics(
         skilled,
@@ -2707,10 +2709,12 @@ function loadExecutionManifest(path) {
 function buildExecutionContext({ recordsByVariant, nativeIndex, manifestResult, requested }) {
   const observed = emptyObservedProvenance();
   const byVariant = {};
+  let executorRecovered = false;
   for (const [variant, records] of Object.entries(recordsByVariant ?? {})) {
     if (!records || records.length === 0) continue;
     const variantObserved = emptyObservedProvenance();
     for (const record of records) {
+      if (record.executorRetry?.recoveredFrom) executorRecovered = true;
       const trajectoryId = record.trajectory?.id;
       const session = summarizeNativeSession(
         trajectoryId ? nativeIndex?.get(trajectoryId) : null,
@@ -2738,6 +2742,7 @@ function buildExecutionContext({ recordsByVariant, nativeIndex, manifestResult, 
     toolSchemas: manifest?.toolSchemas ?? null,
     observed,
     byVariant,
+    executorRecovered,
     finishReason: {
       available: false,
       reason:

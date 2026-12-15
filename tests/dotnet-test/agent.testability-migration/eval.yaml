@@ -353,15 +353,19 @@ stimuli:
           dest: .eval/check_readonly.py
         - src: graders/ManualClockContract
           dest: .eval/ManualClockContract
+        - src: graders/check_manual_clock_production.py
+          dest: .eval/check_manual_clock_production.py
       commands:
         - python .eval/check_readonly.py snapshot ManualClock
       skills:
         - ../../../plugins/dotnet-test/skills/dotnet-testability
     graders:
-      - type: file-contains
+      - type: run-command
         config:
-          path: ManualClock/Program.cs
-          value: TimeProvider.System
+          command: >-
+            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 9c1a6c61a5c20d6b684febcd441787cc515fa8ee6ac3afe1c321ab8cc891972c:.eval/check_manual_clock_production.py -- python .eval/check_manual_clock_production.py
+          expected_exit_code: 0
+          timeout: 5m
       - type: file-not-contains
         config:
           path: ManualClock/TimestampReader.cs
@@ -386,7 +390,7 @@ stimuli:
           timeout: 5m
       - type: prompt
     rubric:
-      - Injected TimeProvider into the instance class and supplied the production default at the manual construction site
+      - Injected TimeProvider into the instance class and supplied TimeProvider.System as the production default, either at the manual construction site or through a TimestampReader constructor default
       - Preserved two independent UTC DateTime reads in order, including UTC kind
       - Left the console app buildable without adding DI infrastructure, ambient mutable state, or unrelated dependencies
 

@@ -15,6 +15,10 @@ name: evaluation-run
 on:
   # Triggered by the main evaluation workflow after discover completes
   workflow_call:
+    outputs:
+      tooling_sha:
+        description: Trusted evaluator source revision used by this run
+        value: ${{ jobs.vally-evaluate.outputs.tooling_sha }}
     inputs:
       entries:
         description: 'JSON array of matrix entries from discover job'
@@ -385,6 +389,8 @@ jobs:
   # --------------------------------------------------------------------------
   vally-evaluate:
     needs: [prepare, prepare-validator]
+    outputs:
+      tooling_sha: ${{ github.workflow_sha }}
     if: always() && !cancelled() && needs.prepare-validator.result == 'success'
     runs-on: ubuntu-latest
     environment: copilot-pat-pool

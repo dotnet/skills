@@ -33,6 +33,25 @@ bundle consumer. The static fallback warning applies only to legs that do not
 need bundles. See [file-only dependency staging](./README.md#file-only-dependencies-in-isolated-skill-trials)
 for supported layouts and trusted-main CI limits.
 
+For PRs, **Delta vs main** is a separate `evaluation-status` gate for skill
+results. It subtracts the newest eligible dashboard `SkillValue` net win
+from the PR `netWin` for the same skill, executor, and judge. A drop of
+more than 15 percentage points blocks even if the existing no-skill verdict
+passes. Inspect the reported dashboard commit and lost stimulus votes before
+changing the skill. New skills, unmatched model pairs, and infrastructure
+canaries that run only a subset of stimuli are skipped. Because specs can stage
+fixtures or graders from other suites, changes anywhere under `tests/` between
+the compared revisions conservatively skip the gate. Changes to any other
+tracked file outside the evaluated skills' own directories also skip it, which
+avoids comparing results across evaluator, grader, runner, experiment, or tool
+schema changes. It also checks the trusted `github.workflow_sha` used by the
+reusable evaluation workflow against the dashboard commit, since it can differ
+from the PR head. Both baseline- and treatment-arm timeouts make results
+ineligible. Dashboard records must explicitly be timeout- and recovery-free,
+so older records without either-arm timeout or recovery metadata are skipped
+until a new clean baseline is published. A failed comparison step is a workflow
+error, not evidence of a regression.
+
 PR target discovery treats a root `plugin.json` edit as a full-plugin behavior
 change only when fields other than `version` differ. The automated version sync
 stamps generated versions into the root, Claude, and Codex manifests without

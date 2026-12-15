@@ -6,11 +6,12 @@
  * what to do next. The full view keeps the triage metrics and every detail.
  */
 
-import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 
 import { classifyNoChangeEvidence, trialDirection } from "./adapt.mjs";
+import { compareLkg, formatLkg } from "./compare-lkg.mjs";
 
 const { values: opts, positionals } = parseArgs({
   options: {
@@ -18,25 +19,31 @@ const { values: opts, positionals } = parseArgs({
     output: { type: "string" },
     root: { type: "string" },
     commit: { type: "string" },
+    base: { type: "string" },
+    "tooling-sha": { type: "string" },
+    "dashboard-ref": { type: "string" },
+    matrix: { type: "string" },
     help: { type: "boolean", default: false },
   },
   allowPositionals: true,
   strict: true,
 });
 
-if (opts.help || (opts.format !== "full" && opts.format !== "simple")) {
+if (opts.help || !["full", "simple", "lkg"].includes(opts.format)) {
   console.log(`Usage:
-  node consolidate.mjs --format <full|simple> [--output <file>] [--root <dir>] [--commit <sha>] [<results.json>...]
+  node consolidate.mjs --format <full|simple|lkg> [--output <file>] [--root <dir>] [--commit <sha>] [<results.json>...]
 
 Consolidates per-target results.json into a markdown summary table.
 
 Options:
-  --format <full|simple>  full: all metrics and details (workflow summary).
+  --format <full|simple|lkg>  full: all metrics and details (workflow summary).
                           simple: decision and repair view (PR comment).
+                          lkg: compare against dashboard history; requires --base, --tooling-sha and --dashboard-ref.
   --output <file>         Write markdown here (default: stdout).
   --root <dir>            Recursively discover results.json and
                           adapter-summary.json under this directory.
   --commit <sha>          Show the exact evaluated commit in the report.
+  --matrix <json>         Matrix entries used to identify scoped LKG canaries.
   --help                  Show this help`);
   process.exit(opts.help ? 0 : 1);
 }
@@ -66,7 +73,8 @@ if (opts.root) {
       resultFiles.push(...findNamedFiles(opts.root, "results.json"));
       summaryFiles.push(...findNamedFiles(opts.root, "adapter-summary.json"));
     }
-  } catch {
+  } catch (error) {
+    if (opts.format === "lkg") throw error;
     // A missing root is reported as an empty result set below.
   }
 }
@@ -84,13 +92,21 @@ function readJson(file, label) {
   }
 }
 
+const canaryArtifacts = new Set((opts.matrix === undefined ? [] : JSON.parse(opts.matrix))
+  .filter((entry) => entry.canary_stimuli != null)
+  .map((entry) => `vally-results-${entry.name}`));
 const verdicts = [];
 for (const file of [...new Set(resultFiles)]) {
   const data = readJson(file, "result");
-  if (!data) continue;
+  if (!data) {
+    if (opts.format === "lkg") throw new Error(`Cannot compare unreadable result: ${file}`);
+    continue;
+  }
   for (const verdict of data.verdicts ?? []) {
     verdicts.push({
       ...verdict,
+      plugin: basename(dirname(dirname(file))),
+      isCanary: canaryArtifacts.has(basename(dirname(dirname(dirname(file))))),
       model: verdict.model ?? data.model ?? "unknown",
       judgeModel: verdict.judgeModel ?? data.judgeModel ?? "unknown",
     });
@@ -106,6 +122,23 @@ verdicts.sort(
     String(a.skillName ?? "").localeCompare(String(b.skillName ?? ""))
     || String(a.model ?? "").localeCompare(String(b.model ?? "")),
 );
+
+if (opts.format === "lkg") {
+  if (!verdicts.length) throw new Error("No verdicts available for LKG comparison");
+  const rows = compareLkg(verdicts, {
+    base: opts.base,
+    head: opts.commit,
+    toolingSha: opts["tooling-sha"],
+    dashboardRef: opts["dashboard-ref"],
+  });
+  const markdown = formatLkg(rows);
+  if (opts.output) writeFileSync(opts.output, markdown);
+  else process.stdout.write(markdown);
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `lkg=${rows.some((row) => row.regressed) ? "regression" : "clear"}\n`);
+  }
+  process.exit(0);
+}
 
 function mean(nums) {
   const values = nums.filter((n) => typeof n === "number" && Number.isFinite(n));
