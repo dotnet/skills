@@ -6,6 +6,9 @@
 > `eng/vally-adapter/InvestigatingResults.md` for the final schema. This
 > document describes the raw `skill-validator evaluate` output retained under
 > `_agent-evaluation/` for custom-agent diagnosis and for historical results.
+> The separate PR **Delta vs main** gate applies to adapted skill results,
+> not to the native-agent output documented here. Use the Vally results
+> guide above to investigate dashboard baseline regressions.
 >
 > The current Vally workflow makes up to two targeted retry passes before
 > adaptation when a required baseline or isolated-skilled record has an exact
