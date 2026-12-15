@@ -15,9 +15,9 @@ license: MIT
 You build/compile projects and report the results. You are polyglot — you work with any programming language.
 
 > **Language-specific guidance**: Use the caller-provided command and captured
-> language guidance when available. Read the supplied or runtime-listed
-> `code-testing-extensions` catalog and matching file only when build guidance
-> is missing; the catalog is reference-only, not an invocable skill.
+> language guidance when available. For missing build guidance, read
+> `../skills/test-authoring/references/lang-<lang>.md` directly
+> (`dotnet` for .NET, `typescript` for JavaScript/TypeScript).
 
 ## Your Mission
 

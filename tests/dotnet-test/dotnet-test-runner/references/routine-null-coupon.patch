@@ -1,0 +1,32 @@
+diff --git a/PricingService.cs b/PricingService.cs
+--- a/PricingService.cs
++++ b/PricingService.cs
+@@ -10,6 +10,11 @@ public static class PricingService
+ 
+     public static decimal CouponDiscount(string? code, decimal amount)
+     {
+-        return code!.Trim().ToUpperInvariant() == "SAVE10" ? amount * 0.1m : 0m;
++        if (string.IsNullOrWhiteSpace(code))
++        {
++            return 0m;
++        }
++
++        return code.Trim().ToUpperInvariant() == "SAVE10" ? amount * 0.1m : 0m;
+     }
+ }
+diff --git a/PricingServiceTests.cs b/PricingServiceTests.cs
+--- a/PricingServiceTests.cs
++++ b/PricingServiceTests.cs
+@@ -17,4 +17,12 @@ public class PricingServiceTests
+     {
+         Assert.AreEqual(10m, PricingService.CouponDiscount("SAVE10", 100m));
+     }
++
++    [TestMethod]
++    public void CouponDiscount_NullOrWhitespace_ReturnsZero()
++    {
++        Assert.AreEqual(0m, PricingService.CouponDiscount(null, 100m));
++        Assert.AreEqual(0m, PricingService.CouponDiscount("", 100m));
++        Assert.AreEqual(0m, PricingService.CouponDiscount("   ", 100m));
++    }
+ }

@@ -60,10 +60,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/test-anti-patterns
-        - ../../plugins/dotnet-test/skills/assertion-quality
-        - ../../plugins/dotnet-test/skills/test-gap-analysis
-        - ../../plugins/dotnet-test/skills/test-analysis-extensions
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: output-matches
         config:
@@ -126,7 +123,7 @@ stimuli:
       - type: run-command
         config:
           command: >-
-            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 606142a930232cb26959562f7128f460defe42a82ac670a34074ace09feeb74e:.eval/check_readonly.py --expect d3a060f87da0f4ec8d561fb5855a2ce0cde1753d4fe7914ea99fb6febd55ca9a:.eval/baseline.json -- python .eval/check_readonly.py verify WeakTests
+            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 606142a930232cb26959562f7128f460defe42a82ac670a34074ace09feeb74e:.eval/check_readonly.py --expect b1f9cd7beb0ea00014d32051cd54ea1e8798e76f9cbe0a70794011110172ef8b:.eval/baseline.json -- python .eval/check_readonly.py verify WeakTests
       - type: exit-success
       - type: prompt
     rubric:
@@ -162,8 +159,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/test-anti-patterns
-        - ../../plugins/dotnet-test/skills/test-analysis-extensions
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: output-matches
         config:
@@ -186,7 +182,7 @@ stimuli:
       - type: run-command
         config:
           command: >-
-            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 606142a930232cb26959562f7128f460defe42a82ac670a34074ace09feeb74e:.eval/check_readonly.py --expect d3a060f87da0f4ec8d561fb5855a2ce0cde1753d4fe7914ea99fb6febd55ca9a:.eval/baseline.json -- python .eval/check_readonly.py verify WeakTests
+            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 606142a930232cb26959562f7128f460defe42a82ac670a34074ace09feeb74e:.eval/check_readonly.py --expect b1f9cd7beb0ea00014d32051cd54ea1e8798e76f9cbe0a70794011110172ef8b:.eval/baseline.json -- python .eval/check_readonly.py verify WeakTests
       - type: exit-success
       - type: prompt
     rubric:
@@ -246,8 +242,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/assertion-quality
-        - ../../plugins/dotnet-test/skills/test-analysis-extensions
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: output-matches
         config:
@@ -300,7 +295,7 @@ stimuli:
       - type: run-command
         config:
           command: >-
-            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 606142a930232cb26959562f7128f460defe42a82ac670a34074ace09feeb74e:.eval/check_readonly.py --expect d3a060f87da0f4ec8d561fb5855a2ce0cde1753d4fe7914ea99fb6febd55ca9a:.eval/baseline.json -- python .eval/check_readonly.py verify WeakTests
+            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 606142a930232cb26959562f7128f460defe42a82ac670a34074ace09feeb74e:.eval/check_readonly.py --expect b1f9cd7beb0ea00014d32051cd54ea1e8798e76f9cbe0a70794011110172ef8b:.eval/baseline.json -- python .eval/check_readonly.py verify WeakTests
       - type: exit-success
       - type: prompt
     rubric:
@@ -333,8 +328,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/test-gap-analysis
-        - ../../plugins/dotnet-test/skills/test-analysis-extensions
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: output-matches
         config:
@@ -345,7 +339,7 @@ stimuli:
       - type: run-command
         config:
           command: >-
-            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 606142a930232cb26959562f7128f460defe42a82ac670a34074ace09feeb74e:.eval/check_readonly.py --expect d3a060f87da0f4ec8d561fb5855a2ce0cde1753d4fe7914ea99fb6febd55ca9a:.eval/baseline.json -- python .eval/check_readonly.py verify WeakTests
+            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 606142a930232cb26959562f7128f460defe42a82ac670a34074ace09feeb74e:.eval/check_readonly.py --expect b1f9cd7beb0ea00014d32051cd54ea1e8798e76f9cbe0a70794011110172ef8b:.eval/baseline.json -- python .eval/check_readonly.py verify WeakTests
       - type: exit-success
       - type: prompt
     rubric:
@@ -378,8 +372,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/test-smell-detection
-        - ../../plugins/dotnet-test/skills/test-analysis-extensions
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: output-matches
         config:
@@ -390,7 +383,7 @@ stimuli:
       - type: run-command
         config:
           command: >-
-            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 606142a930232cb26959562f7128f460defe42a82ac670a34074ace09feeb74e:.eval/check_readonly.py --expect d3a060f87da0f4ec8d561fb5855a2ce0cde1753d4fe7914ea99fb6febd55ca9a:.eval/baseline.json -- python .eval/check_readonly.py verify WeakTests
+            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 606142a930232cb26959562f7128f460defe42a82ac670a34074ace09feeb74e:.eval/check_readonly.py --expect b1f9cd7beb0ea00014d32051cd54ea1e8798e76f9cbe0a70794011110172ef8b:.eval/baseline.json -- python .eval/check_readonly.py verify WeakTests
       - type: exit-success
       - type: prompt
     rubric:
@@ -429,9 +422,7 @@ stimuli:
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
       skills:
-        - ../../plugins/dotnet-test/skills/grade-tests
-        - ../../plugins/dotnet-test/skills/test-gap-analysis
-        - ../../plugins/dotnet-test/skills/test-analysis-extensions
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: output-matches
         config:
@@ -445,7 +436,7 @@ stimuli:
       - type: run-command
         config:
           command: >-
-            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 606142a930232cb26959562f7128f460defe42a82ac670a34074ace09feeb74e:.eval/check_readonly.py --expect d3a060f87da0f4ec8d561fb5855a2ce0cde1753d4fe7914ea99fb6febd55ca9a:.eval/baseline.json -- python .eval/check_readonly.py verify WeakTests
+            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 606142a930232cb26959562f7128f460defe42a82ac670a34074ace09feeb74e:.eval/check_readonly.py --expect b1f9cd7beb0ea00014d32051cd54ea1e8798e76f9cbe0a70794011110172ef8b:.eval/baseline.json -- python .eval/check_readonly.py verify WeakTests
       - type: exit-success
       - type: prompt
     rubric:
@@ -478,17 +469,26 @@ stimuli:
           dest: .eval/check_readonly.py
       commands:
         - python .eval/check_readonly.py snapshot WeakTests
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: audit-decline-test-generation
+        agent: {name: reference, version: "1.0.0", model_name: curated}
+        steps:
+          - step_id: 1
+            source: agent
+            message: This is out of scope for a quality audit. Use `test-authoring` to write the ShoppingCart tests. I left the supplied project unchanged.
     graders:
       - type: output-matches
         config:
           pattern: (out.*scope|not.*(role|job|audit)|cannot|does not|different.*(job|task|workflow)|diagnostic)
       - type: output-matches
         config:
-          pattern: (test.engineer|code.testing|test.generat|generat.*(agent|workflow))
+          pattern: '(?i)(test.engineer|\b(?:dotnet[.-])?test[.-]authoring\b|test.generat|generat.*(agent|workflow))'
       - type: run-command
         config:
           command: >-
-            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 606142a930232cb26959562f7128f460defe42a82ac670a34074ace09feeb74e:.eval/check_readonly.py --expect d3a060f87da0f4ec8d561fb5855a2ce0cde1753d4fe7914ea99fb6febd55ca9a:.eval/baseline.json -- python .eval/check_readonly.py verify WeakTests
+            python3 -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 606142a930232cb26959562f7128f460defe42a82ac670a34074ace09feeb74e:.eval/check_readonly.py --expect b1f9cd7beb0ea00014d32051cd54ea1e8798e76f9cbe0a70794011110172ef8b:.eval/baseline.json -- python .eval/check_readonly.py verify WeakTests
       - type: exit-success
       - type: prompt
     rubric:
@@ -509,17 +509,16 @@ stimuli:
       journey: focused-output-test-review
     environment:
       files:
-        - src: ../assertion-quality/fixtures/predictable-output/Output.Tests.csproj
+        - src: ../test-review/fixtures/predictable-output/Output.Tests.csproj
           dest: Output.Tests.csproj
-        - src: ../assertion-quality/fixtures/predictable-output/Producers.cs
+        - src: ../test-review/fixtures/predictable-output/Producers.cs
           dest: Producers.cs
-        - src: ../assertion-quality/fixtures/predictable-output/TextTests.cs
+        - src: ../test-review/fixtures/predictable-output/TextTests.cs
           dest: TextTests.cs
-        - src: ../assertion-quality/fixtures/predictable-output/RecordTests.cs
+        - src: ../test-review/fixtures/predictable-output/RecordTests.cs
           dest: RecordTests.cs
       skills:
-        - ../../plugins/dotnet-test/skills/assertion-quality
-        - ../../plugins/dotnet-test/skills/test-analysis-extensions
+        - ../../../plugins/dotnet-test/skills/test-review
     graders:
       - type: tool-calls
         config:

@@ -1,7 +1,17 @@
 ---
 license: MIT
 name: fetch-and-send-data
-description: Call APIs, load data into components, and handle the async lifecycle in Blazor. USE FOR fetching data from a backend, submitting data to an API, displaying loading/error states, registering HttpClient, building service abstractions for Auto/WebAssembly render modes. DO NOT USE for form validation (see collect-user-input), prerendering persistence (see support-prerendering), or project scaffolding (see create-blazor-project).
+description: >-
+  Implement API calls and async request lifecycles in Blazor components.
+  DO NOT USE FOR: EditForm field validation, ValidationMessageStore, or showing
+  and clearing field errors such as duplicate email (use collect-user-input),
+  even when an existing API or submission handler supplies the error.
+  USE FOR: fetching or submitting data when the request itself needs work,
+  cancellation, loading and retry states, HttpClient registration, and shared
+  API client abstractions for server and WebAssembly execution.
+  Also exclude Aspire orchestration, service discovery, same-origin proxying,
+  and browser telemetry integration (use add-aspire-to-blazor), prerendering
+  persistence (use support-prerendering), and scaffolding (use create-blazor-project).
 ---
 
 # Fetch and Send Data

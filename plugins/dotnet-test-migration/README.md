@@ -35,10 +35,9 @@ migration skills, but not this agent or its static handoff.
 
 - **dotnet-test** — running, generating, repairing, and analyzing tests;
   testability improvement; coverage; and the `test-engineer` handoff used after
-  migrations. The migration skills here reference shared `dotnet-test` skills
-  by name (for example `platform-detection`, `writing-mstest-tests`, and
-  `run-tests`). Install `dotnet-test` alongside this plugin to get the full
-  workflow.
+  migrations. Install `dotnet-test` alongside this plugin for
+  `dotnet-test-runner` (platform detection, validation runs, and MTP hot reload)
+  and `test-authoring` (MSTest guidance for follow-up edits).
 
 ## Prerequisites
 

@@ -28,8 +28,9 @@ For missing sibling reference files in an isolated skill trial, check
 commands. The baseline must not contain those bundles. A stimulus with
 `.vally-no-isolated-dependencies` deliberately tests the isolated fallback;
 the plugin arm still includes the production bundle. The static experiment does
-not stage bundles; if the run log shows the generator fallback warning, treat
-missing bundles as expected. See [file-only dependency staging](./README.md#file-only-dependencies-in-isolated-skill-trials)
+not stage bundles. CI stops before trials if generation fails for a selected
+bundle consumer. The static fallback warning applies only to legs that do not
+need bundles. See [file-only dependency staging](./README.md#file-only-dependencies-in-isolated-skill-trials)
 for supported layouts and trusted-main CI limits.
 
 PR target discovery treats a root `plugin.json` edit as a full-plugin behavior
@@ -47,16 +48,20 @@ agent surface.
 Evaluation-infrastructure changes run one fixed Vally sentinel from each
 representative plugin: `dotnet/csharp-refactoring`,
 `dotnet-msbuild/build-perf-diagnostics`, and
-`dotnet-test/writing-mstest-tests`, the native-agent sentinel
+`dotnet-test/dotnet-test-runner`, the native-agent sentinel
 `dotnet-msbuild/agent.build-perf`, and the agentic-workflow sentinel
-`agentic-workflows/build-failure-analysis`. This exercises the Vally baseline,
-isolated, plugin, comparison, and adaptation path, the native custom-agent
-adapter, and the workflow-prompt SDK lane without making infrastructure
-validation depend on every unrelated eval in those plugins. Discovery fails if
-any sentinel is unavailable. Valid version-only root manifest changes do not
-run model evaluations; repository versioning and manifest checks validate
-those mechanical edits. Skill, agent, test, and semantic manifest changes
-still select their normal targeted plugin evaluation surface.
+`agentic-workflows/build-failure-analysis`. The runner sentinel uses a fixed
+list of at most 15 named stimuli from `eng/evaluation/find-targets.ps1` and
+fails if any name is missing or ambiguous. The full runner eval is unchanged
+for skill changes, scheduled runs, and manual skill evaluations. Together, the
+sentinels exercise the Vally baseline, isolated, plugin, comparison, and
+adaptation path, the native custom-agent adapter, and the workflow-prompt SDK
+lane without making infrastructure validation depend on unrelated evals in
+those plugins. Discovery fails if any sentinel is unavailable. Valid
+version-only root manifest changes do not run model evaluations; repository
+versioning and manifest checks validate those mechanical edits. Skill, agent,
+test, and semantic manifest changes still select their normal targeted plugin
+evaluation surface.
 
 The native agent parser stages `stimuli[].environment.files`, not a shared
 suite-level `environment.files` block. Declare required authentication helpers
@@ -135,7 +140,7 @@ When an evaluation has a non-pass or warning, the PR comment includes a ready-to
 
 ## Quick start
 
-The default PR evaluation profile uses `claude-sonnet-5` and `gpt-5.6-luna`.
+The default PR evaluation profile uses `claude-sonnet-5.5` and `gpt-6-luna`.
 Sonnet is judged by `gpt-6.1-terra`; Luna is judged by `claude-haiku-4.5`.
 The `full` profile includes those defaults. Explicit profile selections still
 apply, and scheduled runs use their configured profile.
@@ -231,15 +236,17 @@ startup calls can create multiple transports. Supported versions through SDK 1.0
 session creation to wait until the filesystem provider is ready. The trusted
 `eng/evaluation-tools/vally.mjs` launcher loads a version-checked startup guard.
 For those older supported versions, it shares startup per client and waits for
-readiness before creating or resuming sessions. SDK 1.0.29 fixes both races, so
-the guard accepts that version without patching its native methods. Unknown
-versions still fail explicitly until their startup behavior has been reassessed.
+readiness before creating or resuming sessions. SDK 1.0.29 fixed both races, and
+SDK 1.0.34 retains those fixes, so the guard accepts both versions without
+patching their native methods. Unknown versions still fail explicitly until their
+startup behavior has been reassessed.
 The guard does not reduce trial concurrency or suppress startup failures.
 Both evaluation and comparison commands use this launcher through `PATH`.
 When updating the SDK, reassess the guard and run
 `node --test eng/evaluation-tools/*.test.mjs` before changing the supported
-versions or removing it. On SDK 1.0.29, these tests exercise native startup and
-session ordering and verify that the guard leaves the methods unchanged.
+versions or removing it. On SDK 1.0.29 or 1.0.34, these tests exercise native
+startup and session ordering and verify that the guard leaves the methods
+unchanged.
 
 ### Investigation steps
 

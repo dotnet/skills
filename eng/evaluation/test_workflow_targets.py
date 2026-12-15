@@ -11,7 +11,11 @@ import tempfile
 import unittest
 
 import yaml
-from test_token_failover import BASH
+
+if __package__:
+    from .test_token_failover import BASH
+else:
+    from test_token_failover import BASH
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -50,6 +54,8 @@ class WorkflowTargetsTests(unittest.TestCase):
                              if step.get("id") == "build")
         self.matrix_validation = next(step["run"] for step in workflow["jobs"]["vally-evaluate"]["steps"]
                                       if step.get("name") == "Validate matrix entry")
+        self.vally_run = next(step["run"] for step in workflow["jobs"]["vally-evaluate"]["steps"]
+                              if step.get("name") == "Run vally evaluations")
         self.output = self.root / "output.txt"
 
     def run_script(self, script, **environment):
@@ -445,8 +451,37 @@ class WorkflowTargetsTests(unittest.TestCase):
                 verify_status(base, head)
                 base = head
 
-        manifest.write_text('{"../escape": ["bundle"]}\n', encoding="utf-8")
-        head = self.commit_fixture("Add an invalid manifest")
+        for value, error in (
+            ("{}", "expected a nonempty skill-to-dependency mapping"),
+            ('[{"first": ["bundle"]}]', "expected a nonempty skill-to-dependency mapping"),
+            ('{"typo": ["bundle"]}', "unknown consumer skill eval"),
+            ('{"bundle": ["first"]}', "unknown consumer skill eval"),
+            ('{"first": "bundle"}', "expected distinct sibling dependencies"),
+            ('{"first": ["first"]}', "expected distinct sibling dependencies"),
+            ('{"first": ["missing"]}', "unknown dependency skill"),
+            ('{"first": ["../escape"]}', "invalid skill name"),
+            ('{"../escape": ["bundle"]}', "invalid skill name"),
+        ):
+            with self.subTest(manifest=value):
+                manifest.write_text(value + "\n", encoding="utf-8")
+                head = self.commit_fixture("Write an invalid manifest")
+                result = self.run_script(
+                    "& .\\eng\\evaluation\\find-targets.ps1",
+                    GATE_PR_NUMBER="1",
+                    GATE_BASE_SHA=base,
+                    GATE_HEAD_SHA=head,
+                    EVAL_EVENT_NAME="workflow_dispatch",
+                    INPUT_PLUGIN="",
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(error, normalized_output(result))
+                if self.output.exists():
+                    self.assertNotIn("entries=", self.output.read_text(encoding="utf-8"))
+
+        manifest.write_text('{"first": ["bundle"], "second": ["bundle"]}\n', encoding="utf-8")
+        base = self.commit_fixture("Restore a valid manifest")
+        (self.root / "tests" / "demo" / "first" / "eval.yaml").unlink()
+        head = self.commit_fixture("Delete a declared consumer eval without updating the manifest")
         result = self.run_script(
             "& .\\eng\\evaluation\\find-targets.ps1",
             GATE_PR_NUMBER="1",
@@ -456,7 +491,41 @@ class WorkflowTargetsTests(unittest.TestCase):
             INPUT_PLUGIN="",
         )
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("invalid skill name", normalized_output(result))
+        self.assertIn("unknown consumer skill eval 'first'", normalized_output(result))
+
+    def test_isolated_dependency_generation_fallback_in_workflow(self):
+        if not shutil.which(BASH):
+            self.skipTest("Bash is required for runner generation")
+        selected = ["tests/demo/first/eval.yaml", "tests/demo/second/eval.yaml"]
+        (self.root / "evaluation-expected-evals.txt").write_text(
+            "\n".join(selected) + "\n", encoding="utf-8")
+        start = self.vally_run.index("mapfile -t SELECTED_EVALS")
+        stop = self.vally_run.index("# Record the runtime", start)
+        script = self.root / "generate.sh"
+        script.write_text(
+            "set -e\n"
+            "node() { printf '%s\\n' \"$@\" > generator-args; echo generated.yaml; return \"$GEN_STATUS\"; }\n"
+            + self.vally_run[start:stop]
+            + 'printf "%s\\n" "$EXPERIMENT_FILE" "${FILTER_ARGS[@]}"\n',
+            encoding="utf-8",
+        )
+        for status, experiment in ((0, "generated.yaml"), (1, None), (2, "dotnet-skills.experiment.yaml")):
+            with self.subTest(generator_status=status):
+                result = subprocess.run(
+                    [BASH, script.name], cwd=self.root, text=True, capture_output=True, timeout=30,
+                    env=dict(os.environ, RUNNER_TEMP=".", GITHUB_WORKSPACE=".", RESULTS_DIR="results",
+                             PLUGIN="demo", MODEL="fixture", JUDGE_MODEL="fixture", ENTRY_MODEL="",
+                             GEN_STATUS=str(status)),
+                )
+                args = (self.root / "generator-args").read_text(encoding="utf-8").splitlines()
+                self.assertEqual([args[i + 1] for i, arg in enumerate(args) if arg == "--eval-path"], selected)
+                if experiment is None:
+                    self.assertEqual(result.returncode, 1, normalized_output(result))
+                    self.assertIn("static fallback is unsafe", result.stdout)
+                else:
+                    self.assertEqual(result.returncode, 0, normalized_output(result))
+                    self.assertEqual(result.stdout.splitlines()[-5:],
+                                     [experiment, "--eval-filter", selected[0], "--eval-filter", selected[1]])
 
     def test_pr_shared_workflow_inputs_select_all_packages(self):
         self.git("init", "--quiet")
@@ -487,7 +556,7 @@ class WorkflowTargetsTests(unittest.TestCase):
         for plugin, skill in (
             ("dotnet", "csharp-refactoring"),
             ("dotnet-msbuild", "build-perf-diagnostics"),
-            ("dotnet-test", "writing-mstest-tests"),
+            ("dotnet-test", "dotnet-test-runner"),
         ):
             self.create_plugin_fixture(plugin, skill)
         self.create_agent_fixture(plugin="dotnet-msbuild", agent_name="build-perf")
@@ -564,9 +633,22 @@ class WorkflowTargetsTests(unittest.TestCase):
                 "",
                 "plugins/dotnet/skills/csharp-refactoring",
                 "plugins/dotnet-msbuild/skills/build-perf-diagnostics",
-                "plugins/dotnet-test/skills/writing-mstest-tests",
+                "plugins/dotnet-test/skills/dotnet-test-runner",
             },
         )
+        canary_entries = [entry for entry in entries if "canary_stimuli" in entry]
+        self.assertEqual(len(canary_entries), 2)
+        canary_stimuli = canary_entries[0]["canary_stimuli"]
+        runner_spec = (
+            REPO_ROOT / "tests" / "dotnet-test" / "dotnet-test-runner" / "eval.yaml"
+        )
+        runner_stimuli = yaml.safe_load(runner_spec.read_text(encoding="utf-8"))["stimuli"]
+        self.assertTrue(5 <= len(canary_stimuli) <= 15)
+        self.assertEqual(len(canary_stimuli), len(set(canary_stimuli)))
+        self.assertLess(set(canary_stimuli), {stimulus["name"] for stimulus in runner_stimuli})
+        for entry in canary_entries:
+            self.assertEqual(entry["skills_path"], "plugins/dotnet-test/skills/dotnet-test-runner")
+            self.assertEqual(entry["canary_stimuli"], canary_stimuli)
         agent_entries = [
             entry for entry in entries if entry["target_kind"] == "agent"
         ]
@@ -574,8 +656,8 @@ class WorkflowTargetsTests(unittest.TestCase):
         self.assertEqual(
             {entry["name"] for entry in agent_entries},
             {
-                "dotnet-msbuild--agent.build-perf--claude-sonnet-5",
-                "dotnet-msbuild--agent.build-perf--gpt-5.6-luna",
+                "dotnet-msbuild--agent.build-perf--claude-sonnet-5.5",
+                "dotnet-msbuild--agent.build-perf--gpt-6-luna",
             },
         )
         self.assertEqual(
@@ -593,8 +675,8 @@ class WorkflowTargetsTests(unittest.TestCase):
         self.assertEqual(
             {entry["name"] for entry in workflow_entries},
             {
-                "agentic-workflows--build-failure-analysis--claude-sonnet-5",
-                "agentic-workflows--build-failure-analysis--gpt-5.6-luna",
+                "agentic-workflows--build-failure-analysis--claude-sonnet-5.5",
+                "agentic-workflows--build-failure-analysis--gpt-6-luna",
             },
         )
         self.assertEqual(
@@ -617,11 +699,30 @@ class WorkflowTargetsTests(unittest.TestCase):
             "evaluating fixed Vally canaries: "
             "dotnet/csharp-refactoring, "
             "dotnet-msbuild/build-perf-diagnostics, "
-            "dotnet-test/writing-mstest-tests; "
+            "dotnet-test/dotnet-test-runner; "
             "native agent canary: dotnet-msbuild/agent.build-perf; "
             "workflow canary: agentic-workflows/build-failure-analysis",
             result.stdout,
         )
+
+        eval_path = self.root / "tests" / "dotnet-test" / "dotnet-test-runner" / "eval.yaml"
+        with eval_path.open("a", encoding="utf-8") as eval_spec:
+            eval_spec.write("# Skill eval change.\n")
+        head = self.commit_fixture("Change runner eval alongside infrastructure")
+        result = self.run_script(
+            "& .\\eng\\evaluation\\find-targets.ps1",
+            GATE_PR_NUMBER="1",
+            GATE_BASE_SHA=base,
+            GATE_HEAD_SHA=head,
+            EVAL_EVENT_NAME="workflow_dispatch",
+            INPUT_PLUGIN="",
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        entries = self.entries()
+        self.assertEqual(len(entries), 2)
+        for entry in entries:
+            self.assertEqual(entry["skills_path"], "plugins/dotnet-test/skills/dotnet-test-runner")
+            self.assertNotIn("canary_stimuli", entry)
 
     def test_version_only_change_has_no_model_targets(self):
         manifest = self.create_plugin_fixture()
@@ -672,7 +773,7 @@ class WorkflowTargetsTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(
             "Infrastructure canary "
-            "'dotnet-test/writing-mstest-tests' does not resolve to "
+            "'dotnet-test/dotnet-test-runner' does not resolve to "
             "exactly one skill evaluation entry",
             normalized_output(result),
         )
@@ -682,7 +783,7 @@ class WorkflowTargetsTests(unittest.TestCase):
         for plugin, skill in (
             ("dotnet", "csharp-refactoring"),
             ("dotnet-msbuild", "build-perf-diagnostics"),
-            ("dotnet-test", "writing-mstest-tests"),
+            ("dotnet-test", "dotnet-test-runner"),
         ):
             self.create_plugin_fixture(plugin, skill)
         self.git("init", "--quiet")
@@ -717,7 +818,7 @@ class WorkflowTargetsTests(unittest.TestCase):
         for plugin, skill in (
             ("dotnet", "csharp-refactoring"),
             ("dotnet-msbuild", "build-perf-diagnostics"),
-            ("dotnet-test", "writing-mstest-tests"),
+            ("dotnet-test", "dotnet-test-runner"),
         ):
             self.create_plugin_fixture(plugin, skill)
         self.create_agent_fixture(plugin="dotnet-msbuild", agent_name="build-perf")
@@ -956,7 +1057,7 @@ class WorkflowTargetsTests(unittest.TestCase):
         canary_skills = {
             "dotnet": "csharp-refactoring",
             "dotnet-msbuild": "build-perf-diagnostics",
-            "dotnet-test": "writing-mstest-tests",
+            "dotnet-test": "dotnet-test-runner",
         }
         for plugin, skill in canary_skills.items():
             skill_file = self.root / "plugins" / plugin / "skills" / skill / "SKILL.md"

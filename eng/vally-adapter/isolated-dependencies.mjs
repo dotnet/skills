@@ -115,9 +115,9 @@ function setupCommand(code) {
   return command;
 }
 
-export async function isolatedSetup(contentRoot, plugin, skillDirs) {
+export function readIsolatedDependencies(contentRoot, plugin, skillDirs) {
   const manifest = join(contentRoot, "tests", plugin, "isolated-dependencies.json");
-  if (!optionalStat(manifest)) return undefined;
+  if (!optionalStat(manifest)) return {};
   assertInside(contentRoot, manifest);
   assertPlainTree(manifest);
   const dependencies = JSON.parse(readFileSync(manifest, "utf8"));
@@ -127,24 +127,55 @@ export async function isolatedSetup(contentRoot, plugin, skillDirs) {
   }
   const skillsDir = join(contentRoot, "plugins", plugin, "skills");
   assertInside(contentRoot, skillsDir);
-  for (const skill of skillDirs) assertName(skill);
   for (const [skill, names] of Object.entries(dependencies)) {
     assertName(skill);
-    if (!skillDirs.includes(skill) || !Array.isArray(names) || names.length === 0
+    if (!skillDirs.includes(skill) || skill.startsWith("agent.")
+        || !optionalStat(join(contentRoot, "tests", plugin, skill, "eval.yaml"))?.isFile()) {
+      throw new Error(`Unknown isolated dependency consumer eval: ${plugin}/${skill}`);
+    }
+    if (!Array.isArray(names) || names.length === 0
         || names.some(name => typeof name !== "string" || name === skill)
         || new Set(names).size !== names.length) {
       throw new Error(`Invalid isolated dependencies for ${plugin}/${skill}`);
     }
-    dependencySources(skillsDir, names);
+    for (const name of names) assertName(name);
   }
+  return dependencies;
+}
 
+export async function injectIsolatedSetup(text, contentRoot, plugin, skillDirs, dependencies, evalPaths) {
+  const keys = Object.keys(dependencies);
+  if (keys.length === 0) return text;
+  const pathFor = skill => `tests/${plugin}/${skill}/eval.yaml`;
+  if (evalPaths && !keys.some(skill => evalPaths.includes(pathFor(skill)))) return text;
   const require = trustedRequire();
-  const vally = await import(pathToFileURL(require.resolve("@microsoft/vally")).href);
   const { parseDocument } = require("yaml");
-  const commands = {};
-  for (const skill of skillDirs) {
-    const evalFile = join(contentRoot, "tests", plugin, skill, "eval.yaml");
-    if (skill.startsWith("agent.") || !optionalStat(evalFile)) continue;
+  const doc = parseDocument(text);
+  if (doc.errors.length) throw doc.errors[0];
+  const configured = doc.get("evals")?.toJSON();
+  const available = skillDirs.filter(skill => !skill.startsWith("agent.")
+    && optionalStat(join(contentRoot, pathFor(skill)))?.isFile());
+  const all = ["tests/*/!(agent.*)/eval.yaml", `tests/${plugin}/!(agent.*)/eval.yaml`];
+  const canonical = configured?.length === 1 && all.includes(configured[0]);
+  if (!canonical && (!Array.isArray(configured) || !configured.every(path => available.some(skill => pathFor(skill) === path)))) {
+    throw new Error("Isolated dependencies require canonical eval globs or explicit plugin eval paths.");
+  }
+  const selected = available.filter(skill =>
+    (canonical || configured.includes(pathFor(skill))) && (!evalPaths || evalPaths.includes(pathFor(skill))));
+  if (evalPaths && !evalPaths.every(path => selected.some(skill => pathFor(skill) === path))) {
+    throw new Error("Selected evals must exist in the experiment and have matching skills.");
+  }
+  const skillsDir = join(contentRoot, "plugins", plugin, "skills");
+  const selectedDependencies = Object.fromEntries(selected.filter(skill => Object.hasOwn(dependencies, skill))
+    .map(skill => [skill, dependencies[skill]]));
+  if (Object.keys(selectedDependencies).length === 0) return text;
+  for (const names of Object.values(selectedDependencies)) dependencySources(skillsDir, names);
+
+  const vally = await import(pathToFileURL(require.resolve("@microsoft/vally")).href);
+  const commands = Object.create(null);
+  for (const skill of selected) {
+    assertName(skill);
+    const evalFile = join(contentRoot, pathFor(skill));
     const raw = readFileSync(evalFile, "utf8");
     if (vally.hasParamPlaceholders(raw)) {
       throw new Error(`Isolated dependency setup requires non-parameterized evals: ${evalFile}`);
@@ -154,6 +185,9 @@ export async function isolatedSetup(contentRoot, plugin, skillDirs) {
       throw new Error(`Isolated dependency setup requires inline, non-parameterized environments: ${evalFile}`);
     }
     const root = spec.environment ?? {};
+    if (root.commands && new Set(root.commands).size !== root.commands.length) {
+      throw new Error(`Duplicate root setup commands cannot be dispatched without changing trial setup: ${evalFile}`);
+    }
     for (const stimulus of spec.stimuli) {
       if (typeof stimulus.environment === "string") {
         throw new Error(`Isolated dependency setup requires inline stimulus environments: ${evalFile}`);
@@ -164,14 +198,10 @@ export async function isolatedSetup(contentRoot, plugin, skillDirs) {
     }
     commands[skill] = root.commands ?? [];
   }
-  for (const skill of Object.keys(dependencies)) {
-    if (!Object.hasOwn(commands, skill)) throw new Error(`Missing consumer eval for ${plugin}/${skill}`);
-  }
-
   const moduleUrl = JSON.stringify(import.meta.url);
   const stage = setupCommand(`
     const { stageDependencies } = await import(${moduleUrl});
-    const dependencies = ${JSON.stringify(dependencies)};
+    const dependencies = JSON.parse(${JSON.stringify(JSON.stringify(selectedDependencies))});
     const evals = ${JSON.stringify(Object.keys(commands))};
     if (!evals.includes(process.argv[1])) throw new Error('Unknown isolated eval: ' + process.argv[1]);
     if (Object.hasOwn(dependencies, process.argv[1])) {
@@ -190,33 +220,19 @@ export async function isolatedSetup(contentRoot, plugin, skillDirs) {
       process.exitCode = result.status;
     }
   `));
-  return {
-    inject(text) {
-      const doc = parseDocument(text);
-      if (doc.errors.length) throw doc.errors[0];
-      const selected = doc.get("evals").toJSON();
-      const paths = Object.keys(commands).map(skill => `tests/${plugin}/${skill}/eval.yaml`);
-      const all = ["tests/*/!(agent.*)/eval.yaml", `tests/${plugin}/!(agent.*)/eval.yaml`];
-      if (selected.length === 1 && all.includes(selected[0])) {
-        doc.set("evals", paths);
-      } else if (!selected.every(path => paths.includes(path))) {
-        throw new Error("Isolated dependencies require canonical eval globs or explicit plugin eval paths.");
-      }
-      // The setup command interpolates eval.parent as a shell argument. Limit
-      // the generated experiment to validated directory names, not arbitrary
-      // user-supplied globs that could introduce shell metacharacters.
-      const skilled = doc.getIn(["variants", "skilled", "environment", "skills"])?.toJSON();
-      if (JSON.stringify(skilled) !== JSON.stringify(["plugins/${eval.grandparent}/skills/${eval.parent}"])) {
-        throw new Error("Isolated dependencies require the canonical single-target skilled variant.");
-      }
-      if (doc.hasIn(["variants", "skilled", "environment", "commands"])) {
-        throw new Error("Isolated dependencies cannot replace experiment-authored skilled commands.");
-      }
-      const vary = doc.get("vary").toJSON();
-      if (!vary.includes("/environment/commands")) vary.push("/environment/commands");
-      doc.set("vary", vary);
-      doc.setIn(["variants", "skilled", "environment", "commands"], [stage, ...dispatch]);
-      return doc.toString({ lineWidth: 0 });
-    },
-  };
+  // The setup command interpolates eval.parent into a shell argument. Emit
+  // only paths with validated directory names, never user-supplied globs.
+  doc.set("evals", selected.map(pathFor));
+  const skilled = doc.getIn(["variants", "skilled", "environment", "skills"])?.toJSON();
+  if (JSON.stringify(skilled) !== JSON.stringify(["plugins/${eval.grandparent}/skills/${eval.parent}"])) {
+    throw new Error("Isolated dependencies require the canonical single-target skilled variant.");
+  }
+  if (doc.hasIn(["variants", "skilled", "environment", "commands"])) {
+    throw new Error("Isolated dependencies cannot replace experiment-authored skilled commands.");
+  }
+  const vary = doc.get("vary").toJSON();
+  if (!vary.includes("/environment/commands")) vary.push("/environment/commands");
+  doc.set("vary", vary);
+  doc.setIn(["variants", "skilled", "environment", "commands"], [stage, ...dispatch]);
+  return doc.toString({ lineWidth: 0 });
 }

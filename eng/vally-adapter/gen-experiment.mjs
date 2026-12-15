@@ -27,7 +27,7 @@
 import { readFileSync, writeFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { isolatedSetup } from "./isolated-dependencies.mjs";
+import { injectIsolatedSetup, readIsolatedDependencies } from "./isolated-dependencies.mjs";
 
 const { values: opts } = parseArgs({
   options: {
@@ -35,6 +35,7 @@ const { values: opts } = parseArgs({
     base: { type: "string", default: "dotnet-skills.experiment.yaml" },
     "content-root": { type: "string", default: "." },
     out: { type: "string" },
+    "eval-path": { type: "string", multiple: true },
     "variant-name": { type: "string", default: "plugin" },
     model: { type: "string" },
     "judge-model": { type: "string" },
@@ -55,6 +56,7 @@ Options:
   --base <file>           Base experiment YAML (default: dotnet-skills.experiment.yaml).
   --content-root <dir>    Root containing plugins/ (default: .).
   --out <file>            Output path (default: <base without .yaml>.<plugin>.plugin.yaml).
+  --eval-path <path>      Exact repo-relative eval.yaml selected for this run (repeatable).
   --variant-name <name>   Name for the injected variant (default: plugin).
   --model <id>            Override overrides.model in the copied base (executor model).
   --judge-model <id>      Override overrides.judge_model in the copied base (compare judge).
@@ -94,16 +96,6 @@ if (skillDirs.length === 0) {
   process.exit(1);
 }
 
-const baseText = readFileSync(resolve(opts.base), "utf-8");
-if (!/^variants:/m.test(baseText)) {
-  console.error(`Error: base experiment ${opts.base} has no top-level 'variants:' key`);
-  process.exit(1);
-}
-if (new RegExp(`^\\s{2}${opts["variant-name"]}:\\s*$`, "m").test(baseText)) {
-  console.error(`Error: base experiment already defines a '${opts["variant-name"]}' variant`);
-  process.exit(1);
-}
-
 const skillLines = skillDirs
   .map((name) => `        - plugins/${opts.plugin}/skills/${name}`)
   .join("\n");
@@ -116,8 +108,6 @@ const variantBlock = [
   ``,
 ].join("\n");
 
-const normalizedBase = baseText.endsWith("\n") ? baseText : baseText + "\n";
-
 // Optionally override the executor/judge model in the copied `overrides:` block
 // so a cross-family CI matrix can fan a single base experiment across models
 // (IMPACT-ANALYSIS.md §10). The base file is machine-authored with `model:` /
@@ -129,34 +119,47 @@ const modelIdRe = /^[A-Za-z0-9._-]+$/;
 function overrideOverride(text, key, flag, value) {
   if (value === undefined) return text;
   if (!modelIdRe.test(value)) {
-    console.error(`Error: invalid ${flag} "${value}" (must match ${modelIdRe})`);
-    process.exit(1);
+    throw new Error(`Invalid ${flag} "${value}" (must match ${modelIdRe})`);
   }
   // Anchor to a whole line whose only leading content is whitespace then the
   // exact key — `^(\s*)model:` cannot match `  judge_model:` (non-space before
   // `model:`), so the two keys never collide.
   const re = new RegExp(`^(\\s*)${key}:[^\\n]*$`, "m");
   if (!re.test(text)) {
-    console.error(`Error: base experiment ${opts.base} has no '${key}:' line to override`);
-    process.exit(1);
+    throw new Error(`Base experiment ${opts.base} has no '${key}:' line to override`);
   }
   return text.replace(re, `$1${key}: ${value}`);
 }
-let injectedBase = normalizedBase;
-injectedBase = overrideOverride(injectedBase, "model", "--model", opts.model);
-injectedBase = overrideOverride(injectedBase, "judge_model", "--judge-model", opts["judge-model"]);
-const setup = await isolatedSetup(contentRoot, opts.plugin, skillDirs);
-if (setup) injectedBase = setup.inject(injectedBase);
-
-const out = resolve(
-  opts.out ?? `${resolve(opts.base).replace(/\.ya?ml$/i, "")}.${opts.plugin}.plugin.yaml`,
-);
-if (setup && dirname(out) !== contentRoot) {
-  throw new Error("Generated dependency experiments must be written at --content-root, beside tests/ and plugins/.");
+const dependencies = readIsolatedDependencies(contentRoot, opts.plugin, skillDirs);
+const evalPaths = opts["eval-path"];
+const requiresBundle = Object.keys(dependencies).some(skill =>
+  !evalPaths || evalPaths.includes(`tests/${opts.plugin}/${skill}/eval.yaml`));
+try {
+  const baseText = readFileSync(resolve(opts.base), "utf-8");
+  if (!/^variants:/m.test(baseText)) {
+    throw new Error(`Base experiment ${opts.base} has no top-level 'variants:' key`);
+  }
+  if (new RegExp(`^\\s{2}${opts["variant-name"]}:\\s*$`, "m").test(baseText)) {
+    throw new Error(`Base experiment already defines a '${opts["variant-name"]}' variant`);
+  }
+  let base = baseText.endsWith("\n") ? baseText : baseText + "\n";
+  base = overrideOverride(base, "model", "--model", opts.model);
+  base = overrideOverride(base, "judge_model", "--judge-model", opts["judge-model"]);
+  const injected = await injectIsolatedSetup(base, contentRoot, opts.plugin, skillDirs, dependencies, evalPaths);
+  const out = resolve(
+    opts.out ?? `${resolve(opts.base).replace(/\.ya?ml$/i, "")}.${opts.plugin}.plugin.yaml`,
+  );
+  if (injected !== base && dirname(out) !== contentRoot) {
+    throw new Error("Generated dependency experiments must be written at --content-root, beside tests/ and plugins/.");
+  }
+  writeFileSync(out, injected + variantBlock);
+  console.error(
+    `Appended '${opts["variant-name"]}' variant with ${skillDirs.length} skill(s) for plugin '${opts.plugin}'`,
+  );
+  console.log(out);
+} catch (error) {
+  console.error(error);
+  // CI may use the static experiment only when we proved no selected eval
+  // requires a bundle. Unclassified failures (including manifest errors) are fatal.
+  process.exitCode = requiresBundle ? 1 : 2;
 }
-writeFileSync(out, injectedBase + variantBlock);
-
-console.error(
-  `Appended '${opts["variant-name"]}' variant with ${skillDirs.length} skill(s) for plugin '${opts.plugin}'`,
-);
-console.log(out);

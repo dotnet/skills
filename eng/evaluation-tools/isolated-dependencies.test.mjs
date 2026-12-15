@@ -11,15 +11,14 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { parse, stringify } from "yaml";
 import {
-  applyEnvironment, loadEvalSpec, mergeResolvedEnvironments, resolveExperiment, runEval,
+  applyEnvironment, mergeResolvedEnvironments, resolveExperiment, runEval,
 } from "@microsoft/vally";
 import { MockExecutor } from "@microsoft/vally/executor/mock";
 import { absentMarker, stageDependencies } from "../vally-adapter/isolated-dependencies.mjs";
 
 const repo = fileURLToPath(new URL("../../", import.meta.url));
 const generator = join(repo, "eng", "vally-adapter", "gen-experiment.mjs");
-// Production consumer guards call `node`, as CI's PATH provides. Use a short
-// PATH so a developer PATH beyond cmd.exe's 8191-character limit cannot hide it.
+// Keep fixture commands under cmd.exe's 8191-character limit.
 process.env.PATH = process.platform === "win32"
   ? [dirname(process.execPath), join(process.env.SystemRoot ?? "C:\\Windows", "System32")].join(delimiter)
   : `${dirname(process.execPath)}${delimiter}${process.env.PATH}`;
@@ -131,7 +130,7 @@ async function materialize(t, plan, index = 0) {
   return { workspace, trajectory: result.trajectory };
 }
 
-test("Vally 0.21 stages file-only dependencies only in isolated consumers and preserves setup", async t => {
+test("Vally stages file-only dependencies only in isolated consumers and preserves setup", async t => {
   const f = fixture(t);
   const resolved = await plans(f);
   assert.match(readFileSync(f.out, "utf8"), /# Keep this comment/);
@@ -213,7 +212,7 @@ test("malformed declarations and duplicate root/stimulus commands fail before ou
     const f = fixture(t);
     write(join(f.root, "tests", "demo", "isolated-dependencies.json"), declaration);
     const result = generate(f);
-    assert.notEqual(result.status, 0, declaration);
+    assert.equal(result.status, 1, declaration);
     assert.equal(existsSync(f.out), false, declaration);
   }
   const f = fixture(t);
@@ -225,6 +224,12 @@ test("malformed declarations and duplicate root/stimulus commands fail before ou
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Duplicate commands/);
   assert.equal(existsSync(f.out), false);
+  spec.stimuli[0].environment.commands.pop();
+  spec.environment.commands.push(spec.environment.commands[0]);
+  write(evalFile, stringify(spec));
+  const duplicateRoot = generate(f);
+  assert.equal(duplicateRoot.status, 1);
+  assert.match(duplicateRoot.stderr, /Duplicate root setup commands/);
 });
 
 test("unsupported base shapes and parameterized setup fail rather than erase coverage", t => {
@@ -314,55 +319,33 @@ test("generated setup fails if a dependency disappears after generation", async 
   assert.equal(existsSync(join(work, "order.txt")), false);
 });
 
-test("production consumer specs retain an absent-helper case and stage other cases", async t => {
-  const output = join(repo, `_experiment.isolated-test.${process.pid}.yaml`);
-  t.after(() => rmSync(output, { force: true }));
-  const result = spawnSync(process.execPath, [
-    generator, "--plugin", "dotnet-test", "--out", output,
-  ], { cwd: repo, encoding: "utf8" });
+test("a filtered consumer stages its bundle without loading a parameterized sibling", async t => {
+  const f = fixture(t);
+  const sibling = join(f.root, "tests", "demo", "other", "eval.yaml");
+  write(sibling, readFileSync(sibling, "utf8").replace("Review this input.", "Review ${INPUT=some input}."));
+  const selected = ["--eval-path", "tests/demo/target/eval.yaml"];
+  const result = generate(f, selected);
   assert.equal(result.status, 0, result.stderr);
-  const resolved = await resolveExperiment(output, {
-    evalFilters: ["tests/dotnet-test/grade-tests/eval.yaml", "tests/dotnet-test/assertion-quality/eval.yaml"],
-  });
-  for (const plan of resolved.plans) {
-    const spec = await loadEvalSpec(plan.evalFile);
-    const absent = spec.stimuli.findIndex(stimulus => stimulus.tags?.reference_bundle === "absent-in-isolated");
-    const available = spec.stimuli.findIndex(stimulus =>
-      stimulus.environment?.files?.length && stimulus.tags?.reference_bundle !== "absent-in-isolated");
-    assert.ok(absent >= 0);
-    assert.ok(available >= 0);
-    for (const index of [absent, available]) {
-      const { workspace, trajectory } = await materialize(t, plan, index);
-      const shouldExist = plan.variant === "plugin" || (plan.variant === "skilled" && index === available);
-      const relative = join(workspace, spec.name, "..", "test-analysis-extensions", "extensions", "dotnet.md");
-      assert.equal(existsSync(relative), shouldExist, `${spec.name}/${plan.variant}/${index}`);
-      if (plan.variant === "skilled") {
-        assert.ok(existsSync(join(workspace, spec.name, "SKILL.md")));
-        assert.deepEqual(trajectory.metadata.skillsLoaded, [spec.name]);
-      }
-    }
-  }
+  const { plans: resolved } = await resolveExperiment(f.out);
+  assert.equal(resolved.length, 3);
+  assert.ok(resolved.every(plan => plan.effectiveSpec.name === "target"));
+  const { workspace } = await materialize(t, resolved.find(plan => plan.variant === "skilled"));
+  assert.equal(readFileSync(join(workspace, "helper", "extensions", "dotnet.md"), "utf8"), "language guidance\n");
+  const unfiltered = generate(f);
+  assert.equal(unfiltered.status, 1);
+  assert.match(unfiltered.stderr, /non-parameterized evals/);
 });
 
-test("production consumers fail visibly when CI falls back to the static experiment", async t => {
-  const resolved = await resolveExperiment(join(repo, "dotnet-skills.experiment.yaml"), {
-    evalFilters: ["tests/dotnet-test/grade-tests/eval.yaml", "tests/dotnet-test/assertion-quality/eval.yaml"],
-  });
-  assert.equal(resolved.plans.length, 4);
-  for (const plan of resolved.plans) {
-    const spec = await loadEvalSpec(plan.evalFile);
-    const absent = spec.stimuli.findIndex(stimulus => stimulus.tags?.reference_bundle === "absent-in-isolated");
-    const available = spec.stimuli.findIndex(stimulus =>
-      stimulus.environment?.files?.length && stimulus.tags?.reference_bundle !== "absent-in-isolated");
-    for (const index of [absent, available]) {
-      const work = mkdtempSync(join(tmpdir(), "static fallback "));
-      t.after(() => rmSync(work, { recursive: true, force: true }));
-      const setup = applyEnvironment(effectiveEnvironment(plan, index), work, dirname(plan.evalFile));
-      if (plan.variant === "skilled" && index === available) {
-        await assert.rejects(setup, /staged without test-analysis-extensions/);
-      } else {
-        await setup;
-      }
-    }
-  }
+test("only generation failures for legs without selected bundle consumers allow static fallback", t => {
+  const f = fixture(t);
+  const consumer = ["--eval-path", "tests/demo/target/eval.yaml"];
+  const unrelated = ["--eval-path", "tests/demo/other/eval.yaml"];
+  const badOverride = ["--model", "not a model"];
+  assert.equal(generate(f, [...consumer, ...badOverride]).status, 1);
+  assert.equal(generate(f, [...unrelated, ...badOverride]).status, 2);
+  assert.equal(existsSync(f.out), false);
+  const result = generate(f, unrelated);
+  assert.equal(result.status, 0, result.stderr);
+  const generated = parse(readFileSync(f.out, "utf8"));
+  assert.equal(generated.variants.skilled.environment.commands, undefined);
 });

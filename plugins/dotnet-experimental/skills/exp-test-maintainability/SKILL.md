@@ -1,6 +1,6 @@
 ---
 name: exp-test-maintainability
-description: "Detects duplicate boilerplate, copy-paste tests, and structural maintainability issues across .NET test suites. Use when the user asks to reduce repetition, consolidate similar test methods, convert copy-paste tests to data-driven parameterized tests, suggest a better test structure, or identify refactoring opportunities. Identifies repeated construction, assertion patterns, copy-paste methods convertible to DataRow/Theory/TestCase, redundant setup/teardown, and shared infrastructure. Produces an analysis report with concrete before/after suggestions. Works with MSTest, xUnit, NUnit, and TUnit. DO NOT USE FOR: writing new tests (use writing-mstest-tests), reviewing test quality or anti-patterns (use test-anti-patterns), or deep mock auditing (use exp-mock-usage-analysis)."
+description: "Detects duplicate boilerplate, copy-paste tests, and structural maintainability issues across .NET test suites. Use when the user asks to reduce repetition, consolidate similar test methods, convert copy-paste tests to data-driven parameterized tests, suggest a better test structure, or identify refactoring opportunities. Identifies repeated construction, assertion patterns, copy-paste methods convertible to DataRow/Theory/TestCase, redundant setup/teardown, and shared infrastructure. Produces an analysis report with concrete before/after suggestions. Works with MSTest, xUnit, NUnit, and TUnit. DO NOT USE FOR: writing new tests (use test-authoring), reviewing test quality or anti-patterns (use test-review), or deep mock auditing (use exp-mock-usage-analysis)."
 license: MIT
 ---
 
@@ -20,8 +20,8 @@ Analyze .NET test code for maintainability issues: duplicated boilerplate, copy-
 
 ## When Not to Use
 
-- User wants to write new tests from scratch (use `writing-mstest-tests`)
-- User wants to detect anti-patterns or code smells (use `test-anti-patterns`)
+- User wants to write new tests from scratch (use `test-authoring`)
+- User wants to detect anti-patterns or code smells (use `test-review`)
 - User wants to actually perform the refactoring (help them directly, this skill only analyzes)
 
 ## Inputs

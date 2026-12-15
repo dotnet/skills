@@ -380,6 +380,14 @@ public class PluginMcpManifestTests
                 PluginDiscovery.TryGetManifestMcpServerNames(pluginRoot, manifestPath, out var servers, out var error),
                 $"{relativePath}: {error}");
             Assert.Contains("binlog", servers);
+
+            // The generic host's appsettings.json reload watches the working directory recursively
+            // and can spin on cyclic links (dotnet/skills#1466), so every host must disable it.
+            using var manifest = System.Text.Json.JsonDocument.Parse(File.ReadAllText(manifestPath));
+            var reload = manifest.RootElement
+                .GetProperty("mcpServers").GetProperty("binlog")
+                .GetProperty("env").GetProperty("DOTNET_hostBuilder__reloadConfigOnChange");
+            Assert.AreEqual("false", reload.GetString(), relativePath);
         }
     }
 

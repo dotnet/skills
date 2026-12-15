@@ -336,6 +336,7 @@ async function execute({ root, env, plugin, skill, workers, session }) {
       await requireSuccess("Plugin experiment generation", process.execPath, [
         join(adapterDir, "gen-experiment.mjs"), "--plugin", name,
         "--base", base, "--content-root", root, "--out", generated,
+        ...expected.flatMap(item => ["--eval-path", item.path]),
       ], context);
       // Resolve the generated file with the production loader before launching
       // any trials, including validation of the injected plugin surface.

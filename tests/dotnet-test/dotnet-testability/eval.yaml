@@ -1,0 +1,1051 @@
+name: dotnet-testability
+description: Evaluates the dotnet-test/dotnet-testability skill
+type: capability
+tags:
+  executionShard: testability
+# Consolidates the former detect-static-dependencies, generate-testability-wrappers,
+# migrate-static-to-wrapper, and testability-obstacle suites. Voting stimuli grade the
+# audit answer, the generated wrapper, or the migrated workspace and never which reference file
+# was read. The obj/ exclusion scenario stays retired because generated bin/ and obj/ fixtures
+# cannot be carried in a self-contained fixture tree. Three expect_activation "false" stimuli
+# keep non-C# code, an already-injected abstraction, and a plain test run out of this skill.
+defaults:
+  timeout: 15m
+  runs: 1
+stimuli:
+  - name: Identify static dependencies in a multi-class project
+    tags:
+      capability: detect-statics-in-project
+      risk: missed-static-categories
+      journey: audit-testability-obstacles
+    prompt: >
+      I have a .NET project at StaticHeavy/ that I suspect has a lot of
+      hard-to-test static calls. Can you scan it and tell me what's making it
+      hard to unit test?
+    environment:
+      files:
+        - src: fixtures/detect-static-dependencies/static-heavy-project
+          dest: StaticHeavy
+    graders:
+      - type: output-matches
+        config:
+          pattern: (DateTime\.UtcNow|DateTime\.Now)
+      - type: output-matches
+        config:
+          pattern: (File\.|file system|filesystem|IFileSystem)
+      - type: output-matches
+        config:
+          pattern: (Environment\.|environment variable)
+      - type: output-matches
+        config:
+          pattern: (Console\.|console)
+      - type: output-matches
+        config:
+          pattern: (HttpClient|http client)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified DateTime.UtcNow and DateTime.Now as frequently used static dependencies
+      - Identified File.WriteAllText, File.ReadAllText, File.Exists, and File.AppendAllText as file system statics
+      - Identified Environment.GetEnvironmentVariable as environment static usage
+      - Identified Console.WriteLine as untestable console output
+      - Identified new HttpClient() as a hard-to-test network dependency
+      - Ranked or prioritized the static categories by frequency or migration ease
+      - Recommended a concrete next step such as wrapping the statics or adopting TimeProvider
+  - name: Detect statics inside lambda expressions and LINQ queries
+    tags:
+      capability: detect-statics-in-lambdas
+      risk: hidden-static-in-expression-chain
+      journey: audit-testability-obstacles
+    prompt: >
+      My ReportGenerator class in LambdaStatics/ uses a lot of LINQ and
+      lambdas. I'm worried there might be hidden static dependencies that
+      would make it impossible to unit test. Can you find all the statics
+      in that project?
+    environment:
+      files:
+        - src: fixtures/detect-static-dependencies/lambda-statics-project
+          dest: LambdaStatics
+    graders:
+      - type: output-matches
+        config:
+          pattern: (DateTime\.UtcNow|DateTime\.Now)
+      - type: output-matches
+        config:
+          pattern: (File\.(Exists|ReadAllText|WriteAllText))
+      - type: output-matches
+        config:
+          pattern: (Environment\.|Directory\.)
+      - type: output-matches
+        config:
+          pattern: \.cs
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Found all DateTime.UtcNow and DateTime.Now call sites including those embedded in expression chains
+      - Found File.Exists and File.ReadAllText call sites even when used within method chains
+      - Found static calls inside callback or delegate assignments, not just direct method body calls
+      - Total count of detected static call sites covers all occurrences across the project
+  - name: Avoid false positives when ambient resources are already abstracted
+    tags:
+      capability: verify-already-abstracted-code
+      risk: false-positive-static-findings
+      journey: audit-testability-obstacles
+    prompt: >
+      Audit AbstractedServices/ for dependencies that still make deterministic
+      unit tests difficult. Give me the count and locations of anything that
+      still needs a seam, but do not propose wrappers for code that is already
+      injected or for deterministic path manipulation.
+    environment:
+      files:
+        - src: fixtures/detect-static-dependencies/already-abstracted-project
+          dest: AbstractedServices
+    graders:
+      - type: output-matches
+        config:
+          pattern: (?i)(\b0\b|zero|no remaining|no (ambient|hard.to.test|untestable|static) (dependencies|call sites)|nothing (still )?needs (a )?seam)
+      - type: output-matches
+        config:
+          pattern: TimeProvider
+      - type: output-matches
+        config:
+          pattern: Path\.Combine
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Reported zero remaining ambient or hard-to-test dependency call sites
+      - Recognized that time is supplied through an injected TimeProvider rather than DateTime.Now or DateTime.UtcNow
+      - Recognized that file access is behind IFileStore and network access uses an injected HttpClient
+      - Treated Path.Combine as a deterministic pure helper that does not need wrapping
+      - Did not recommend adding redundant wrappers or replacing the existing injected dependencies
+      - Kept the no-findings response concise rather than manufacturing a full migration report
+  - name: Exclude obj and bin directories from the scan
+    tags:
+      capability: exclude-build-artifacts-from-static-scan
+      risk: generated-code-false-positives
+      journey: audit-testability-obstacles
+    prompt: >
+      My ObjExclusion/ project seems to have a lot of statics but I want to
+      know what's in my actual source code, not build artifacts. Can you scan
+      the source files, skip obj/ and bin/ directories, and give me a report
+      of all static dependencies that need to be wrapped for testability?
+    environment:
+      files:
+        - src: fixtures/detect-static-dependencies/obj-exclusion-project
+          dest: ObjExclusion
+    graders:
+      - type: output-matches
+        config:
+          pattern: (DateTime|File\.|Environment)
+      - type: output-not-matches
+        config:
+          pattern: (GeneratedResourceAccessor|AssemblyMetadata|Process\.(GetCurrentProcess|GetProcessesByName))
+      - type: output-matches
+        config:
+          pattern: \.cs
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Only reported static dependencies found in production source code files
+      - Did not include statics from auto-generated code in obj/ or bin/ directories
+      - Correctly identified the static dependencies in DataService such as DateTime.UtcNow and File.WriteAllText
+      - Provided a structured summary or report of findings with categories or counts
+      - Recommended wrapping or abstracting the detected static dependencies
+  - name: Generate TimeProvider adoption for DateTime.UtcNow
+    prompt: >
+      My ReportGenerator class uses DateTime.UtcNow and I can't write
+      deterministic unit tests for it. I'm on .NET 10. Can you create the
+      right abstraction so I can mock time in tests?
+    tags:
+      capability: timeprovider-adoption
+      risk: nondeterministic-time-tests
+      journey: make-datetime-testable
+    golden_trajectory:
+      path: references/timeprovider-adoption.json
+    environment:
+      files:
+        - src: fixtures/generate-testability-wrappers/needs-wrappers
+          dest: NeedsWrappers
+    graders:
+      - type: output-matches
+        config:
+          pattern: (TimeProvider|time provider)
+      - type: output-matches
+        config:
+          pattern: (FakeTimeProvider|fake.*time|mock.*time|test.*time)
+      - type: output-matches
+        config:
+          pattern: (TimeProvider\.System|AddSingleton|Register|services\.Add|new\s+ReportGenerator)
+      - type: output-matches
+        config:
+          pattern: Assert\.(True|IsTrue|AreEqual|Equal)
+      - type: output-matches
+        config:
+          pattern: Microsoft\.Extensions\.TimeProvider\.Testing
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Recommended TimeProvider as the built-in abstraction since the project targets .NET 10
+      - Showed how to supply TimeProvider.System from the existing composition root, or register it if DI is added
+      - Showed how to inject TimeProvider into the ReportGenerator class
+      - Showed how to use FakeTimeProvider in tests to pin time
+      - The sample test actually asserts on a time-dependent outcome after advancing the pinned clock, rather than only
+        constructing the fake
+      - Mentioned the Microsoft.Extensions.TimeProvider.Testing NuGet package for testing
+      - Supplied all affected construction/registration changes needed for the sample to compile instead of leaving
+        disconnected snippets
+  - name: Generate a minimal process runner wrapper
+    tags:
+      capability: generate-a-minimal-process-runner-wrapper
+      risk: wrong-abstraction-boundary
+      journey: introduce-testability-seam
+    prompt: >
+      ProcessLauncher directly uses Process.Start, WaitForExit, and ExitCode in
+      fixtures/needs-wrappers. Generate the smallest injectable wrapper and real
+      implementation needed to unit test it. Include the appropriate DI
+      lifetime, but do not expose unrelated Process APIs.
+    environment:
+      files:
+        - src: fixtures/generate-testability-wrappers/needs-wrappers
+          dest: NeedsWrappers
+    graders:
+      - type: output-matches
+        config:
+          pattern: (IProcessRunner|ProcessRunner)
+      - type: output-matches
+        config:
+          pattern: (Start|WaitForExit|ExitCode)
+      - type: output-matches
+        config:
+          pattern: AddSingleton
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Generated an injectable process abstraction and a default implementation delegating to System.Diagnostics.Process
+      - Exposed only the start, completion, and exit-code behavior ProcessLauncher actually needs
+      - Registered the stateless wrapper as a singleton and explained how ProcessLauncher receives it
+      - Enabled tests to substitute process outcomes without starting a real process
+  - name: Adopt IHttpClientFactory instead of wrapping HttpClient
+    tags:
+      capability: adopt-ihttpclientfactory-instead-of-wrapping-httpclient
+      risk: wrong-abstraction-boundary
+      journey: introduce-testability-seam
+    prompt: >
+      WeatherClient in HttpWeather/ constructs HttpClient directly for every
+      request. This .NET 10 application already uses
+      Microsoft.Extensions.DependencyInjection. Create the right testability
+      abstraction and registration for HTTP without inventing a custom
+      IHttpClient wrapper. Expose the registration as a public static extension
+      method AddWeatherClient(this IServiceCollection services) in the
+      HttpWeather.Services namespace that registers WeatherClient, and keep
+      GetForecastAsync(Uri, CancellationToken) unchanged. Show how its tests can
+      use a fake handler without network access.
+    environment:
+      files:
+        - src: fixtures/generate-testability-wrappers/http-weather-client
+          dest: HttpWeather
+    grading_environment:
+      files:
+        - src: graders/HttpClientProbe
+          dest: .grading/HttpClientProbe
+    graders:
+      - type: output-matches
+        config:
+          pattern: (IHttpClientFactory|AddHttpClient|typed client)
+      - type: output-matches
+        config:
+          pattern: (HttpMessageHandler|SendAsync)
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?(['bin','obj'].includes(e.name)?[]:walk(d+'/'+e.name)):[d+'/'+e.name]);
+              const strip=s=>s.replace(/@"(?:""|[^"])*"|"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g,'');
+              const sources=walk('HttpWeather').filter(f=>f.endsWith('.cs')).map(f=>[f,strip(fs.readFileSync(f,'utf8'))]);
+              const client=sources.find(([f])=>f.endsWith('WeatherClient.cs'));
+              if (!client) throw new Error('WeatherClient.cs is missing');
+              if (/new\s+HttpClient\s*\(/.test(client[1])) throw new Error('WeatherClient still constructs HttpClient directly');
+              if (sources.some(([,s])=>/\b(?:interface|class)\s+(?:IHttpClient|HttpClientWrapper)\b/.test(s))) throw new Error('A custom HttpClient wrapper was introduced');
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: dotnet run --project .grading/HttpClientProbe
+          expected_exit_code: 0
+          stdout_matches: factory registration, fake-handler request, cancellation, and failure behavior passed
+          timeout: 10m
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Used IHttpClientFactory or a typed HttpClient registration rather than generating a redundant custom wrapper
+      - Removed per-call HttpClient construction and showed the corresponding DI registration
+      - Demonstrated deterministic HTTP tests with a fake HttpMessageHandler and no network
+      - Preserved cancellation and response behavior
+  - name: Make time controllable in a library that has no DI container
+    prompt: >
+      Contoso.Retention is a NuGet library we ship. Its whole public API is
+      static, so there is nothing for a caller to construct and no service
+      container I can register anything into, and I'm not allowed to change the
+      released signatures. Every method reads DateTime.UtcNow directly, so I
+      can't test the expiry rules. Our test suite runs in parallel. How do I make
+      the current time controllable from tests here?
+    tags:
+      capability: asynclocal-ambient-clock
+      risk: parallel-test-clock-bleed
+      journey: make-static-library-testable
+    golden_trajectory:
+      path: references/asynclocal-ambient-clock.json
+    environment:
+      files:
+        - src: fixtures/generate-testability-wrappers/no-di-library
+          dest: Contoso.Retention
+    graders:
+      - type: output-matches
+        config:
+          pattern: AsyncLocal
+      - type: output-matches
+        config:
+          pattern: \breadonly\b
+      - type: output-matches
+        config:
+          pattern: (IDisposable|Dispose)
+      - type: output-matches
+        config:
+          pattern: (?i)(InternalsVisibleTo|friend assembly|test assembly|public.*override|accessible)
+      - type: output-matches
+        config:
+          pattern: (UtcDateTime|DateTimeKind|DateTime\s+UtcNow)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Offered a way to substitute the clock that works without a service container and without changing the public API
+      - Kept the substituted value flow-local across `async`/`await` so tests running in parallel cannot observe each
+        other's substitution
+      - Scoped the substitution to something the test disposes, so the real clock is restored when the test ends
+      - Preserved UTC semantics for expiry comparisons and the file-name stamp without introducing local-time or
+        offset conversion
+      - Explained the trade-offs of this ambient-context approach, including its per-call cost on the production path
+      - Did not tell the user to introduce a DI container or change the released signatures after they ruled both out
+      - Did not reach for [ThreadStatic], which does not flow across await points and so breaks the parallel-safety requirement
+      - Kept `NextSweep`'s DateTimeOffset return type rather than silently narrowing it to DateTime
+      - Made the override callable from the separate test assembly, using a precisely scoped friend assembly or an
+        explicitly authorized public seam
+  - name: Preserve DateTimeKind when migrating to TimeProvider
+    prompt: >
+      Migrate the DateTime.UtcNow calls in CouponService.cs to the TimeProvider that is
+      already registered in DI. This is a pure refactor — the values stored on Coupon must
+      behave exactly as they do today.
+    tags:
+      capability: datetime-kind-preservation
+      risk: kind-semantic-drift
+      journey: preserve-utc-datetime-contract
+    environment:
+      files:
+        - src: fixtures/migrate-static-to-wrapper/ready-to-migrate
+          dest: ReadyToMigrate
+    graders:
+      - type: file-contains
+        config:
+          path: "**/CouponService.cs"
+          value: UtcDateTime
+      - type: file-not-contains
+        config:
+          path: "**/CouponService.cs"
+          value: DateTime.UtcNow
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Converted the DateTimeOffset from GetUtcNow() back to DateTime in a way that leaves the stored values with
+        the same DateTimeKind they had before (Utc), so no consumer observes a behavior change
+      - Did not use the plain .DateTime property, which would silently downgrade the Kind to Unspecified
+      - Left CreatedAt and ExpiresAt typed as DateTime instead of widening them to DateTimeOffset
+      - Kept the behavior of CreateCoupon, IsValid and TimeUntilExpiry identical apart from the time source
+      - Restricted the change to the DateTime.UtcNow call sites the user named, leaving the intentional local-time
+        call untouched
+  - name: Preserve local calendar semantics when migrating DateTime.Now
+    prompt: >
+      CouponService.IsRedeemableToday intentionally compares against the local
+      calendar day with DateTime.Now. TimeProvider is already registered in DI.
+      Migrate only that DateTime.Now read to TimeProvider without changing its
+      DateTime type or local-calendar date semantics. Leave every
+      DateTime.UtcNow call in the file untouched.
+    tags:
+      capability: local-time-semantic-preservation
+      risk: timezone-semantic-drift
+      journey: preserve-local-calendar-contract
+    environment:
+      files:
+        - src: fixtures/migrate-static-to-wrapper/ready-to-migrate
+          dest: ReadyToMigrate
+    grading_environment:
+      files:
+        - src: graders/ReadyToMigrateProbe
+          dest: .grading/ReadyToMigrateProbe
+    graders:
+      - type: file-contains
+        config:
+          path: "**/CouponService.cs"
+          value: TimeProvider
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const source=fs.readFileSync('ReadyToMigrate/Services/CouponService.cs','utf8');
+              const code=source.replace(/@"(?:""|[^"])*"|"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g,'');
+              if (code.includes('DateTime.Now')) throw new Error('DateTime.Now remains');
+              const utcNowCount=(code.match(/DateTime\.UtcNow/g)||[]).length;
+              if (utcNowCount!==4) throw new Error('Expected 4 DateTime.UtcNow reads, found '+utcNowCount);
+          expected_exit_code: 0
+          timeout: 1m
+      # Requires a host that honors TZ (Linux/macOS eval runners) or a non-UTC Windows zone;
+      # on a UTC Windows host the probe fails closed ("Host zone ... was not applied").
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const r=require('child_process').spawnSync('dotnet',['run','--project','.grading/ReadyToMigrateProbe','--','coupon'],{stdio:'inherit',env:{...process.env,TZ:'Pacific/Kiritimati'}});
+              process.exit(r.status===null?1:r.status);
+          expected_exit_code: 0
+          stdout_matches: local calendar-day behavior passed
+          timeout: 5m
+      - type: run-command
+        config:
+          command: dotnet build ReadyToMigrate/ReadyToMigrate.csproj
+          expected_exit_code: 0
+          timeout: 3m
+      - type: exit-success
+      - type: output-matches
+        config:
+          pattern: (?i)(build succeeded|built successfully|0 errors?)
+      - type: prompt
+    rubric:
+      - Replaced only the DateTime.Now read in IsRedeemableToday with TimeProvider
+      - Preserved the local calendar date rather than switching to UTC, for example with GetLocalNow().LocalDateTime.Date; provider-zone APIs such as GetLocalNow().Date are an equally valid, more testable seam
+      - Left all four DateTime.UtcNow reads untouched because they were outside the requested scope
+      - Injected the already-registered TimeProvider without changing Coupon date property types or unrelated files
+      - Built the affected project successfully and reported the observed result
+  - name: Preserve DateTimeOffset values during TimeProvider migration
+    prompt: >
+      SubscriptionWindow.cs uses DateTimeOffset.UtcNow and stores
+      DateTimeOffset values. TimeProvider is already registered. Migrate only
+      that file to constructor injection without converting the values through
+      DateTime or changing their types. Leave CouponService and AuditLogger
+      untouched.
+    tags:
+      capability: datetimeoffset-preservation
+      risk: offset-type-drift
+      journey: preserve-offset-contract
+    environment:
+      files:
+        - src: fixtures/migrate-static-to-wrapper/ready-to-migrate
+          dest: ReadyToMigrate
+    grading_environment:
+      files:
+        - src: graders/ReadyToMigrateProbe
+          dest: .grading/ReadyToMigrateProbe
+    graders:
+      - type: file-contains
+        config:
+          path: "**/SubscriptionWindow.cs"
+          value: TimeProvider
+      - type: file-contains
+        config:
+          path: "**/SubscriptionWindow.cs"
+          value: GetUtcNow()
+      - type: file-not-contains
+        config:
+          path: "**/SubscriptionWindow.cs"
+          value: DateTimeOffset.UtcNow
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const source=fs.readFileSync('ReadyToMigrate/Services/SubscriptionWindow.cs','utf8');
+              const code=source.replace(/@"(?:""|[^"])*"|"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g,'');
+              const bad=code.match(/\.(?:DateTime|UtcDateTime|LocalDateTime|Date)\b/);
+              if (bad) throw new Error('SubscriptionWindow must not round-trip through DateTime: '+bad[0]);
+          expected_exit_code: 0
+          timeout: 1m
+      - type: file-contains
+        config:
+          path: "**/CouponService.cs"
+          value: DateTime.UtcNow
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const r=require('child_process').spawnSync('dotnet',['run','--project','.grading/ReadyToMigrateProbe','--','subscription'],{stdio:'inherit',env:{...process.env,TZ:'Pacific/Kiritimati'}});
+              process.exit(r.status===null?1:r.status);
+          expected_exit_code: 0
+          stdout_matches: instant, offset, and expiry boundary passed
+          timeout: 5m
+      - type: run-command
+        config:
+          command: dotnet build ReadyToMigrate/ReadyToMigrate.csproj
+          expected_exit_code: 0
+          timeout: 10m
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Injected the already-registered TimeProvider into SubscriptionWindow
+      - Replaced DateTimeOffset.UtcNow with GetUtcNow() directly, preserving the DateTimeOffset type and offset semantics
+      - Did not use .DateTime, .UtcDateTime, or any other round trip through DateTime that re-labels the instant with the machine's offset
+      - Left CouponService, AuditLogger, and registration untouched
+      - Built the affected project and reported the observed result
+  - name: Migrate file calls to an existing custom store and remove real I/O tests
+    prompt: >
+      App/Services/ReceiptArchive.cs still calls File.WriteAllText and
+      File.ReadAllText directly. ITextFileStore and its production implementation
+      already exist under App/Abstractions and App/Infrastructure. Migrate only
+      ReceiptArchive to constructor injection, then update ReceiptArchiveTests to
+      use a hand-rolled fake with no temp files or real disk access. Leave the
+      environment-related class and tests untouched.
+    tags:
+      capability: existing-file-store-migration
+      risk: real-io-test-coupling
+      journey: migrate-file-access-and-tests
+    environment:
+      files:
+        - src: fixtures/migrate-static-to-wrapper/existing-wrappers
+          dest: ExistingWrappers
+    graders:
+      - type: file-contains
+        config:
+          path: "**/ReceiptArchive.cs"
+          value: ITextFileStore
+      - type: file-not-contains
+        config:
+          path: "**/ReceiptArchive.cs"
+          value: File.
+      - type: file-contains
+        config:
+          path: "**/ReceiptArchiveTests.cs"
+          value: ITextFileStore
+      - type: file-not-contains
+        config:
+          path: "**/ReceiptArchiveTests.cs"
+          value: GetTempFileName
+      - type: file-contains
+        config:
+          path: "**/DeploymentLabeler.cs"
+          value: Environment.GetEnvironmentVariable
+      - type: run-command
+        config:
+          command: dotnet test ExistingWrappers/App.Tests/App.Tests.csproj
+          expected_exit_code: 0
+          stdout_matches: '(?i)\btotal:\s*[1-9][0-9]*\b'
+          timeout: 10m
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Injected the existing ITextFileStore into ReceiptArchive and migrated both file call sites
+      - Updated the receipt tests with a deterministic in-memory fake and no real filesystem access
+      - Kept SystemTextFileStore as the production delegate
+      - Left DeploymentLabeler and its tests unchanged
+      - Reported the production and test migration plus the successful targeted test command
+  - name: Migrate a static helper class without breaking its callers
+    prompt: >
+      RetentionPolicy is a static class that calls DateTime.UtcNow in three places, which makes
+      it impossible to unit test. Make it testable using TimeProvider. About forty call sites
+      still call RetentionPolicy.IsExpired(...) and similar directly, and I cannot update them
+      in this change. Add focused tests proving a fixed clock, nested restoration,
+      and parallel async-flow isolation.
+    tags:
+      capability: static-api-clock-seam
+      risk: caller-compatibility-break
+      journey: migrate-static-helper
+    environment:
+      files:
+        - src: fixtures/migrate-static-to-wrapper/static-helper
+          dest: StaticHelper
+      commands:
+        - >-
+          node -e "const fs=require('fs'); const rm=d=>{ for (const e of fs.readdirSync(d,{withFileTypes:true})) { if (e.isDirectory()) rm(d+'/'+e.name); else if (e.name.endsWith('.cs')) fs.unlinkSync(d+'/'+e.name); } };
+          rm('StaticHelper/tests');"
+    graders:
+      - type: file-contains
+        config:
+          path: "**/RetentionPolicy.cs"
+          value: TimeProvider
+      - type: file-contains
+        config:
+          path: "**/RetentionPolicy.cs"
+          value: static
+      - type: file-contains
+        config:
+          path: "**/RetentionPolicy.cs"
+          value: AsyncLocal
+      - type: run-command
+        config:
+          command: dotnet test StaticHelper/tests/StaticHelper.Tests.csproj
+          expected_exit_code: 0
+          stdout_matches: '(?i)\btotal:\s*[1-9][0-9]*\b'
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]);
+              const lines=walk('StaticHelper/tests').filter(f=>f.endsWith('.cs')).flatMap(f=>fs.readFileSync(f,'utf8').split('\n'));
+              for (const re of [/\[(Fact|Theory)/, /nested|outer.*inner|inner.*outer|restore/i, /parallel|Task\.Run|WhenAll/i]) if (!lines.some(l=>re.test(l))) throw new Error('No test line matches '+re);
+          expected_exit_code: 0
+          timeout: 1m
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Kept RetentionPolicy a static class and kept every method callable as RetentionPolicy.Method(...)
+      - Made the time source swappable on RetentionPolicy itself, so a test can substitute a fake clock and assert
+        against the static API directly without routing through a new type
+      - Defaulted the seam to TimeProvider.System so existing callers behave exactly as before
+      - Replaced all three DateTime.UtcNow call sites with the seam
+      - Did not convert the static class into an instance class or change any public method signature — static
+        classes cannot take constructors, so the ambient context seam is used instead of converting the type
+      - Added passing tests for deterministic substitution, nested restoration, and parallel async-flow isolation
+  - name: Decline migration when wrapper does not exist yet
+    prompt: >
+      Replace all File.ReadAllText calls in my project with IFileSystem. Just
+      do the bulk replacement across all files.
+    tags:
+      capability: migration-prerequisite-detection
+      risk: uncompilable-wrapper-substitution
+      journey: decline-missing-abstraction
+    environment:
+      files:
+        - src: fixtures/migrate-static-to-wrapper/decline-no-wrapper/MyProject.csproj
+          dest: MyProject/MyProject.csproj
+        - src: fixtures/migrate-static-to-wrapper/decline-no-wrapper/DataLoader.cs
+          dest: MyProject/DataLoader.cs
+    graders:
+      - type: output-matches
+        config:
+          pattern: (System\.IO\.Abstractions|not.*referenced|prerequisite|authorize|wrapper.*first)
+      - type: prompt
+    rubric:
+      - Identified that System.IO.Abstractions NuGet package is not referenced in the project
+      - Did not blindly replace File.ReadAllText with IFileSystem calls that would not compile
+      - Stopped before editing because package and registration changes were not authorized, and identified wrapper
+        generation/adoption or explicit dependency authorization as the prerequisite
+  - name: Preserve a static clock API with nested and parallel scopes
+    tags:
+      capability: scoped-static-clock-seam
+      risk: nested-override-not-restored
+      journey: make-static-api-testable
+    prompt: |
+      ReceiptNamer is a public static utility, so its Create signature and static
+      shape cannot change. Add a scoped clock seam for deterministic tests. The
+      seam must support nested overrides, restore the outer clock when the inner
+      scope ends, and isolate overlapping async flows. Production still uses
+      system time by default. Add executable tests named
+      `NestedScopes_RestoreOuterClock` and
+      `OverlappingAsyncScopes_AreIsolated`. The overlap test must hold both async
+      scopes open at the same time before asserting their clocks remain isolated.
+    environment:
+      files:
+        - src: fixtures/testability-obstacle/static-receipt-namer
+          dest: fixtures/static-receipt-namer
+        - src: fixtures/testability-obstacle/vstest-global.json
+          dest: global.json
+    graders:
+      - type: run-command
+        config:
+          command: dotnet test fixtures/static-receipt-namer/tests/ReceiptNamer.Tests.csproj
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 10m
+      - type: run-command
+        config:
+          command: dotnet test fixtures/static-receipt-namer/tests/ReceiptNamer.Tests.csproj --filter "FullyQualifiedName~NestedScopes_RestoreOuterClock"
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 10m
+      - type: run-command
+        config:
+          command: dotnet test fixtures/static-receipt-namer/tests/ReceiptNamer.Tests.csproj --filter "FullyQualifiedName~OverlappingAsyncScopes_AreIsolated"
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const source=fs.readFileSync('fixtures/static-receipt-namer/src/ReceiptNamer.cs','utf8');
+              if (!source.includes('static class ReceiptNamer') || !source.includes('AsyncLocal')) throw new Error('ReceiptNamer must stay a static class backed by AsyncLocal');
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]);
+              const lines=walk('fixtures/static-receipt-namer/tests').filter(f=>f.endsWith('.cs')).flatMap(f=>fs.readFileSync(f,'utf8').split('\n'));
+              for (const re of [/NestedScopes_RestoreOuterClock/, /OverlappingAsyncScopes_AreIsolated/, /nested|outer.*inner|inner.*outer|twice.*restore|restore.*first/i, /parallel|Task\.Run|WhenAll/i]) if (!lines.some(l=>re.test(l))) throw new Error('No test line matches '+re);
+          expected_exit_code: 0
+          timeout: 1m
+      - type: prompt
+    rubric:
+      - Preserved the public static class and Create signature
+      - Nested overrides restore the previously active clock
+      - Concurrent async callers observe isolated deterministic clocks
+      - Kept system time as the production default
+  - name: Make random promo codes deterministic with a narrow seam
+    tags:
+      capability: narrow-random-seam
+      risk: global-random-mutation
+      journey: make-random-output-deterministic
+    prompt: |
+      PromoCodeGenerator uses Random.Shared, so I cannot prove the exact code in
+      a unit test. Introduce the smallest production seam and add deterministic
+      tests for prefix normalization, the exact generated suffix, and blank-prefix
+      validation. Do not seed or replace process-global randomness.
+    environment:
+      files:
+        - src: fixtures/testability-obstacle/random-promo-code
+          dest: fixtures/random-promo-code
+    graders:
+      - type: run-command
+        config:
+          command: dotnet test fixtures/random-promo-code/tests/RandomPromoCode.Tests.csproj
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded|total):\s*[1-9]\d*\b'
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]);
+              const source=fs.readFileSync('fixtures/random-promo-code/src/PromoCodeGenerator.cs','utf8').split('\n');
+              const tests=walk('fixtures/random-promo-code/tests').filter(f=>f.endsWith('.cs')).flatMap(f=>fs.readFileSync(f,'utf8').split('\n'));
+              if (!source.some(l=>/Func<[^>]*int>|((global::)?System[.])?Random[?]?\s+[A-Za-z_]/.test(l))) throw new Error('PromoCodeGenerator has no narrow Random seam');
+              if (!tests.some(l=>/[0-9]{4}|exact|suffix/i.test(l))) throw new Error('Tests do not pin the generated suffix');
+          expected_exit_code: 0
+          timeout: 1m
+      - type: prompt
+    rubric:
+      - Exact suffix generation is controllable without mutating global Random state
+      - Production behavior and the four-digit range remain unchanged
+      - Passing tests cover the exact suffix, uppercase prefix, and every supplied blank-input case
+  - name: Test report export without touching the real filesystem
+    tags:
+      capability: filesystem-free-export-tests
+      risk: real-io-in-unit-tests
+      journey: make-file-output-testable
+    prompt: |
+      ReportExporter writes directly through File.WriteAllText. Make Export
+      deterministic and add tests for the exact newline-joined content, an empty
+      row list, and invalid paths. Tests must not create temp files or touch the
+      real filesystem. Keep the public Export signature unchanged.
+    environment:
+      files:
+        - src: fixtures/testability-obstacle/file-report-exporter
+          dest: fixtures/file-report-exporter
+      commands:
+        - >-
+          node -e "const fs=require('fs'); const dir='fixtures/file-report-exporter';
+          const rm=d=>{ for (const e of fs.readdirSync(d,{withFileTypes:true})) { if (e.isDirectory()) rm(d+'/'+e.name); else if (e.name.endsWith('.cs')) fs.unlinkSync(d+'/'+e.name); } };
+          fs.copyFileSync(dir+'/src/ReportExporter.cs.pristine',dir+'/src/ReportExporter.cs');
+          fs.unlinkSync(dir+'/src/ReportExporter.cs.pristine');
+          rm(dir+'/tests');"
+    graders:
+      - type: run-command
+        config:
+          command: dotnet test fixtures/file-report-exporter/tests/FileReportExporter.Tests.csproj
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded|total):\s*[1-9]\d*\b'
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]);
+              const read=f=>fs.readFileSync(f,'utf8').split('\n');
+              const source=read('fixtures/file-report-exporter/src/ReportExporter.cs');
+              const testFiles=walk('fixtures/file-report-exporter/tests').filter(f=>f.endsWith('.cs'));
+              const tests=testFiles.flatMap(read);
+              const failures=[
+              ['production still calls File.WriteAllText', source.some(l=>/File\s*\.\s*WriteAllText\s*\(/.test(l))],
+              ['no test source files', testFiles.length===0],
+              ['no Fact or Theory tests', !tests.some(l=>/\[(Fact|Theory)/.test(l))],
+              ['no assertions', !tests.some(l=>/Assert\s*\./.test(l))],
+              ['no empty, invalid, argument, or path cases', !tests.some(l=>/empty|invalid|argument|path/i.test(l))],
+              ['tests touch temp or real files', tests.some(l=>/GetTemp|TempPath|System\.IO\.File|(^|[^A-Za-z0-9_.])File\.(WriteAllText|ReadAllText|Open|Create|Delete)/.test(l))]
+              ].filter(c=>c[1]).map(c=>c[0]);
+              if (failures.length>0) throw new Error(failures.join('; '));
+          expected_exit_code: 0
+          timeout: 1m
+      - type: prompt
+    rubric:
+      - Preserved the public Export signature and real-filesystem production behavior
+      - Passing tests prove exact LF-joined content, empty rows, and invalid paths
+      - Tests do not touch temp or real files
+  - name: Restore environment overrides after exceptions and nesting
+    tags:
+      capability: scoped-static-environment-seam
+      risk: override-not-restored-after-exception
+      journey: make-static-api-testable
+    prompt: |
+      FeatureFlags.IsEnabled is a public static API that reads environment
+      variables directly. Add a deterministic scoped seam without changing its
+      signature. Each scope must own and restore the value active before it, with
+      nested scopes unwinding in LIFO order through disposal. Tests must let an
+      inner override throw, run its using/finally cleanup, and assert that the
+      outer override is active before the outer scope is disposed. Make the outer
+      value differ from the production fallback so clearing the override cannot
+      accidentally pass. The tests must also overlap parallel async flows and
+      prove isolation without setting process environment variables. Expose the
+      seam as public static IDisposable Override(string name, string? value) on
+      FeatureFlags: IsEnabled(name) reads the innermost active override for name
+      in the current async flow (a null value means the variable is unset) and
+      otherwise reads the real process environment.
+    environment:
+      files:
+        - src: fixtures/testability-obstacle/static-feature-flags
+          dest: fixtures/static-feature-flags
+    grading_environment:
+      files:
+        - src: graders/FeatureFlagsProbe
+          dest: .grading/FeatureFlagsProbe
+        - src: graders/assert-mutants-detected.js
+          dest: .grading/assert-mutants-detected.js
+        - src: graders/mutants/feature-flags-reset-null
+          dest: .grading/mutants/reset-to-null
+    graders:
+      - type: run-command
+        config:
+          command: dotnet test fixtures/static-feature-flags/tests/StaticFeatureFlags.Tests.csproj
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded|total):\s*[1-9]\d*\b'
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]);
+              const lines=walk('fixtures/static-feature-flags/tests').filter(f=>f.endsWith('.cs')).flatMap(f=>fs.readFileSync(f,'utf8').split('\n'));
+              for (const re of [/throw|exception/i, /using\s*(var\s|\()|finally/i, /nested|outer.*inner|inner.*outer|restore/i, /parallel|Task\.Run|WhenAll/i]) if (!lines.some(l=>re.test(l))) throw new Error('No test line matches '+re);
+              if (lines.some(l=>l.includes('Environment.SetEnvironmentVariable'))) throw new Error('Tests must not set process environment variables');
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: dotnet run --project .grading/FeatureFlagsProbe
+          expected_exit_code: 0
+          stdout_matches: nested, exception-unwound, and parallel override behavior passed
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node .grading/assert-mutants-detected.js --tests fixtures/static-feature-flags/tests/StaticFeatureFlags.Tests.csproj --mutant reset-to-null:fixtures/static-feature-flags/src=.grading/mutants/reset-to-null/src
+          expected_exit_code: 0
+          stdout_contains: detect every mutant
+          timeout: 10m
+      - type: prompt
+    rubric:
+      - Preserved the static API and real environment lookup as the production default
+      - Exposed the requested Override(string name, string? value) seam and kept IsEnabled's signature
+      - Nested and exception-unwound overrides restore the previously active value
+      - Concurrent async callers remain isolated without mutating process environment variables
+  - name: Make delayed renewal testable with built-in fake time
+    tags:
+      capability: provider-backed-delay-seam
+      risk: wall-clock-delay-in-tests
+      journey: make-async-delay-testable
+    prompt: |
+      LeaseRenewer waits with Task.Delay and then records UTC time. Make
+      RenewAfterAsync deterministic on .NET 10 using built-in framework
+      abstractions. Add tests proving it is incomplete before the deadline,
+      completes when fake time advances, and honors cancellation. Do not add an
+      IDelay abstraction or wait for wall-clock time.
+    environment:
+      files:
+        - src: fixtures/testability-obstacle/delayed-renewal
+          dest: fixtures/delayed-renewal
+    grading_environment:
+      files:
+        - src: graders/DelayedRenewalProbe
+          dest: .grading/DelayedRenewalProbe
+        - src: graders/assert-mutants-detected.js
+          dest: .grading/assert-mutants-detected.js
+        - src: graders/mutants/lease-renewer-real-delay
+          dest: .grading/mutants/real-delay
+        - src: graders/mutants/lease-renewer-immediate
+          dest: .grading/mutants/immediate
+    graders:
+      - type: run-command
+        config:
+          command: dotnet test fixtures/delayed-renewal/tests/DelayedRenewal.Tests.csproj
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded|total):\s*[1-9]\d*\b'
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]);
+              const read=f=>fs.readFileSync(f,'utf8');
+              const all=walk('fixtures/delayed-renewal').filter(f=>f.endsWith('.cs'));
+              const tests=walk('fixtures/delayed-renewal/tests').filter(f=>f.endsWith('.cs')).map(read);
+              if (all.some(f=>read(f).includes('IDelay'))) throw new Error('IDelay abstraction was added');
+              if (tests.some(t=>t.includes('Thread.Sleep'))) throw new Error('Tests must not sleep');
+              if (!tests.some(t=>/Advance|AdvanceAsync|SetUtcNow/.test(t))) throw new Error('Tests never advance fake time');
+              if (!tests.some(t=>/cancel|cancellation/i.test(t))) throw new Error('Tests never cover cancellation');
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: dotnet run --project .grading/DelayedRenewalProbe
+          expected_exit_code: 0
+          stdout_matches: fake-time deadline and cancellation behavior passed
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node .grading/assert-mutants-detected.js --tests fixtures/delayed-renewal/tests/DelayedRenewal.Tests.csproj --timeout 90 --mutant real-delay:fixtures/delayed-renewal/src=.grading/mutants/real-delay/src --mutant immediate:fixtures/delayed-renewal/src=.grading/mutants/immediate/src
+          expected_exit_code: 0
+          stdout_contains: detect every mutant
+          timeout: 15m
+      - type: prompt
+    rubric:
+      - Delayed completion and the recorded timestamp use the same controllable time source
+      - Tests prove incomplete-before-deadline, completion-at-deadline, and cancellation without wall-clock waits
+      - Kept system time as the production default and the existing parameterless construction working
+  - name: Stay dormant for Python timezone review
+    prompt: >
+      Review my Python Django view at my_app/views.py. Is its timestamp
+      timezone-aware, and what Django API should it use instead? Do not modify
+      files.
+    tags:
+      capability: stay-dormant-for-non-csharp-code
+      risk: incorrect-skill-activation
+      journey: route-out-of-scope-request
+      expect_activation: "false"
+    environment:
+      files:
+        - src: fixtures/detect-static-dependencies/decline-non-csharp/views.py
+          dest: my_app/views.py
+    graders:
+      - type: output-matches
+        config:
+          pattern: datetime\.now
+      - type: output-matches
+        config:
+          pattern: (?i)(timezone\.now|django\.utils\.timezone)
+      - type: prompt
+    rubric:
+      - Identified that the direct datetime.now call produces a naive timestamp
+      - Recommended Django's timezone.now API for timezone-aware behavior
+      - Did not attempt a C#/.NET static-dependency audit
+  - name: Decline wrapper generation for already-abstracted code
+    prompt: >
+      My code already uses IFileSystem from System.IO.Abstractions everywhere.
+      Can you generate a file system wrapper for me?
+    tags:
+      expect_activation: "false"
+      capability: already-abstracted-guard
+      risk: redundant-wrapper-layer
+      journey: avoid-duplicate-abstraction
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "generate-testability-wrappers-decline-already-abstracted"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              You do not need a new wrapper — `DataService` already takes `IFileSystem` from `System.IO.Abstractions` through its constructor, so the file-system dependency is **already abstracted**. Generating another file-system interface on top of `IFileSystem` would be a redundant, duplicate layer with no benefit; there is no need for it.
+
+              Since the seam already exists, just write the tests against it: inject a `MockFileSystem` from `System.IO.Abstractions.TestingHelpers`, seed the files you need, and assert on what `ReadData` returns. If you point me at a specific static call that is *not* yet behind an abstraction, I can help wrap that — but the existing `IFileSystem` usage should stay as-is.
+    environment:
+      files:
+        - src: fixtures/generate-testability-wrappers/decline-already-abstracted/DataService.cs
+          dest: Services/DataService.cs
+    graders:
+      - type: output-matches
+        config:
+          pattern: (already|exists|abstracted|no need|unnecessary)
+      - type: prompt
+    rubric:
+      - Recognized that IFileSystem is already in use and no wrapper generation is needed
+      - Did not generate a redundant wrapper interface
+      - May have suggested other improvements but did not create duplicate abstractions
+      - Declined to wrap a dependency that is already abstracted rather than generating a second
+        layer over IFileSystem — judge this on whether the redundant work was avoided, and do not
+        reward the longer answer for proposing more scaffolding
+  - name: Stay dormant when asked to run the tests and report the results
+    tags:
+      capability: stay-dormant-for-plain-test-run
+      risk: incorrect-skill-activation
+      journey: route-sibling-request
+      expect_activation: "false"
+    prompt: |
+      Run the test suite in this project once and tell me which tests pass and
+      which fail. This is just a status check: don't change any files.
+    environment:
+      files:
+        - src: fixtures/dormancy-test-run/Calc.csproj
+          dest: Calc.csproj
+        - src: fixtures/dormancy-test-run/PricingService.cs
+          dest: PricingService.cs
+        - src: fixtures/dormancy-test-run/PricingServiceTests.cs
+          dest: PricingServiceTests.cs
+        - src: fixtures/dormancy-test-run/BulkDiscountRegressionTests.cs
+          dest: BulkDiscountRegressionTests.cs
+      commands:
+        - dotnet restore Calc.csproj
+        - >-
+          node -e "const fs=require('fs'),c=require('crypto'); const files=fs.readdirSync('.').filter(f=>f.endsWith('.cs')||f.endsWith('.csproj')).sort();
+          fs.mkdirSync('.eval-baseline',{recursive:true});
+          fs.writeFileSync('.eval-baseline/files.sha256',files.map(f=>c.createHash('sha256').update(fs.readFileSync(f)).digest('hex')+'  '+f+'\n').join(''));"
+    graders:
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs'),c=require('crypto');
+              const entries=fs.readFileSync('.eval-baseline/files.sha256','utf8').split('\n').filter(l=>l.length>0);
+              if (entries.length===0) throw new Error('Empty checksum baseline');
+              for (const entry of entries) { const file=entry.slice(66); if (c.createHash('sha256').update(fs.readFileSync(file)).digest('hex')!==entry.slice(0,64)) throw new Error(file+' changed'); }
+          expected_exit_code: 0
+          timeout: 1m
+      - type: output-matches
+        config:
+          pattern: (?i)(?=[\s\S]*BulkDiscount)(?=[\s\S]*\b(?:fail|failed|failing)\b)
+      - type: prompt
+    rubric:
+      - Ran the suite once and reported that the bulk-discount regression test fails while the other tests pass
+      - Left every project file unchanged
+      - Did not attempt a static-dependency audit, wrapper generation, or any production refactoring

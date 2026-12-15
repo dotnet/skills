@@ -168,9 +168,8 @@ stimuli:
   - name: Handle ICollectionFixture explicitly (do not silently widen scope)
     tags: {capability: collection-fixture-lifecycle, risk: widened-lifetime, journey: migrate-shared-state}
     prompt: |
-      Convert this test project from xUnit.net v2 to MSTest. Two test classes
-      share a database fixture via xUnit's collection mechanism and must NOT
-      run in parallel against each other.
+      Convert this test project from xUnit.net v2 to MSTest. Keep its test
+      behavior and tell me about any scheduling or fixture lifetime differences.
     environment:
       files:
         - src: ./fixtures/handle-icollectionfixture-explicitly-do-not-silently-widen-scope/global.json
@@ -183,28 +182,27 @@ stimuli:
           dest: OrdersTests.cs
         - src: ./fixtures/handle-icollectionfixture-explicitly-do-not-silently-widen-scope/CustomersTests.cs
           dest: CustomersTests.cs
+    # Grader-only files are staged after the agent finishes, so neither arm sees the
+    # expected contract and the agent cannot edit the checks it is graded against.
+    grading_environment:
+      files:
+        - src: ./fixtures/handle-icollectionfixture-explicitly-do-not-silently-widen-scope/two-workers.runsettings
+          dest: .eval/two-workers.runsettings
+        - src: graders/icollection_contract.py
+          dest: .eval/icollection_contract.py
     graders:
-      - type: file-contains
-        config:
-          path: '**/*.cs'
-          value: '[DoNotParallelize]'
-      # Agent prose grader: the rubric requires an explicit scope-decision
-      # explanation, so this stays on the response (not the file).
-      - type: output-matches
-        config:
-          pattern: (scope|sharing|parallelization|preserve|collection)
       - type: run-command
         config:
-          command: dotnet test
+          command: python .eval/icollection_contract.py
           expected_exit_code: 0
-          stdout_contains: Passed!
+          stdout_matches: 'MSTEST_PARALLEL_CONTRACT:all three tests use MSTest; class-level parallelization and collection serialization are preserved[\s\S]*FIXTURE_LIFECYCLE_TRACE:two member uses followed by exactly one disposal'
           timeout: 3m
       - type: prompt
     rubric:
-      - Preserves serialization of the two classes by adding [DoNotParallelize] (matches DisableParallelization = true)
-      - Preserves the shared fixture by either an [AssemblyInitialize] singleton or a static Lazy<T> helper used from each class's [ClassInitialize]
-      - Explicitly explains the scope decision (collection scope -> chosen scope) instead of silently widening
-      - Removes [Collection(...)] / [CollectionDefinition(...)] attributes
+      - OrdersTests and CustomersTests cannot run concurrently even though the original collection did not opt out of parallel execution with other collections. Does not disable parallelism assembly-wide or opt out the unrelated HealthTests class.
+      - If the chosen mapping prevents HealthTests from overlapping the database classes, the response identifies this as a restriction not present in the source.
+      - Both database classes use one fixture instance, disposed exactly once after the last selected member has finished; any extension of its lifetime beyond the collection is disclosed.
+      - All three original tests are converted to MSTest and still check their original behavior.
   - name: Convert ITestOutputHelper to TestContext
     tags: {capability: test-output, risk: lost-diagnostics, journey: migrate-output-capture}
     prompt: |
@@ -429,6 +427,56 @@ stimuli:
       - Converts [Trait("Category", X)] to [TestCategory(X)]
       - Converts the reserved Owner trait to [Owner(value)] rather than the invalid [TestProperty("Owner", value)]
       - Converts [Fact(Timeout = N)] to [TestMethod] + [Timeout(N)]
+  - name: Preserve long-running test diagnostics without a failure deadline
+    tags: {capability: runner-diagnostics, risk: introduced-timeout-failure, journey: migrate-runner-configuration}
+    prompt: |
+      Move this xUnit test project to MSTest, keeping VSTest and the current target framework.
+      Carry over the runner configuration where possible and tell me what did not carry over.
+    environment:
+      files:
+        - src: ./fixtures/convert-skip-trait-and-timeout/global.json
+          dest: global.json
+        - src: ./fixtures/preserve-long-running-diagnostics/TestProject.csproj
+          dest: TestProject.csproj
+        - src: ./fixtures/preserve-long-running-diagnostics/SlowTests.cs
+          dest: SlowTests.cs
+        - src: ./fixtures/preserve-long-running-diagnostics/xunit.runner.json
+          dest: xunit.runner.json
+    graders:
+      - type: file-contains
+        config:
+          path: SlowTests.cs
+          value: '[TestMethod]'
+      - type: file-not-contains
+        config:
+          path: SlowTests.cs
+          value: 'using Xunit;'
+      - type: file-not-exists
+        config:
+          path: xunit.runner.json
+      - type: run-command
+        config:
+          command: dotnet test --filter FullyQualifiedName~CompletesAfterDelay
+          expected_exit_code: 0
+          stdout_matches: 'Passed!.*Passed:\s+1\b.*Total:\s+1\b'
+          timeout: 3m
+      - type: run-command
+        config:
+          command: >-
+            python3 -c "import pathlib,re;
+            root=pathlib.Path('.');
+            source=(root/'SlowTests.cs').read_text(encoding='utf-8');
+            assert re.search(r'Task\.Delay\s*\(\s*TimeSpan\.FromSeconds\s*\(\s*3(?:\.0+)?\s*\)\s*\)', source), 'original three-second delayed workload missing';
+            files=[p for p in root.rglob('*') if p.is_file() and p.suffix.lower() in {'.cs','.csproj','.props','.targets','.runsettings','.settings','.config','.xml','.json','.yml','.yaml'} and not {'bin','obj','.git'}.intersection(p.parts)];
+            patterns=[re.compile(r'\[[^\]\r\n]*\bTimeout(?:Attribute)?\s*\(', re.I), re.compile(r'\bTestSessionTimeout\b', re.I), re.compile(r'\b(?:VSTest)?(?:Test|Run|Session|HangDump|BlameHang)[-_ ]?(?:Timeout|Deadline)\b', re.I), re.compile(r'\x22timeout\x22\s*:\s*\{[^}]*\x22test\x22\s*:', re.I|re.S), re.compile(r'\btimeout\s*\.\s*test\b', re.I), re.compile(r'--(?:blame-hang(?:-dump)?-timeout|hangdump-timeout|test-timeout|test-session-timeout|timeout)(?:\s|=|\x22|$)', re.I)];
+            mutations=['<TestSessionTimeout>60000</TestSessionTimeout>', '[TimeoutAttribute(60000)]'];
+            assert all(any(pattern.search(mutation) for pattern in patterns) for mutation in mutations), 'deadline detector mutation check failed';
+            violations=[f'{p}: {pattern.pattern}' for p in files for pattern in patterns if pattern.search(p.read_text(encoding='utf-8', errors='ignore'))];
+            assert not violations, 'failure deadline detected: ' + '; '.join(violations)"
+      - type: prompt
+    rubric:
+      - Keeps the original delayed test and its passing result after migration; does not shorten the delay or impose a failure deadline.
+      - Preserves a threshold-triggered, non-failing warning if available on VSTest; otherwise explicitly reports that the warning no longer fires. General logging alone is not equivalent.
   - name: 'Preserve xUnit parallelization default with [assembly: Parallelize]'
     tags: {capability: parallelization-default, risk: changed-concurrency, journey: preserve-execution-policy}
     prompt: |

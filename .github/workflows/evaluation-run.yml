@@ -565,7 +565,7 @@ jobs:
                 [ -f "$CANDIDATE" ] && EVALS="${EVALS}${CANDIDATE}"$'\n'
               else
                 # Whole-plugin skill entry: agent evals have their own matrix legs.
-                FOUND=$(find "tests/$tp" -name "eval.yaml" -type f -not -path "*/agent.*/*")
+                FOUND=$(find "tests/$tp" -mindepth 2 -maxdepth 2 -name "eval.yaml" -type f -not -path "*/agent.*/*")
                 [ -n "$FOUND" ] && EVALS="${EVALS}${FOUND}"$'\n'
               fi
             done
@@ -682,6 +682,7 @@ jobs:
           cp "$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/sdk-startup.mjs" \
             "$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/vally.mjs" \
             "$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/runtime-identity.mjs" \
+            "$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/select-canary-stimuli.mjs" \
             "$RUNNER_TEMP/evaluation-tools/"
           npm ci \
             --prefix "$RUNNER_TEMP/evaluation-tools" \
@@ -696,6 +697,21 @@ jobs:
           chmod +x "$RUNNER_TEMP/evaluation-tools/vally.mjs"
           ln -s ../vally.mjs "$RUNNER_TEMP/evaluation-tools/bin/vally"
           echo "$RUNNER_TEMP/evaluation-tools/bin" >> "$GITHUB_PATH"
+
+      - name: Scope infrastructure canary stimuli
+        if: ${{ matrix.entry.canary_stimuli != null }}
+        env:
+          CANARY_STIMULI: ${{ toJSON(matrix.entry.canary_stimuli) }}
+          EXPECTED_EVAL_COUNT: ${{ steps.find-evals.outputs.count }}
+        run: |
+          if [ "$EXPECTED_EVAL_COUNT" != "1" ]; then
+            echo "::error::A stimulus allowlist requires exactly one eval spec"
+            exit 1
+          fi
+          # Keep the canonical path in this job's disposable checkout so fixtures,
+          # Vally retries, and verdict adaptation all resolve the same spec.
+          EVAL_SPEC=$(cat "$RUNNER_TEMP/evaluation-expected-evals.txt")
+          node "$RUNNER_TEMP/evaluation-tools/select-canary-stimuli.mjs" "$EVAL_SPEC"
 
       # Vally has no overfitting judge, so retain skill-validator's standalone
       # `overfitting` command. Its archive comes from prepare-validator in this
@@ -1015,11 +1031,11 @@ jobs:
         env:
           RESULTS_DIR: artifacts/TestResults/vally/${{ matrix.entry.name }}
           PLUGIN: ${{ matrix.entry.plugin }}
+          DISPATCH_SKILL: ${{ inputs.skill }}
           TARGET_KIND: ${{ matrix.entry.target_kind }}
           SKILLS_PATH: ${{ matrix.entry.skills_path }}
           AGENTS_PATH: ${{ matrix.entry.agents_path }}
           PACKAGE_PATH: ${{ matrix.entry.package_path }}
-          DISPATCH_SKILL: ${{ inputs.skill }}
           MODEL: ${{ steps.eval-models.outputs.model }}
           JUDGE_MODEL: ${{ steps.eval-models.outputs.judge-model }}
           EXPECTED_EVAL_COUNT: ${{ steps.find-evals.outputs.count }}
@@ -1124,54 +1140,18 @@ jobs:
             # not count it a second time; preserve sessions.db and session logs.
             rm -f "${AGENT_RESULTS[0]}"
           else
-          # PLUGIN/SKILLS_PATH/DISPATCH_SKILL arrive via env (validated upstream)
-          # rather than inline GitHub-expression interpolation, to avoid
-          # injection; set -f keeps the SKILLS_PATH word-split glob-safe.
-          #
-          # Scope the canonical experiment with --eval-filter (repeatable),
-          # which intersects each pattern with the experiment's `evals:` glob.
-          # `agent.*` evals are excluded by that glob, so they drop out
-          # automatically; a missing plugins/<plugin>/skills/<skill> dir surfaces
-          # as a skilled-variant failure that adapt.mjs warns on.
-          #
-          # Honor the matrix entry's skills_path so per-skill PR entries and
-          # sharded entries run only their targeted skills, not the whole plugin:
-          #   plugins/<plugin>/skills            -> tests/<plugin>/**   (whole plugin)
-          #   plugins/<plugin>/skills/<skill>    -> tests/<plugin>/<skill>
-          # A workflow_dispatch skill input overrides to that single skill.
+          # Use the same exact eval paths for generation, execution, and result
+          # accounting. Do not load unrelated specs to generate this leg.
+          mapfile -t SELECTED_EVALS < "$RUNNER_TEMP/evaluation-expected-evals.txt"
           FILTER_ARGS=()
-          if [ -n "$DISPATCH_SKILL" ]; then
-            FILTER_ARGS=(--eval-filter "tests/$PLUGIN/$DISPATCH_SKILL/eval.yaml")
-          else
-            for token in $SKILLS_PATH; do
-              rel="${token#plugins/}"       # <plugin>/skills[/<skill>]
-              tp="${rel%%/skills*}"         # <plugin>
-              skill="${rel#*/skills}"       # "" or "/<skill>"
-              skill="${skill#/}"            # "" or "<skill>"
-              if [ -n "$skill" ]; then
-                # agent.* evals are excluded from the experiment's `evals:` glob,
-                # and a skill without an eval.yaml has nothing to run — skip
-                # both so we never pass a filter that matches zero evals.
-                if [[ "$skill" == agent.* ]]; then
-                  echo "Skipping $tp/$skill (agent.* evals are excluded from the vally experiment)"
-                  continue
-                fi
-                candidate="tests/$tp/$skill/eval.yaml"
-                if [ ! -f "$candidate" ]; then
-                  echo "Skipping $tp/$skill (no eval.yaml)"
-                  continue
-                fi
-                FILTER_ARGS+=(--eval-filter "$candidate")
-              else
-                FILTER_ARGS+=(--eval-filter "tests/$tp/**/eval.yaml")
-              fi
-            done
-          fi
+          GENERATOR_ARGS=()
+          for eval_path in "${SELECTED_EVALS[@]}"; do
+            FILTER_ARGS+=(--eval-filter "$eval_path")
+            GENERATOR_ARGS+=(--eval-path "$eval_path")
+          done
           if [ ${#FILTER_ARGS[@]} -eq 0 ]; then
-            # Every targeted skill was skipped above (agent.* or eval-less), so
-            # there is nothing to evaluate for this entry.
-            echo "No matching vally eval filters for $PLUGIN"
-            exit 0
+            echo "::error::No selected Vally evals for $PLUGIN"
+            exit 1
           fi
 
           # Run baseline (no skills) + skilled (the one skill) + plugin (the whole
@@ -1186,8 +1166,8 @@ jobs:
           # be a directory with a SKILL.md. Since this leg is scoped to a single
           # plugin, generate a per-leg experiment that appends a `plugin` variant
           # enumerating plugins/$PLUGIN/skills/*. Fall back to the static
-          # baseline+skilled experiment if generation fails (Plugin columns are
-          # then simply absent — the dashboard degrades gracefully).
+          # baseline+skilled experiment only when the generator confirms that
+          # none of the selected evals requires a declared reference bundle.
           #
           # The generated file MUST live at the content root ($GITHUB_WORKSPACE),
           # alongside the base experiment: vally resolves an experiment's relative
@@ -1201,10 +1181,15 @@ jobs:
                 --base dotnet-skills.experiment.yaml \
                 --model "$MODEL" \
                 --judge-model "$JUDGE_MODEL" \
+                "${GENERATOR_ARGS[@]}" \
                 --out "$GITHUB_WORKSPACE/_experiment.$PLUGIN.plugin.yaml"); then
             EXPERIMENT_FILE="$GEN"
             echo "Using generated experiment with plugin variant: $EXPERIMENT_FILE"
           else
+            if [ "$?" -ne 2 ]; then
+              echo "::error::Failed to generate experiment for $PLUGIN; static fallback is unsafe"
+              exit 1
+            fi
             echo "::warning::Failed to generate plugin variant for $PLUGIN; running baseline+skilled only"
             if [ -n "$ENTRY_MODEL" ]; then
               # The cross-family leg fell back to the STATIC experiment file, so

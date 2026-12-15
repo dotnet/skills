@@ -1,0 +1,48 @@
+diff --git a/src/Billing/LoyaltyDiscount.cs b/src/Billing/LoyaltyDiscount.cs
+index 3f1c2a7..9b84d10 100644
+--- a/src/Billing/LoyaltyDiscount.cs
++++ b/src/Billing/LoyaltyDiscount.cs
+@@ -3,6 +3,9 @@ namespace Contoso.Billing;
+ public static class LoyaltyDiscount
+ {
+     public static decimal Apply(decimal subtotal, int years)
+     {
+-        return years >= 5 ? subtotal * 0.95m : subtotal;
++        if (years < 0) throw new ArgumentOutOfRangeException(nameof(years));
++        if (years >= 10) return subtotal * 0.90m;
++        return years >= 5 ? subtotal * 0.95m : subtotal;
+     }
+ }
+diff --git a/tests/Billing.Tests/LoyaltyDiscountTests.cs b/tests/Billing.Tests/LoyaltyDiscountTests.cs
+new file mode 100644
+index 0000000..c47e5b2
+--- /dev/null
++++ b/tests/Billing.Tests/LoyaltyDiscountTests.cs
+@@ -0,0 +1,22 @@
++using Microsoft.VisualStudio.TestTools.UnitTesting;
++
++namespace Contoso.Billing;
++
++[TestClass]
++public class LoyaltyDiscountTests
++{
++    [TestMethod]
++    public void Apply_TenYears_DoesNotThrow()
++    {
++        var result = LoyaltyDiscount.Apply(100m, 10);
++
++        Assert.IsNotNull(result);
++    }
++
++    [TestMethod]
++    public void Apply_NegativeYears_Throws()
++    {
++        try
++        {
++            LoyaltyDiscount.Apply(100m, -1);
++        }
++        catch (ArgumentOutOfRangeException)
++        {
++        }
++    }
++}
