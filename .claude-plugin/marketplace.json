@@ -38,6 +38,9 @@
             "--yes",
             "--prerelease"
           ],
+          "env": {
+            "DOTNET_hostBuilder__reloadConfigOnChange": "false"
+          },
           "tools": ["*"]
         }
       }

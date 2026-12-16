@@ -1,8 +1,9 @@
 # Investigating Evaluation Results
 
-The manual `evaluation.yml` profile `fusion` runs Vally skill evaluations with
+The `evaluation.yml` profile `fusion` runs Vally skill evaluations with
 `model: auto`, executor `autoTier: hydrafusion` (Fusion High), default reasoning
-effort, and `gpt-6.1-terra` as judge. It does not change scheduled profiles.
+effort, and `claude-haiku-4.5` as judge. The `default` and `full` profiles also
+include `auto`.
 Artifact names end in `--auto`; confirm `autoTier: hydrafusion` in the generated
 experiment and native session logs before identifying these results as Fusion.
 Native custom-agent and workflow-package evaluations are excluded with a
@@ -32,6 +33,9 @@ comparison-judge count; plugin-only errors are report-only.
 > `eng/vally-adapter/InvestigatingResults.md` for the final schema. This
 > document describes the raw `skill-validator evaluate` output retained under
 > `_agent-evaluation/` for custom-agent diagnosis and for historical results.
+> The separate PR **Delta vs main** gate applies to adapted skill results,
+> not to the native-agent output documented here. Use the Vally results
+> guide above to investigate dashboard baseline regressions.
 >
 > The current Vally workflow makes up to two targeted retry passes before
 > adaptation when a required baseline or isolated-skilled record has an exact
@@ -44,6 +48,49 @@ comparison-judge count; plugin-only errors are report-only.
 > tool-call failures. Adaptation invalidates a scenario only for terminal
 > evidence: an explicit execution error, a missing or timed-out required arm, a
 > failed run, or a missing pairwise result.
+
+`exit-success` requires nonempty output, `session.idle`, no timeout, and no
+terminal errors. A failed tool call does not by itself fail this assertion when
+the session completes, its result is exactly one of these evaluator refusal texts:
+`The user rejected this tool call. User feedback: Path outside allowed directories, network access requested, or command not allowlisted`,
+`The user rejected this tool call. User feedback: Path outside allowed directories`,
+or `Denied by preToolUse hook: Path outside allowed directories`, and an
+`evaluator.permission_denied` event has the same `toolCallId` and
+`cause: "outside-path"`. These refusal texts are shared with other causes, so the
+recorded cause decides. A matching result text without a matching outside-path
+denial event (for example, a tool that returns the same text, an artifact without
+`toolCallId` or `cause`, or a denial with another cause) still fails it.
+All other refusals (shell network URLs, filesystem-link creation, unclassified
+pathless shell commands, blank or session-state file paths, URL requests, MCP,
+`deny_shell`, offline read-only, self-delegation, unsupported requests) and other
+failed tool calls, such as a missing path or invalid tool input, still fail it.
+A shell command that has both a URL and an outside path is recorded as `network`.
+Nonzero shell exits are reported as successful tool
+calls, so they do not fail it. `RunMetrics.errorCount` retains
+all failures for diagnosis; this exception does not change content assertions.
+
+Shell path checks allow only the exact null-device name (`/dev/null` on Unix,
+case-insensitive `NUL` on Windows) outside the normal directory checks. This
+exception does not apply to file tools, other device paths, network requests,
+link creation, or explicit shell-denial policies. Each typed permission denial
+is saved as `evaluator.permission_denied` with only the request type, the denial
+`cause`, `toolCallId`,
+the checked paths (shell `possiblePaths`, read `path`, or write `fileName`; at most
+20; shell paths can be empty when the SDK supplies none), and for shell requests a
+`urlCount`. URL and MCP denials record only the request type, `cause`, and `toolCallId`.
+`cause` is one of `outside-path`, `network`, `filesystem-link`,
+`unclassified-command`, `blank-path`, `session-state`, `deny-shell`,
+`offline-read-only`, `mcp-not-allowed`, or `unsupported-request`.
+preToolUse hook path denials are saved with request type `PreToolUsePathDenial`,
+`cause: "outside-path"`, `toolCallId`, and the checked tool-argument paths (at most 20). Command text, intention, URL values, and
+file contents/diffs are never recorded because these artifacts are published and
+those fields can contain credentials. The work directory is in `metrics.workDir`.
+Denied paths are written to the console log only in verbose runs.
+Use these events to distinguish a real
+outside-path request from missing or incorrect SDK shell-path metadata, including
+when the originating tool is `view`. Old artifacts do not contain this metadata;
+a generic shell-policy rejection alone cannot identify the refused path.
+Tool start and completion events also retain `toolCallId` for request correlation.
 
 > Evaluation selection includes the pinned evaluation toolchain and lockfile,
 > the local skill-evaluation wrapper, native validator sources (including the
@@ -133,8 +180,9 @@ behavior against the corrected executor.
 > or evaluation data stops deployment. This fallback does not repair session-data
 > publication or update the viewer.
 
-> Current Vally PR evaluations default to `claude-sonnet-5` and `gpt-5.6-luna`,
-> with judges `gpt-6.1-terra` and `claude-haiku-4.5`, respectively.
+> Current Vally PR evaluations default to `claude-sonnet-5.5`, `gpt-6-luna`,
+> and `auto` (Fusion High), with judges `gpt-6.1-terra`, `claude-haiku-4.5`,
+> and `claude-haiku-4.5`, respectively. Fusion runs only skill evals.
 > Explicit profiles and the scheduled cadence can select other models.
 > These defaults do not change the model fields in historical results or the
 > legacy schema below. Health and issue-triage workflow models are separate.
@@ -211,20 +259,23 @@ stale historical judgment.
 > Evaluation-infrastructure changes use one fixed Vally sentinel from each
 > representative plugin: `dotnet/csharp-refactoring`,
 > `dotnet-msbuild/build-perf-diagnostics`, and
-> `dotnet-test/writing-mstest-tests`, the native-agent sentinel
+> `dotnet-test/dotnet-test-runner`, the native-agent sentinel
 > `dotnet-msbuild/agent.build-perf`, and the agentic-workflow sentinel
-> `agentic-workflows/build-failure-analysis`. This exercises the Vally baseline,
-> isolated, plugin, comparison, and adaptation path, the native custom-agent
-> adapter, and the workflow-prompt SDK lane without making infrastructure
-> validation depend on every unrelated eval in those plugins. Discovery fails
-> if any sentinel is unavailable. Valid version-only root manifest changes do
-> not run model evaluations; repository versioning and manifest checks
-> validate those mechanical edits. Skill, agent, test, and semantic manifest
-> changes keep their normal targeted plugin evaluation surface.
+> `agentic-workflows/build-failure-analysis`. The runner sentinel uses a fixed
+> list of at most 15 named stimuli, not the full runner eval. The sentinels
+> exercise the Vally baseline, isolated, plugin, comparison, and adaptation
+> path, the native custom-agent adapter, and the workflow-prompt SDK lane
+> without making infrastructure validation depend on unrelated evals in those
+> plugins. Discovery fails if any sentinel is unavailable. Valid version-only
+> root manifest changes do not run model evaluations. Repository versioning
+> and manifest checks validate those mechanical edits. Skill, agent, test,
+> and semantic manifest changes keep their normal targeted plugin evaluation
+> surface.
 
-> Current Vally runs use a version-checked SDK 1.0.11/1.0.13/1.0.14/1.0.15 startup guard. It waits for
-> filesystem-provider setup before sessions start and shares concurrent startup
-> calls. Session-provider errors are harness failures, not skill-quality verdicts.
+> Current Vally runs use a version-checked SDK startup guard. On older supported
+> versions it waits for filesystem-provider setup before sessions start and shares
+> concurrent startup calls. SDK 1.0.29 and 1.0.34 handle both natively.
+> Session-provider errors are harness failures, not skill-quality verdicts.
 > This does not change the historical result schema documented below.
 
 > **Vally schema:** Vally adapter results use an independently owned and
@@ -470,9 +521,11 @@ Each scenario includes two required runs (baseline + isolated). It may also incl
 > `dotnet dnx Microsoft.AITools.BinlogMcp --yes --prerelease` stdio launch
 > shape as input, then rewrites it to package version 3.0.2 with a
 > validator-owned NuGet configuration, trusted source, and private package and
-> HTTP caches. Plugin-supplied environment variables, arbitrary runtimes,
-> scripts, projects, and package substitutions are rejected before the server
-> starts.
+> HTTP caches. The validator also disables the server's generic-host
+> configuration reload (`DOTNET_hostBuilder__reloadConfigOnChange=false`), as
+> the shipped manifests do. Plugin-supplied environment variables, arbitrary
+> runtimes, scripts, projects, and package substitutions are rejected before
+> the server starts.
 
 > **Command graders:** A Vally `run-command` grader with an explicit `args`
 > array executes `command` directly with those argument boundaries preserved.

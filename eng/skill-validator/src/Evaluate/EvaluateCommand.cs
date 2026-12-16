@@ -2577,7 +2577,7 @@ public static class EvaluateCommand
                 throw new InvalidOperationException(
                     $"Required skill {DescribeReference(reference)} could not be resolved for plugin at '{pluginRoot}'. "
                     + "Use a bare skill name or an eval-relative path such as "
-                    + "'../../plugins/<plugin>/skills/<skill>'.");
+                    + "'../../../plugins/<plugin>/skills/<skill>'.");
         }
 
         return resolved
@@ -2663,10 +2663,8 @@ public static class EvaluateCommand
         if (pluginsRoot is null)
             return null;
 
-        // Existing agent evals spell repository plugin dependencies as
-        // ../../plugins/<plugin>/..., even though Vally never executed them.
-        // Resolve the stable plugins/ suffix from the repository root so those
-        // declarations are portable across test-directory depth.
+        // Preserve legacy agent eval paths regardless of test-directory depth
+        // by resolving their plugins/ suffix from the repository root.
         var normalized = reference.Replace('\\', '/');
         var marker = normalized.StartsWith("plugins/", StringComparison.OrdinalIgnoreCase)
             ? 0

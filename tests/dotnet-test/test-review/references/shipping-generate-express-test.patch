@@ -1,0 +1,17 @@
+diff --git a/test_shipping.py b/test_shipping.py
+--- a/test_shipping.py
++++ b/test_shipping.py
+@@ -9,7 +9,13 @@
+
+
+ class ShippingTests(unittest.TestCase):
++    def test_express_quote_returns_cost_and_flag(self):
++        result = quote(50, express=True)
++
++        self.assertEqual(15, result.cost)
++        self.assertTrue(result.express)
++
+     def test_standard_quote_cost_is_positive(self):
+         ordinary_subtotal = 50
+
+         result = quote(ordinary_subtotal)

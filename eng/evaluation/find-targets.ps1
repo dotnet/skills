@@ -288,7 +288,7 @@ if ("$env:GATE_PR_NUMBER" -ne "") {
     $infraCanarySkills = [ordered]@{
       "dotnet" = "csharp-refactoring"
       "dotnet-msbuild" = "build-perf-diagnostics"
-      "dotnet-test" = "writing-mstest-tests"
+      "dotnet-test" = "dotnet-test-runner"
     }
     $infraCanaryPlugins = @($infraCanarySkills.Keys)
     $entries = @($infraCanarySkills.GetEnumerator() | ForEach-Object {
@@ -298,6 +298,22 @@ if ("$env:GATE_PR_NUMBER" -ne "") {
         -plugin $plugin -contentRoot $contentRoot -selectedSkills @($skill))
       if ($skillEntries.Count -ne 1) {
         throw "Infrastructure canary '$plugin/$skill' does not resolve to exactly one skill evaluation entry."
+      }
+      if ($plugin -eq "dotnet-test") {
+        $skillEntries[0].canary_stimuli = @(
+          "Preserve the runner for a classic packages.config project",
+          "Exclude slow integration tests on VSTest MSTest",
+          "Keep MTP coverage arguments behind the separator in SDK 10 VSTest mode",
+          "Enable diagnostic logs for a native MTP project",
+          "Filter xUnit v3 tests by class on MTP",
+          "Exclude a TUnit category with treenode-filter",
+          "Use the repository unit-test entry point",
+          "SDK 10 VSTest mode bridges to an MSTest.Sdk MTP project",
+          "SDK 9 runner without bridge remains on VSTest",
+          "Negative: VSTest project cannot use MTP hot reload",
+          "Distinguish partially covered branches from covered lines",
+          "Recompute complexity instead of trusting a stale source comment"
+        )
       }
       $skillEntries
     })
@@ -492,7 +508,7 @@ $plugins = @($entries | ForEach-Object { $_.plugin } | Sort-Object -Unique)
 # the selected executor models, attaching a cross-family primary judge
 # (judge is never the same MODEL as the executor, and cross-family
 # where possible). Every trigger resolves to a
-# cross-family profile: the two DEFAULT models are the floor (every PR
+# cross-family profile: the DEFAULT models are the floor (every PR
 # gate and every scheduled day a heavier tier does not occupy), and
 # heavier profiles are opt-in via a workflow_dispatch matrix_profile,
 # a /evaluate flag on a PR, or a scheduled cadence day.
@@ -506,14 +522,14 @@ $evalBody = @("$env:EVAL_COMMENT_BODY", "$env:EVAL_REVIEW_BODY") |
 if ($evt -eq 'workflow_dispatch') {
   # Manual dispatch: an explicit profile wins; anything else (empty
   # input, a PR-gate auto-dispatch, or a whole-repo sweep) falls through
-  # to the two DEFAULT cross-family models set above.
+  # to the DEFAULT cross-family models set above.
   $mp = "$env:MATRIX_PROFILE_INPUT"
   if ($mp -and $mp -in @('default','mid','sol','full','newer','fusion','fusion-remaining','haiku-judge-trial')) {
     $matrixProfile = $mp
   }
 } elseif ($evalBody) {
   # PR gate: the DEFAULT models run on every authorized /evaluate. Flags
-  # opt into heavier coverage: --mid (cheap models), --sol (gpt-5.6-sol),
+  # opt into heavier coverage: --mid (cheap models), --sol (gpt-6.1-sol),
   # --newer (frontier), --full (the expensive super-set). --full is
   # intentionally under-advertised; warn when it is used so it stays rare.
   # Anchor each flag on token boundaries ((?:^|\s) before, (?=\s|$)
@@ -532,7 +548,7 @@ if ($evt -eq 'workflow_dispatch') {
 } elseif ($evt -in @('pull_request','pull_request_target')) {
   # Same-repo / fork PR events. The heavy evaluation only runs once a
   # maintainer authorizes it through the gate, but when it does the PR
-  # gate defaults to the two DEFAULT models (cross-family).
+  # gate defaults to the DEFAULT models (cross-family).
   $matrixProfile = 'default'
 } elseif ($evt -eq 'schedule') {
   # Deterministic weekly cadence, keyed off the exact cron string that
@@ -543,7 +559,7 @@ if ($evt -eq 'workflow_dispatch') {
   #
   #   Mon/Wed/Fri -> default  (the 2 default models; the daily floor)
   #   Tue/Sat     -> mid      (cheap models, lower-cadence signal)
-  #   Thu         -> sol      (gpt-5.6-sol alone; no defaults that day)
+  #   Thu         -> sol      (gpt-6.1-sol alone; no defaults that day)
   #   Sun         -> newer    (frontier models alone; no defaults)
   #
   # Heavy tiers (sol, newer) deliberately REPLACE the defaults on their
@@ -573,18 +589,18 @@ if ($matrixProfile -in @('fusion', 'fusion-remaining')) {
 }
 
 if ($matrixProfile -in @('default','mid','sol','full','newer','fusion')) {
-  # §10.2 model tiers. Cost-optimized cadence: the two DEFAULT models
-  # ({claude-sonnet-5, gpt-5.6-luna}) carry every PR and every scheduled day that
+  # §10.2 model tiers. Cost-optimized cadence: the DEFAULT models
+  # ({claude-sonnet-5.5, gpt-6-luna, auto = Fusion High}) carry every PR and every scheduled day that
   # no heavier tier occupies. The cheap MID models run at a lower cadence
   # for periodic signal. The SOL and frontier NEWER tiers run
   # once a week and DO NOT co-run the defaults (they replace them that
   # day). FULL is the opt-in PR super-set (defaults + mid); it is
   # expensive and deliberately under-advertised — use sparingly.
   $profileModels = @{
-    'default' = @('claude-sonnet-5', 'gpt-5.6-luna')
-    'mid'     = @('claude-haiku-4.5', 'mai-code-1.1-flash', 'gpt-5.3-codex')
-    'sol'     = @('gpt-5.6-sol')
-    'full'    = @('claude-sonnet-5', 'gpt-5.6-luna', 'claude-haiku-4.5', 'mai-code-1.1-flash', 'gpt-5.3-codex')
+    'default' = @('claude-sonnet-5.5', 'gpt-6-luna', 'auto')
+    'mid'     = @('claude-haiku-4.5', 'mai-code-2-flash', 'gpt-5.3-codex')
+    'sol'     = @('gpt-6.1-sol')
+    'full'    = @('claude-sonnet-5.5', 'gpt-6-luna', 'auto', 'claude-haiku-4.5', 'mai-code-2-flash', 'gpt-5.3-codex')
     'newer'   = @('gpt-6-astra', 'claude-opus-5.5')
     'fusion'  = @('auto')
   }
@@ -592,24 +608,32 @@ if ($matrixProfile -in @('default','mid','sol','full','newer','fusion')) {
   # a different family in every case here).
   #   - Non-GPT executor legs (Claude/MAI) are judged by gpt-6.1-terra.
   #   - GPT executor legs are judged by claude-haiku-4.5.
+  #   - auto (Fusion High) routes to GPT and Claude models, including
+  #     gpt-6.1-terra but not claude-haiku-4.5, so Haiku judges it.
   $judgeRoutes = @{
-    'auto'                    = @{ judge = 'gpt-6.1-terra' }
-    'gpt-5.6-luna'            = @{ judge = 'claude-haiku-4.5' }
+    'auto'                    = @{ judge = 'claude-haiku-4.5' }
+    'gpt-6-luna'              = @{ judge = 'claude-haiku-4.5' }
     'claude-haiku-4.5'        = @{ judge = 'gpt-6.1-terra' }
-    'mai-code-1.1-flash'      = @{ judge = 'gpt-6.1-terra' }
+    'mai-code-2-flash'        = @{ judge = 'gpt-6.1-terra' }
     'gpt-5.3-codex'           = @{ judge = 'claude-haiku-4.5' }
-    'gpt-5.6-sol'             = @{ judge = 'claude-haiku-4.5' }
+    'gpt-6.1-sol'             = @{ judge = 'claude-haiku-4.5' }
     'gpt-6-astra'             = @{ judge = 'claude-haiku-4.5' }
-    'claude-sonnet-5'         = @{ judge = 'gpt-6.1-terra' }
+    'claude-sonnet-5.5'       = @{ judge = 'gpt-6.1-terra' }
     'claude-opus-5.5'         = @{ judge = 'gpt-6.1-terra' }
   }
   $models = $profileModels[$matrixProfile]
   $expanded = @()
+  $skippedFusion = @()
   foreach ($e in $entries) {
     foreach ($m in $models) {
+      # Fusion runs only through the Vally skill lane (SDK autoTier routing).
+      if ($m -eq 'auto' -and $e.target_kind -and $e.target_kind -ne 'skill') {
+        $skippedFusion += $e.name
+        continue
+      }
       $route = $judgeRoutes[$m]
       if (-not $route) { throw "No judge route defined for model '$m'" }
-      $expanded += @{
+      $entry = @{
         name        = "$($e.name)--$m"
         plugin      = $e.plugin
         target_kind = if ($e.target_kind) { $e.target_kind } else { "skill" }
@@ -620,9 +644,16 @@ if ($matrixProfile -in @('default','mid','sol','full','newer','fusion')) {
         model       = $m
         judge       = $route.judge
       }
+      if ($e.ContainsKey("canary_stimuli")) {
+        $entry.canary_stimuli = $e.canary_stimuli
+      }
+      $expanded += $entry
     }
   }
   $entries = $expanded
+  if ($skippedFusion.Count -gt 0) {
+    Write-Host "Fusion (auto) supports the Vally skill lane only; skipped it for $($skippedFusion.Count) native agent/workflow entries: $($skippedFusion -join ', ')"
+  }
   Write-Host "Cross-family profile '$matrixProfile': expanded to $($entries.Count) entries across $($models.Count) model(s)"
 }
 

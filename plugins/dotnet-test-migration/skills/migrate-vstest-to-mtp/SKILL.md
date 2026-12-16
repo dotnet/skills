@@ -10,7 +10,9 @@ description: >
   test.runner and TestingPlatformDotnetTestSupport; translating VSTest
   filters, logger, coverage, blame, or dump arguments; replacing VSTest@3;
   and exit code 8 or zero tests. Also use for xUnit v3 MTP filters during a
-  v2-to-v3 upgrade. Do not use for framework conversion, TFM, UWP, or WinUI.
+  v2-to-v3 upgrade. Do not use for framework conversion, TFM, UWP, or WinUI,
+  or for moving .runsettings content into testconfig.json (use
+  migrate-runsettings-to-testconfig).
 license: MIT
 ---
 
@@ -72,7 +74,7 @@ available there, such as `MSBuildProjectName`.
 
 ### Step 1: Assess the solution
 
-1. Identify the test framework for each test project -- see the `platform-detection` skill for the package-to-framework mapping. Key indicators:
+1. Identify the test framework for each test project. For ambiguous signals, use `dotnet-test-runner` and its `references/platform-detection.md`. Key indicators:
    - **MSTest**: References `MSTest` or `MSTest.TestAdapter`, or uses `MSTest.Sdk` (with `<IsTestApplication>` not set to `false`). Note: `MSTest.TestFramework` alone is a library dependency, not a test project.
    - **NUnit**: References `NUnit3TestAdapter`
    - **xUnit.net**: References `xunit` and `xunit.runner.visualstudio`
@@ -407,8 +409,8 @@ Once migration is complete and verified, remove packages that are only needed fo
 
 ## Next Steps
 
-- Use `run-tests` for running tests on the new MTP platform
-- Use `mtp-hot-reload` for iterative test fixing with hot reload on MTP
+- Use `dotnet-test-runner` if the one-shot validation command or options on MTP are unclear.
+- For an explicit MTP console hot-reload request, use the same skill and its `references/mtp-hot-reload.md`.
 
 ## More Info
 

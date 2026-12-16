@@ -623,8 +623,8 @@ carries zero evidence of impact.
 
 **Reference skills are reported separately.** A skill whose frontmatter sets
 `disable-model-invocation: true` is dropped from the Copilot CLI's
-`<available_skills>` menu, so the model cannot reach it from a user prompt — a
-consumer skill or agent loads it by name. The experiment's `skilled` variant
+`<available_skills>` menu, so the model cannot reach it from a user prompt; a
+consumer skill or agent can read its bundled files. The experiment's `skilled` variant
 loads exactly one skill (`plugins/${eval.grandparent}/skills/${eval.parent}`),
 so any direct eval for one of these would run an arm the model can never invoke:
 treatment equals control by construction and the head-to-head score is judge
@@ -632,13 +632,10 @@ noise. Answer-content graders cannot create a difference between identical
 arms. That is the same defect failing check 7 exists to prevent, and adding
 such an eval would make the number worse, not better.
 
-The honest coverage for these is **dependency-level**: they are exercised
-through the evals of the skills that load them (for example `run-tests` and
-`mtp-hot-reload` load `platform-detection` and `filter-syntax`, the polyglot
-analysis skills load `test-analysis-extensions`, and `code-testing` loads
-`code-testing-extensions`), and in the plugin arm, where the whole plugin is
-loaded. Closing this properly needs harness support for declaring a dependency
-in the skilled variant, not a per-skill eval file.
+The honest coverage for these is **dependency-level**: exercise the consumer's
+outcomes when the reference is available, such as in the plugin arm, where the
+whole plugin is loaded. An isolated skill eval would need harness support for
+declaring an external dependency, not a direct eval for that dependency.
 
 **A reference skill that has a direct eval is reported too, and more loudly.**
 The same argument cuts both ways: if the skilled arm cannot reach the skill, an
@@ -648,14 +645,11 @@ is worse than no eval, because no eval is visibly zero evidence whereas a
 fabricated verdict is counted in the plugin's pass rate. Remove the direct eval
 and preserve its scenarios through reachable consumer outcomes instead.
 
-The current `dotnet-test` reference skills — `code-testing-extensions`,
-`filter-syntax`, and `test-analysis-extensions` — therefore have no direct eval.
-Their consumer coverage is documented in `plugins/dotnet-test/README.md`;
-`filter-syntax`, for example, is covered through filtered-command scenarios in
-`tests/dotnet-test/run-tests/eval.yaml`, where the consumer can load the
-reference and produce a measurable outcome. Do not add a direct eval for a
-reference-only skill until the harness supports declaring skilled-arm
-dependencies.
+Bundled Markdown references are not separate skills and do not need dependency
+staging. For example, filtered-command scenarios exercise
+`dotnet-test-runner`'s `references/filter-syntax.md`; authoring and review
+scenarios exercise their respective bundled language guides. Test the outcome
+of the owning skill instead of creating direct evals for those files.
 
 ### Dormancy guard without an anti-hijack rubric item
 

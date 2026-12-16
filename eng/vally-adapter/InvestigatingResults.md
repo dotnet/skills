@@ -23,6 +23,25 @@ package-manifest/eval source links.
 
 Every target runs in up to three variants — **baseline** (no target), **isolated** (only the target plus declared dependencies), and **plugin** (the production plugin surface). Skill evals run through Vally (`@microsoft/vally-cli`). Agent evals run through `skill-validator evaluate`, which registers `CustomAgents` directly and retains target activation, nested delegation, invoked skills, tool calls, completion, tokens, and wall time. Both adapters write one `results.json` per expected target, including an explicit invalid result when required evidence is missing.
 
+For PRs, **Delta vs main** is a separate `evaluation-status` gate for skill
+results. It subtracts the newest eligible dashboard `SkillValue` net win
+from the PR `netWin` for the same skill, executor, and judge. A drop of
+more than 15 percentage points blocks even if the existing no-skill verdict
+passes. Inspect the reported dashboard commit and lost stimulus votes before
+changing the skill. New skills, unmatched model pairs, and infrastructure
+canaries that run only a subset of stimuli are skipped. Because specs can stage
+fixtures or graders from other suites, changes anywhere under `tests/` between
+the compared revisions conservatively skip the gate. Changes to any other
+tracked file outside the evaluated skills' own directories also skip it, which
+avoids comparing results across evaluator, grader, runner, experiment, or tool
+schema changes. It also checks the trusted `github.workflow_sha` used by the
+reusable evaluation workflow against the dashboard commit, since it can differ
+from the PR head. Both baseline- and treatment-arm timeouts make results
+ineligible. Dashboard records must explicitly be timeout- and recovery-free,
+so older records without either-arm timeout or recovery metadata are skipped
+until a new clean baseline is published. A failed comparison step is a workflow
+error, not evidence of a regression.
+
 PR target discovery treats a root `plugin.json` edit as a full-plugin behavior
 change only when fields other than `version` differ. The automated version sync
 stamps generated versions into the root, Claude, and Codex manifests without
@@ -38,16 +57,20 @@ agent surface.
 Evaluation-infrastructure changes run one fixed Vally sentinel from each
 representative plugin: `dotnet/csharp-refactoring`,
 `dotnet-msbuild/build-perf-diagnostics`, and
-`dotnet-test/writing-mstest-tests`, the native-agent sentinel
+`dotnet-test/dotnet-test-runner`, the native-agent sentinel
 `dotnet-msbuild/agent.build-perf`, and the agentic-workflow sentinel
-`agentic-workflows/build-failure-analysis`. This exercises the Vally baseline,
-isolated, plugin, comparison, and adaptation path, the native custom-agent
-adapter, and the workflow-prompt SDK lane without making infrastructure
-validation depend on every unrelated eval in those plugins. Discovery fails if
-any sentinel is unavailable. Valid version-only root manifest changes do not
-run model evaluations; repository versioning and manifest checks validate
-those mechanical edits. Skill, agent, test, and semantic manifest changes
-still select their normal targeted plugin evaluation surface.
+`agentic-workflows/build-failure-analysis`. The runner sentinel uses a fixed
+list of at most 15 named stimuli from `eng/evaluation/find-targets.ps1` and
+fails if any name is missing or ambiguous. The full runner eval is unchanged
+for skill changes, scheduled runs, and manual skill evaluations. Together, the
+sentinels exercise the Vally baseline, isolated, plugin, comparison, and
+adaptation path, the native custom-agent adapter, and the workflow-prompt SDK
+lane without making infrastructure validation depend on unrelated evals in
+those plugins. Discovery fails if any sentinel is unavailable. Valid
+version-only root manifest changes do not run model evaluations; repository
+versioning and manifest checks validate those mechanical edits. Skill, agent,
+test, and semantic manifest changes still select their normal targeted plugin
+evaluation surface.
 
 The native agent parser stages `stimuli[].environment.files`, not a shared
 suite-level `environment.files` block. Declare required authentication helpers
@@ -139,8 +162,13 @@ When an evaluation has a non-pass or warning, the PR comment includes a ready-to
 
 ## Quick start
 
-The default PR evaluation profile uses `claude-sonnet-5` and `gpt-5.6-luna`.
-Sonnet is judged by `gpt-6.1-terra`; Luna is judged by `claude-haiku-4.5`.
+The default PR evaluation profile uses `claude-sonnet-5.5`, `gpt-6-luna`, and
+`auto` (Fusion High, executor `autoTier: hydrafusion`).
+Sonnet is judged by `gpt-6.1-terra`; Luna and Fusion are judged by
+`claude-haiku-4.5`. Fusion routes some calls to `gpt-6.1-terra`, so Terra is not
+an independent Fusion judge. Fusion runs only skill evals; discovery skips it
+for native agent and workflow-package targets. Fusion artifact names end in
+`--auto`.
 The `full` profile includes those defaults. Explicit profile selections still
 apply, and scheduled runs use their configured profile.
 Read the model and judge fields in each result, rather than assuming that an
@@ -235,15 +263,17 @@ startup calls can create multiple transports. Supported versions through SDK 1.0
 session creation to wait until the filesystem provider is ready. The trusted
 `eng/evaluation-tools/vally.mjs` launcher loads a version-checked startup guard.
 For those older supported versions, it shares startup per client and waits for
-readiness before creating or resuming sessions. SDK 1.0.29 fixes both races, so
-the guard accepts that version without patching its native methods. Unknown
-versions still fail explicitly until their startup behavior has been reassessed.
+readiness before creating or resuming sessions. SDK 1.0.29 fixed both races, and
+SDK 1.0.34 retains those fixes, so the guard accepts both versions without
+patching their native methods. Unknown versions still fail explicitly until their
+startup behavior has been reassessed.
 The guard does not reduce trial concurrency or suppress startup failures.
 Both evaluation and comparison commands use this launcher through `PATH`.
 When updating the SDK, reassess the guard and run
 `node --test eng/evaluation-tools/*.test.mjs` before changing the supported
-versions or removing it. On SDK 1.0.29, these tests exercise native startup and
-session ordering and verify that the guard leaves the methods unchanged.
+versions or removing it. On SDK 1.0.29 or 1.0.34, these tests exercise native
+startup and session ordering and verify that the guard leaves the methods
+unchanged.
 
 ### Investigation steps
 

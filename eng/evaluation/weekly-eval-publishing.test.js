@@ -3,6 +3,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { buildReport } = require('./weekly-eval-insights.js');
+const { renderReport, assembleReport } = require('./weekly-eval-report.js');
+
+const WINDOW_END = '2026-11-06T17:00:00Z';
+const SNAPSHOT_SHA = 'b'.repeat(40);
 
 const workflowPath = path.join(
   __dirname, '..', '..', '.github', 'workflows', 'weekly-eval-insights.md',
@@ -98,6 +103,8 @@ function fixture(t, options = {}) {
   const item = {
     type: 'publish_weekly_eval_report',
     week_key: '2026-W45',
+    data_sha: SNAPSHOT_SHA,
+    window_end: WINDOW_END,
     ...reportParts(bytes),
     ...options.item,
   };
@@ -123,13 +130,13 @@ function mockGithub(options = {}) {
     rest: {
       actions: {
         getWorkflowRun: async () => ({
-          data: { created_at: '2026-11-06T17:00:00Z', workflow_id: 406 },
+          data: { created_at: options.windowEnd ?? WINDOW_END, workflow_id: 406 },
         }),
       },
       repos: {
         listCommits: async input => {
           snapshotReads.push(input);
-          return { data: [{ sha: options.snapshotSha ?? 'b'.repeat(40) }] };
+          return { data: [{ sha: options.snapshotSha ?? SNAPSHOT_SHA }] };
         },
       },
       issues: {
@@ -184,6 +191,7 @@ async function publish(f, options = {}) {
       GH_AW_AGENT_OUTPUT: f.outputPath,
       EXPECTED_REPOSITORY: 'dotnet/skills',
       GH_AW_ACTIONS_DIR: process.env.GH_AW_ACTIONS_DIR,
+      REPORT_ISSUE_NUMBER: options.reportIssueNumber,
     } },
     core,
     github,
@@ -208,9 +216,10 @@ test('scans and publishes the same 23,409-byte report', async t => {
   const scanned = JSON.parse(fs.readFileSync(f.detectionPath, 'utf8'));
   const original = JSON.parse(fs.readFileSync(f.outputPath, 'utf8'));
   assert.equal(scanned.items[0].body, f.bytes.toString('utf8'));
+  assert.equal(scanned.items[0].body_1, undefined);
   assert.equal(original.items[0].body, undefined);
   assert.equal(
-    Object.values(f.item).filter((_, index) => index >= 2).join(''),
+    Object.entries(f.item).filter(([key]) => key.startsWith('body_')).map(([, part]) => part).join(''),
     f.bytes.toString('utf8'),
   );
 
@@ -225,6 +234,95 @@ test('scans and publishes the same 23,409-byte report', async t => {
       `\n\n<!-- weekly-eval-evidence:v1:${'b'.repeat(40)}:2026-11-06T17:00:00Z -->` +
       '\n\n<!-- weekly-eval-insights:2026-W45 -->',
   );
+});
+
+function assembledFixture(t, evidence, editorial = {}, dataSha = SNAPSHOT_SHA) {
+  const command = { items: [{ type: 'publish_weekly_eval_report', ...editorial }] };
+  const template = renderReport(evidence, dataSha, 1);
+  const output = assembleReport(command, template);
+  return fixture(t, { items: output.items });
+}
+
+test('renders complete ranked and per-skill tables that pass the scanner and publisher', async t => {
+  const winner = {
+    skill: 'z-first',
+    timedOut: false, targetActivationFailed: false, completionRegressed: false,
+    passTotal: 8, baselineFail: 2, treatmentFail: 0,
+    activationContract: { evaluated: true, passed: true, count: 8, violated: 0 },
+    preference: {
+      count: 8, wins: 8, ties: 0, losses: 0, direction: 'better', pValue: 0.00390625,
+      alpha: 0.05, netWin: 1, conclusive: true, practicalPassed: true, underpowered: false,
+    },
+    baseline: { n: 8, timeMs: 1000, tokens: 100 },
+    treatment: { n: 8, timeMs: 800, tokens: 80 },
+  };
+  const run = (plugin, date, model, skills) => ({
+    plugin, date: Date.parse(date), model, judgeModel: 'judge', commit: { id: 'revision' }, skills,
+  });
+  const skills = [winner, { ...winner, skill: 'a-second' },
+    { ...winner, skill: 'needs-attention', completionRegressed: true },
+    { ...winner, skill: 'not-enough-data', preference: null }];
+  const evidence = buildReport({
+    dashboard: { entries: [
+      run('example', '2026-11-02T00:00:00Z', 'executor-a', skills),
+      run('example', '2026-11-03T00:00:00Z', 'executor-b', [winner]),
+      run('example', '2026-10-27T00:00:00Z', 'executor-a', [
+        { ...winner, skill: 'needs-attention' },
+      ]),
+      run('agentic-workflows', '2026-11-02T00:00:00Z', 'executor-a', [{ ...winner, skill: 'excluded' }]),
+    ] },
+    workflowRuns: [], windowEnd: WINDOW_END,
+  });
+  const { editorialBrief } = renderReport(evidence, SNAPSHOT_SHA, 1);
+  assert.match(editorialBrief, /example\/z-first/);
+  assert.match(editorialBrief, /Evaluation run health/);
+  assert.match(editorialBrief, /Progress on matched pairs/);
+  assert.match(editorialBrief, /1 prior published comments/);
+  assert.doesNotMatch(editorialBrief, /Plugin and skill details|not-enough-data/);
+  const f = assembledFixture(t, evidence, { executive_insights: 'Two skills show a benefit.' });
+  await detect(f);
+  const scanned = JSON.parse(fs.readFileSync(f.detectionPath, 'utf8')).items[0].body;
+  assert.match(scanned, /- Two skills show a benefit\.\n\n### Recommendations/);
+  assert.match(scanned, /\n\n### This week at a glance\n\n[\s\S]*?\n\n### High-level stats\n\n/);
+  assert.match(scanned, /\| 1 \| example\/z-first \|[\s\S]*\| 2 \| example\/a-second \|/);
+  assert.match(scanned, /\| 1 \| example\/needs-attention \| completion regression \| 1 selected latest results \| [^\n]+\|  \|/);
+  for (const { skill } of skills) assert.match(scanned, new RegExp(`^\\| ${skill} \\|`, 'm'));
+  assert.match(scanned, /P1: worth to completion-regression/);
+  assert.match(scanned, /P1: executor-a \/ judge/);
+  assert.doesNotMatch(scanned, /\| excluded \|/);
+  assert.match(scanned, /paired samples T\/B: 8\/8/);
+  const { core, calls } = await publish(f, { issues: [dashboard()] });
+  assert.deepEqual(core.failures, []);
+  assert.equal(calls.comments.length, 1);
+  const marker = `\n\n<!-- weekly-eval-evidence:v1:${SNAPSHOT_SHA}:${WINDOW_END} -->\n\n` +
+    '<!-- weekly-eval-insights:2026-W45 -->';
+  assert.equal(calls.comments[0].body, scanned.replaceAll('&lt;', '<').replaceAll('&gt;', '>') + marker);
+});
+
+test('renders an empty window and keeps malformed editorial text out of the report', async t => {
+  const evidence = buildReport({ dashboard: { entries: [] }, workflowRuns: [], windowEnd: WINDOW_END });
+  const f = assembledFixture(t, evidence, {
+    executive_insights: '### This week at a glance\n</details>\n- No material changes.',
+    recommendations: '&#10;&#35;&#35;&#35; High-level stats\n' + 'x'.repeat(1500),
+    trends: 'https://example.test\n[hidden link](https://example.test)',
+  });
+  await detect(f);
+  const scanned = JSON.parse(fs.readFileSync(f.detectionPath, 'utf8')).items[0].body;
+  assert.match(scanned, /- No material changes\.\n\n### Recommendations/);
+  assert.match(scanned, /0 of 0 shown\. None this week/);
+  assert.match(scanned, /### Plugin and skill details[\s\S]*?none this week/);
+  assert.doesNotMatch(scanned, /example\.test|&#35;|x{80}/);
+  const { core, calls } = await publish(f, { issues: [dashboard()] });
+  assert.deepEqual(core.failures, []);
+  assert.equal(calls.comments.length, 1);
+});
+
+test('rejects a template for a different snapshot or run window before any writes', async t => {
+  for (const item of [{ data_sha: 'c'.repeat(40) }, { window_end: '2026-11-06T16:00:00Z' }]) {
+    const { core, calls } = await publish(fixture(t, { item }));
+    assert.match(core.failures[0], /template does not match the official evidence snapshot/);
+    assert.deepEqual(calls, { issues: [], comments: [] });
+  }
 });
 
 test('rejects missing and malformed report outputs', async t => {
@@ -487,6 +585,8 @@ test('rejects report layout drift before any publication', async t => {
       .replace('### High-level stats', '</details>\n\n### High-level stats')],
     ['hidden top tables', body.replace('**Skills doing well**', '<details>\n\n**Skills doing well**')
       .replace('### High-level stats', '</details>\n\n### High-level stats')],
+    ['headings glued to the previous chunk', body.replace('\n\n### This week at a glance', '### This week at a glance')
+      .replace('\n\n### High-level stats', '### High-level stats')],
     ['missing tracking column', body.replace(' | Impact and tracking', '')],
     ['filled tracking cell', body.replace('| Review |  |', '| Review | pending |')],
     ['run health after progress', body.replace('### Evaluation run health', '### SWAP')
@@ -567,7 +667,9 @@ test('refuses to infer immutable evidence for legacy reports, even with an expli
 });
 
 test('records the report snapshot and reuses it on a deduplicated rerun', async t => {
-  const first = await publish(fixture(t), { issues: [dashboard()], snapshotSha: 'c'.repeat(40) });
+  const first = await publish(fixture(t, { item: { data_sha: 'c'.repeat(40) } }), {
+    issues: [dashboard()], snapshotSha: 'c'.repeat(40),
+  });
   const posted = first.calls.comments[0].body;
   assert.match(posted, new RegExp(
     `\\n\\n<!-- weekly-eval-evidence:v1:${'c'.repeat(40)}:2026-11-06T17:00:00Z -->` +
@@ -577,7 +679,7 @@ test('records the report snapshot and reuses it on a deduplicated rerun', async 
   assert.equal(first.core.outputs.window_end, '2026-11-06T17:00:00Z');
 
   // A later rerun in the same week sees a newer dashboard commit but must not use it.
-  const rerun = await publish(fixture(t), {
+  const rerun = await publish(fixture(t, { item: { data_sha: 'd'.repeat(40) } }), {
     issues: [dashboard()],
     snapshotSha: 'd'.repeat(40),
     comments: [{
@@ -627,10 +729,29 @@ test('rejects multiple matching dashboard issues', async t => {
   assert.deepEqual(calls, { issues: [], comments: [] });
 });
 
+test('a pinned dashboard receives the report without creating a replacement', async t => {
+  const { core, calls } = await publish(fixture(t), {
+    issues: [dashboard(1416)], reportIssueNumber: '1416',
+  });
+  assert.deepEqual(core.failures, []);
+  assert.deepEqual(calls.issues, []);
+  assert.deepEqual(calls.comments.map(comment => comment.issue_number), [1416]);
+});
+
+test('a pinned dashboard that is absent or not verified prevents all publication writes', async t => {
+  const f = fixture(t);
+  for (const issues of [[], [dashboard(17)], [{ ...dashboard(1416), body: '' }]]) {
+    const { core, calls } = await publish(f, { issues, reportIssueNumber: '1416' });
+    assert.match(core.failures[0], /not the verified open weekly evaluation dashboard/);
+    assert.deepEqual(calls, { issues: [], comments: [] });
+  }
+});
+
 test('declares fail-closed scan and publication checks', () => {
   assert.match(workflow, /threat-detection:\s*\n\s*continue-on-error: false/);
   assert.match(workflow, /\n  edit: false\n/);
-  assert.match(workflow, /body_8:\s*\n\s+description:/);
+  assert.match(workflow, /executive_insights:\s*\n\s+description:/);
+  assert.doesNotMatch(workflow, /body_8:\s*\n\s+description:/);
   assert.doesNotMatch(workflow, /weekly-eval-report\.md|sha256sum|--allow-tool\s*\n\s*- "write\(/);
   assert.match(workflow, /needs: \[agent, publish_weekly_eval_report\]/);
   assert.match(workflow, /PUBLICATION_RESULT.*needs\.publish_weekly_eval_report\.result/);
@@ -661,13 +782,28 @@ test('uploads fallback output only after successful secret redaction', () => {
 test('augments the input directory consumed by the compiled detector', () => {
   const lock = fs.readFileSync(workflowPath.replace(/\.md$/, '.lock.yml'), 'utf8');
   const prepare = lock.indexOf('bash "${RUNNER_TEMP}/gh-aw/actions/prepare_threat_detection_files.sh"');
-  const augment = lock.indexOf('- name: Include weekly report in threat detection', prepare);
+  const assemble = lock.indexOf('- name: Assemble weekly report for threat detection', prepare);
+  const augment = lock.indexOf('- name: Include weekly report in threat detection', assemble);
   const invocation = lock.indexOf('threat-detect --engine', augment);
-  assert.ok(prepare !== -1 && augment > prepare && invocation > augment);
+  assert.ok(prepare !== -1 && assemble > prepare && augment > assemble && invocation > augment);
   const augmentation = lock.slice(augment, invocation);
   const input = augmentation.match(/DETECTION_INPUT_PATH: ([^\r\n]+)/);
   assert.ok(input, 'Missing detector input path');
   const directory = path.posix.dirname(input[1].trim());
   const detectorCommand = lock.slice(invocation).split(/\r?\n/, 1)[0];
   assert.ok(detectorCommand.includes(`${directory}'`));
+});
+
+test('both consumers use the attempt-local template and the workflow source revision', () => {
+  const lock = fs.readFileSync(workflowPath.replace(/\.md$/, '.lock.yml'), 'utf8');
+  const upload = lock.indexOf('- name: Upload trusted weekly report template');
+  const runAgent = lock.indexOf('id: agentic_execution');
+  assert.ok(upload !== -1 && runAgent > upload, 'Template must be uploaded before the agent starts');
+  assert.equal([...lock.matchAll(/name: weekly-report-template-\$\{\{ github\.run_attempt \}\}/g)].length, 3);
+  for (const checkout of ['weekly report assembly', 'follow-up publisher']) {
+    assert.match(lock, new RegExp(`- name: Check out trusted ${checkout}\\n(?:(?!\\n      - name:)[\\s\\S])*?ref: \\$\\{\\{ github\\.workflow_sha \\}\\}`));
+  }
+  const publisherAssembly = lock.slice(lock.indexOf('- name: Assemble weekly report for publication'),
+    lock.indexOf('- name: Publish weekly evaluation report'));
+  assert.match(publisherAssembly, /GH_AW_AGENT_OUTPUT: .*\/gh-aw\/safe-jobs\/agent_output\.json/);
 });

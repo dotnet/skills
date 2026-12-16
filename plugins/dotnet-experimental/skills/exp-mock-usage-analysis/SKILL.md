@@ -17,8 +17,8 @@ Trace each mock setup through the production code's execution path to determine 
 
 ## When Not to Use
 
-- User wants to write new mocks or tests (general testing guidance)
-- User wants to detect non-mock test anti-patterns (use `test-anti-patterns`)
+- User wants to write new mocks or tests (use `test-authoring`)
+- User wants to detect non-mock test anti-patterns (use `test-review`)
 - User wants to migrate between mock frameworks (out of scope)
 
 ## Inputs

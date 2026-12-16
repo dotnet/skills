@@ -54,6 +54,7 @@ Classify the user's request and route to the appropriate skill or agent:
 | "Convert xUnit to MSTest" / "switch from xUnit to MSTest" / "port xUnit tests to MSTest" (xUnit v2 or v3 detected) | `migrate-xunit-to-mstest` skill |
 | "Convert NUnit to MSTest" / "switch from NUnit to MSTest" / "port NUnit tests to MSTest" (NUnit 3 or 4 detected) | `migrate-nunit-to-mstest` skill |
 | "Migrate to MTP" / "switch from VSTest" / "modern test runner" | `migrate-vstest-to-mtp` skill |
+| "Convert .runsettings to testconfig.json" / runsettings ignored after the MTP switch (project already on MTP) | `migrate-runsettings-to-testconfig` skill |
 | "Make code testable" / "remove static dependencies" | Hand off to the `test-engineer` agent |
 | "Migrate my tests" (no specifics) | Run detection, then recommend and confirm the migration path |
 
@@ -63,7 +64,10 @@ When the user's intent is ambiguous or they ask broadly to "migrate" or "upgrade
 
 ### Step 1: Detect Framework and Version
 
-Use the `platform-detection` reference skill logic to identify the test framework and current version:
+Use `dotnet-test-runner` in identification-only mode when available. Follow
+its `references/platform-detection.md` for ambiguous framework or platform
+signals; do not run tests just to classify the project. Identify the framework
+and current version:
 
 1. Read `.csproj` files, `Directory.Build.props`, `Directory.Packages.props`, and `global.json`
 2. Identify the framework from package references:
@@ -80,7 +84,8 @@ Use the `platform-detection` reference skill logic to identify the test framewor
 
 ### Step 2: Detect Platform
 
-Determine if the project uses VSTest or MTP, following the SDK-version-dependent logic in the `platform-detection` skill.
+Determine whether the project uses VSTest or MTP. Use the same platform
+reference for SDK-version-dependent precedence, if available.
 
 ### Step 3: Present Findings and Recommend
 
@@ -115,6 +120,7 @@ Some migrations must happen in sequence:
 | NUnit 3 or 4 | MSTest v4 | `migrate-nunit-to-mstest` (single step; preserves current test platform — VSTest stays VSTest, MTP stays MTP) |
 | NUnit 3 or 4 | MSTest v4 + MTP | `migrate-nunit-to-mstest` → `migrate-vstest-to-mtp` (only if the project was on VSTest before; validate between) |
 | Any framework | MTP only | `migrate-vstest-to-mtp` (single step) |
+| Any framework on VSTest with `.runsettings` | MTP + testconfig.json | `migrate-vstest-to-mtp` → `migrate-runsettings-to-testconfig` (testconfig.json is ignored under VSTest) |
 
 **Always validate between migration steps.** Each step should leave the project in a buildable, test-passing state. Commit only when the user explicitly requests commits; validation does not authorize staging, committing, or pushing.
 

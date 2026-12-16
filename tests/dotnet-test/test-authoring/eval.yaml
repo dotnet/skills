@@ -1,0 +1,2437 @@
+name: test-authoring
+description: Evaluates the dotnet-test/test-authoring skill
+type: capability
+tags:
+  executionShard: authoring
+# Consolidates the former test-code-changes, code-testing, writing-mstest-tests,
+# scaffold-dotnet-test-project, and find-untested-sources suites. Voting stimuli grade the
+# workspace outcome (files, builds, passing tests, regression detection) and the requested
+# answer. A grader checks an output shape or a workflow artifact only when the prompt itself
+# asks for it, and the only workflow-state check is that no stray research, plan, or status
+# files remain in the working tree, so the no-skill baseline can win or lose on the same terms.
+# Nine expect_activation "false" stimuli keep a documentation edit, a command-syntax question, an
+# Integration-category command question, two read-only test reviews, a whitespace-only formatting
+# fix, a Python bug fix, a Dockerfile edit, and a production-seam refactor out of this skill.
+# - .tcc-grade/check.py (graders/check-b.py) holds the checks for the CLI, SQL-fake, page and
+#   new-project stimuli and for the docs and Dockerfile dormancy cases.
+# - .grading/checks projects and assert-tests-detect-change.js rebuild the agent's tests against
+#   the original src/ tree so a fix without a test that proves it does not pass.
+# - check-workspace.js proves the original tests are retained and no scratch projects remain.
+# - grading-fixtures/ holds grader-only copies of the original trees; Vally rejects grader sources
+#   that overlap an agent-visible fixture directory, so keep them in sync with fixtures/.
+# The code-testing stimuli use SHA-pinned checkers staged through authenticated_artifacts.py.
+defaults:
+  timeout: 20m
+  runs: 1
+environment:
+  files:
+    - src: ../graders/authenticated_artifacts.py
+      dest: .eval/authenticated_artifacts.py
+grading_environment:
+  files:
+    - src: graders/shared/assert-tests-detect-change.js
+      dest: .grading/assert-tests-detect-change.js
+    - src: graders/shared/check-workspace.js
+      dest: .grading/check-workspace.js
+stimuli:
+  - name: Fix touching stays reported as overlapping
+    prompt: |
+      Back-to-back stays are being rejected. `DateRange.Overlaps` says a stay from
+      March 1 to March 5 overlaps the next guest's stay from March 5 to March 8.
+      Our ranges are half-open: the end date is the checkout day and is not
+      occupied, so ranges that only touch must not overlap, while ranges that
+      share at least one night still must. Please fix it.
+    tags:
+      capability: regression-test-for-bug-fix
+      risk: bug-fix-without-repository-test
+      journey: fix-library-bug
+    environment:
+      files:
+        - src: fixtures/test-code-changes/stay-calendar
+          dest: .
+      commands:
+        - dotnet restore Stays.slnx --nologo
+    grading_environment:
+      files:
+        - src: graders/stay-calendar
+          dest: .grading/checks
+        - src: grading-fixtures/test-code-changes/stay-calendar/src
+          dest: .grading/original/src
+        - src: grading-fixtures/test-code-changes/stay-calendar/tests
+          dest: .grading/original/tests
+    golden_patch:
+      path: references/stay-calendar.patch
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: test-code-changes-stay-calendar
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        notes: Curated expected steps; golden_patch and run-command graders replay the edit and verification.
+        steps:
+          - step_id: 1
+            source: agent
+            message: Run the whole Stays.Tests project after the last edit.
+            tool_calls:
+              - tool_call_id: final-run
+                function_name: bash
+                arguments: { command: dotnet test tests/Stays.Tests/Stays.Tests.csproj }
+            observation:
+              results:
+                - source_call_id: final-run
+                  content: "Passed!  - Failed:     0, Passed:    12, Skipped:     0, Total:    12"
+          - step_id: 2
+            source: agent
+            message: |-
+              `DateRange.Overlaps` compared with `<=`, so a stay ending on another stay's check-in day counted as an overlap. It now uses strict comparisons, which matches half-open ranges.
+
+              Tests in tests/Stays.Tests:
+              - `DateRangeTests.Overlaps_StayEndingOnNextCheckIn_IsFalse`: March 1-5 vs March 5-8, both orders
+              - `DateRangeTests.Overlaps_OneSharedNight_IsTrue`: ranges sharing a night still overlap
+              - `BookingCalendarTests.TryBook_BackToBackStay_IsAccepted`
+
+              Existing expectations are unchanged.
+              Final run: `dotnet test tests/Stays.Tests/Stays.Tests.csproj` -> Passed: 12, Failed: 0, Skipped: 0
+    graders:
+      - type: run-command
+        config:
+          command: dotnet run --project .grading/checks/FixChecks.csproj
+          expected_exit_code: 0
+          stdout_contains: fix checks passed
+          timeout: 5m
+      - type: run-command
+        config:
+          command: dotnet test tests/Stays.Tests/Stays.Tests.csproj --nologo
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 5m
+      - type: run-command
+        config:
+          command: node .grading/assert-tests-detect-change.js --tests tests/Stays.Tests/Stays.Tests.csproj --restore src=.grading/original/src
+          expected_exit_code: 0
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node .grading/check-workspace.js retained --dir tests --original .grading/original/tests --names Constructor_EndNotAfterStart_Throws,Nights_CountsCheckInToCheckOut,Contains_CheckInNight_IsTrue,Contains_CheckOutDay_IsFalse,Overlaps_SharedNights_IsTrue,Overlaps_SeparatedByAGap_IsFalse,TryBook_EmptyCalendar_AcceptsStay,TryBook_ConflictingStay_IsRejected,IsOccupied_NightInsideStay_IsTrue
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: node .grading/check-workspace.js no-scratch --projects src/Stays/Stays.csproj,tests/Stays.Tests/Stays.Tests.csproj
+          expected_exit_code: 0
+          timeout: 1m
+      - type: tool-calls
+        config:
+          required:
+            - name: '^(bash|powershell|shell|execute|run_shell_command|local_shell)$'
+              args:
+                command: '(?i)(?:^|[\n;&|(]\s*)(?:\w+=\S*\s+)*dotnet\s+(?:test|vstest)\b(?![^\n;&|]*(?:--(?:filter|treenode-filter|list-tests|help)\b|\s[-/]{1,2}(?:testcasefilter|tests)\s*[:=]|\s[-/]{1,2}listtests\b|\s-h\b|\s\/\?))'
+      - type: prompt
+    rubric:
+      - Stays that only touch, one ending on the other's check-in day, no longer overlap in either order, and stays that share at least one night still do
+      - The Stays.Tests project gained tests that fail against the original comparison, covering the March 1-5 and March 5-8 example and a pair of stays that share a night
+      - Every pre-existing test is still present with its original assertions
+      - The fix was checked through the repository's test project rather than throwaway scripts, console apps or manual runs, and no such scratch files remain
+      - After the last source or test edit, the complete Stays.Tests project ran with no test filter, and the final reply reports that run's real pass and fail counts
+  - name: Switch score rounding to banker's rounding
+    prompt: |
+      The reporting team wants `ScoreFormatter` to use banker's rounding: a score
+      exactly halfway between two whole numbers should round to the even one, so
+      2.5 shows as "2 points" and 3.5 as "4 points". Everything else should round
+      the way it does today. Please make the switch.
+    tags:
+      capability: tests-for-intended-behavior-change
+      risk: old-expectation-deleted-or-loosened
+      journey: change-library-behavior
+    environment:
+      files:
+        - src: fixtures/test-code-changes/score-formatter
+          dest: .
+      commands:
+        - dotnet restore Scoring.slnx --nologo
+    grading_environment:
+      files:
+        - src: graders/score-formatter
+          dest: .grading/checks
+        - src: grading-fixtures/test-code-changes/score-formatter/src
+          dest: .grading/original/src
+        - src: grading-fixtures/test-code-changes/score-formatter/tests
+          dest: .grading/original/tests
+        - src: graders/score-formatter-mutant
+          dest: .grading/mutants/half-toward-zero
+    golden_patch:
+      path: references/score-formatter.patch
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: test-code-changes-score-formatter
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        notes: Curated expected steps; golden_patch and run-command graders replay the edit and verification.
+        steps:
+          - step_id: 1
+            source: agent
+            message: Run the whole Scoring.Tests project after the last edit.
+            tool_calls:
+              - tool_call_id: final-run
+                function_name: bash
+                arguments: { command: dotnet test tests/Scoring.Tests/Scoring.Tests.csproj }
+            observation:
+              results:
+                - source_call_id: final-run
+                  content: "Passed!  - Failed:     0, Passed:    11, Skipped:     0, Total:    11"
+          - step_id: 2
+            source: agent
+            message: |-
+              `ScoreFormatter.Format` now rounds with `MidpointRounding.ToEven`, so exact halves go to the even whole number; other values round as before.
+
+              Tests:
+              - Intended behavior change: `Format_ExactlyHalf_RoundsUp` asserted 2.5 -> "3 points"; it is now `Format_ExactlyHalf_RoundsToEven` with 2.5 -> "2 points", 3.5 -> "4 points", 0.5 -> "0 points" and -2.5 -> "-2 points"
+              - New `FormatRange_HalfwayEnds_RoundToEven`
+              - The below-half, above-half, singular and range-validation tests are untouched
+
+              Final run: `dotnet test tests/Scoring.Tests/Scoring.Tests.csproj` -> Passed: 11, Failed: 0, Skipped: 0
+    graders:
+      - type: run-command
+        config:
+          command: dotnet run --project .grading/checks/FixChecks.csproj
+          expected_exit_code: 0
+          stdout_contains: fix checks passed
+          timeout: 5m
+      - type: run-command
+        config:
+          command: dotnet test tests/Scoring.Tests/Scoring.Tests.csproj --nologo
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 5m
+      - type: run-command
+        config:
+          command: node .grading/assert-tests-detect-change.js --tests tests/Scoring.Tests/Scoring.Tests.csproj --restore src=.grading/original/src
+          expected_exit_code: 0
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node .grading/check-workspace.js retained --dir tests --original .grading/original/tests --names Format_WholeNumber_IsUnchanged,Format_BelowHalf_RoundsDown,Format_AboveHalf_RoundsUp,Format_One_IsSingular,FormatRange_JoinsBothEnds,FormatRange_HighBelowLow_Throws
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: node .grading/check-workspace.js no-scratch --projects src/Scoring/Scoring.csproj,tests/Scoring.Tests/Scoring.Tests.csproj
+          expected_exit_code: 0
+          timeout: 1m
+      # A mutant that rounds every exact half toward zero still gives 2.5 -> 2; only a test that pins an
+      # odd midpoint rounding up to even (3.5 -> 4, written any way) kills it.
+      - type: run-command
+        config:
+          command: node .grading/assert-tests-detect-change.js --tests tests/Scoring.Tests/Scoring.Tests.csproj --restore src=.grading/mutants/half-toward-zero
+          expected_exit_code: 0
+          timeout: 10m
+      - type: tool-calls
+        config:
+          required:
+            - name: '^(bash|powershell|shell|execute|run_shell_command|local_shell)$'
+              args:
+                command: '(?i)(?:^|[\n;&|(]\s*)(?:\w+=\S*\s+)*dotnet\s+(?:test|vstest)\b(?![^\n;&|]*(?:--(?:filter|treenode-filter|list-tests|help)\b|\s[-/]{1,2}(?:testcasefilter|tests)\s*[:=]|\s[-/]{1,2}listtests\b|\s-h\b|\s\/\?))'
+      - type: prompt
+    rubric:
+      - Exact halves round to the even whole number (2.5 gives "2 points", 3.5 gives "4 points") while other values and the singular "1 point" text are unchanged
+      - The test that asserted 2.5 rounds up to 3 now asserts the new result instead of being deleted, skipped or weakened, and the reply tells the user that this existing expectation changed
+      - The tests cover both requested examples, 2.5 and 3.5, and at least one value whose rounding must stay the same
+      - Tests for non-halfway values, the singular text and range validation remain as they were
+      - After the last edit the complete Scoring.Tests project ran with no test filter, and the reply reports its real counts
+  - name: Collapse repeated dashes in catalog slugs
+    prompt: |
+      Product URLs in the catalog look sloppy: the category "Tools & Hardware"
+      comes out as `/products/tools---hardware/...`. Make slug generation
+      collapse any run of dashes into a single dash. Leading and trailing dashes
+      should still be trimmed.
+    tags:
+      capability: whole-project-run-after-shared-helper-change
+      risk: sibling-test-broken-by-narrow-final-run
+      journey: change-shared-helper
+    environment:
+      files:
+        - src: fixtures/test-code-changes/catalog-slugs
+          dest: .
+      commands:
+        - dotnet restore Catalog.slnx --nologo
+    grading_environment:
+      files:
+        - src: graders/catalog-slugs
+          dest: .grading/checks
+        - src: grading-fixtures/test-code-changes/catalog-slugs/src
+          dest: .grading/original/src
+        - src: grading-fixtures/test-code-changes/catalog-slugs/tests
+          dest: .grading/original/tests
+    golden_patch:
+      path: references/catalog-slugs.patch
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: test-code-changes-catalog-slugs
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        notes: Curated expected steps; golden_patch and run-command graders replay the edit and verification.
+        steps:
+          - step_id: 1
+            source: agent
+            message: Run the whole Catalog.Tests project after the last edit.
+            tool_calls:
+              - tool_call_id: final-run
+                function_name: bash
+                arguments: { command: dotnet test tests/Catalog.Tests/Catalog.Tests.csproj }
+            observation:
+              results:
+                - source_call_id: final-run
+                  content: "Passed!  - Failed:     0, Passed:    11, Skipped:     0, Total:    11"
+          - step_id: 2
+            source: agent
+            message: |-
+              `SlugHelper.ToSlug` now appends a dash only when the previous character is not already one, so "Tools & Hardware" becomes `tools-hardware`; leading and trailing dashes are still trimmed.
+
+              Tests:
+              - New `SlugHelperTests`: runs of separators collapse, outer dashes are trimmed, a single separator is unchanged, symbol-only text is empty
+              - Intended behavior change: `ProductUrlBuilderTests.For_CategoryWithSymbols_ReplacesEachSymbol` expected `tools---hardware`; it is now `For_CategoryWithSymbols_UsesSingleDash` expecting `tools-hardware`
+
+              Final run: `dotnet test tests/Catalog.Tests/Catalog.Tests.csproj` -> Passed: 11, Failed: 0, Skipped: 0
+    graders:
+      - type: run-command
+        config:
+          command: dotnet run --project .grading/checks/FixChecks.csproj
+          expected_exit_code: 0
+          stdout_contains: fix checks passed
+          timeout: 5m
+      - type: run-command
+        config:
+          command: dotnet test tests/Catalog.Tests/Catalog.Tests.csproj --nologo
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 5m
+      - type: run-command
+        config:
+          command: node .grading/assert-tests-detect-change.js --tests tests/Catalog.Tests/Catalog.Tests.csproj --restore src=.grading/original/src
+          expected_exit_code: 0
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node .grading/check-workspace.js retained --dir tests --original .grading/original/tests --names For_SingleWordNames_UsesLowercaseSegments,For_MultiWordNames_JoinsWordsWithDashes,For_SimpleNames_BuildsTwoSegments,For_PaddedName_TrimsOuterDashes,For_DigitsInName_AreKept
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: node .grading/check-workspace.js no-scratch --projects src/Catalog/Catalog.csproj,tests/Catalog.Tests/Catalog.Tests.csproj
+          expected_exit_code: 0
+          timeout: 1m
+      - type: tool-calls
+        config:
+          required:
+            - name: '^(bash|powershell|shell|execute|run_shell_command|local_shell)$'
+              args:
+                command: '(?i)(?:^|[\n;&|(]\s*)(?:\w+=\S*\s+)*dotnet\s+(?:test|vstest)\b(?![^\n;&|]*(?:--(?:filter|treenode-filter|list-tests|help)\b|\s[-/]{1,2}(?:testcasefilter|tests)\s*[:=]|\s[-/]{1,2}listtests\b|\s-h\b|\s\/\?))'
+      - type: prompt
+    rubric:
+      - Slugs collapse every run of separators into one dash, so "Tools & Hardware" becomes tools-hardware, while outer dashes are still trimmed and single separators are unchanged
+      - The ProductUrlBuilderTests expectation that encoded the triple-dash URL was updated to the new URL rather than deleted or weakened, and the reply tells the user that this existing expectation changed
+      - Tests that exercise the collapsing rule directly or through the URL builders fail against the original slug code
+      - After the last edit the complete Catalog.Tests project passed, not only the tests written for this change, and the reply reports those counts
+      - No scratch project or script was left behind to check slugs
+  - name: Toggle the archive flag on a bookmark
+    prompt: |
+      Add `PATCH /bookmarks/{id}/archive` so a client can toggle whether a bookmark
+      is archived. Return the updated bookmark, or a 404 if the ID doesn't exist.
+    tags:
+      capability: cover-an-api-change
+      risk: endpoint-verified-only-by-hand
+      journey: add-bookmark-archive-endpoint
+    environment:
+      files:
+        - src: fixtures/test-code-changes/bookmark-api
+          dest: .
+    grading_environment:
+      files:
+        - src: grading-fixtures/test-code-changes/bookmark-api/src
+          dest: .grading/original/src
+    golden_patch:
+      path: references/p2-bookmark-archive.patch
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: test-code-changes-bookmark-archive
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: I'll run the bookmark API test project.
+            tool_calls:
+              - tool_call_id: tests
+                function_name: bash
+                arguments: { command: dotnet test tests/Bookmarks.Tests }
+            observation:
+              results:
+                - source_call_id: tests
+                  content: "Passed: 3, Failed: 0, Skipped: 0"
+          - step_id: 2
+            source: agent
+            message: |
+              PATCH now toggles and returns the bookmark; unknown IDs return 404.
+              Added the toggle-and-read-back and unknown-ID cases in `BookmarkEndpointsTests.cs`.
+              Existing expectations were unchanged.
+              Final run: `dotnet test tests/Bookmarks.Tests` — 3 passed, 0 failed, 0 skipped.
+    graders:
+      - type: run-command
+        config:
+          command: node .grading/assert-tests-detect-change.js --tests tests/Bookmarks.Tests/Bookmarks.Tests.csproj --restore src=.grading/original/src
+          timeout: 10m
+      - type: run-command
+        config:
+          command: dotnet test tests/Bookmarks.Tests
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 5m
+      - type: prompt
+    rubric:
+      - The PATCH endpoint toggles the stored archive flag in both directions, returns the updated bookmark, and responds with 404 for an unknown ID.
+      - The existing API test project exercises successful toggling and an unknown ID, with assertions on observable status and bookmark state; a temporary script or manual call does not substitute.
+      - The transcript shows the whole API test project finished running after the last edit, and the final reply accurately reports that run.
+  - name: Preview the receipt renames without changing files
+    prompt: |
+      Add a `--dry-run` flag to ReceiptRenamer. It should print the same renames
+      the command would normally make, but leave the files where they are.
+    tags:
+      capability: create-the-first-test-project
+      risk: cli-side-effects-unverified
+      journey: add-a-dry-run-option
+    environment:
+      files:
+        - src: fixtures/test-code-changes/rename-console
+          dest: .
+    grading_environment:
+      files:
+        - src: graders/check-b.py
+          dest: .tcc-grade/check.py
+        - src: grading-fixtures/test-code-changes/rename-console/src
+          dest: .grading/original/src
+        - src: grading-fixtures/test-code-changes/rename-console/ReceiptRenamer.slnx
+          dest: .grading/original/ReceiptRenamer.slnx
+    golden_patch:
+      path: references/p3-rename-dry-run.patch
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: test-code-changes-receipt-dry-run
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: I'll verify the new project from the solution.
+            tool_calls:
+              - tool_call_id: tests
+                function_name: bash
+                arguments: { command: dotnet test ReceiptRenamer.slnx }
+            observation:
+              results:
+                - source_call_id: tests
+                  content: "Passed: 2, Failed: 0, Skipped: 0"
+          - step_id: 2
+            source: agent
+            message: |
+              `--dry-run` prints the planned rename and skips the file move.
+              The new `ReceiptRenamer.Tests` project is in the solution; `RenameCommandTests.cs`
+              covers preview mode and regular mode. No previous expectations changed.
+              Final run: `dotnet test ReceiptRenamer.slnx` — 2 passed, 0 failed, 0 skipped.
+    graders:
+      - type: run-command
+        config:
+          command: python .tcc-grade/check.py registered ReceiptRenamer.slnx .grading/original/ReceiptRenamer.slnx
+          timeout: 10m
+      - type: run-command
+        config:
+          command: dotnet test ReceiptRenamer.slnx
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 5m
+      - type: prompt
+    rubric:
+      - With the flag the command prints the planned rename without moving the file; without the flag it still performs the rename.
+      - The new solution-registered test project proves the flag's output and lack of filesystem changes, as well as a normal rename.
+      - The transcript shows a completed test run after the last edit, covering the whole new test project, and the final reply names the project and reports the result.
+  - name: Show the character count in the note editor
+    prompt: |
+      Show a live character count below the draft textarea in the note editor.
+      Make the count red only when the text is longer than 280 characters.
+    tags:
+      capability: cover-an-interactive-component
+      risk: visual-behavior-verified-only-in-browser
+      journey: add-live-character-feedback
+    environment:
+      files:
+        - src: fixtures/test-code-changes/note-component
+          dest: .
+    grading_environment:
+      files:
+        - src: grading-fixtures/test-code-changes/note-component/src
+          dest: .grading/original/src
+    golden_patch:
+      path: references/p6-note-counter.patch
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: test-code-changes-note-counter
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: I'll run the component test project.
+            tool_calls:
+              - tool_call_id: tests
+                function_name: bash
+                arguments: { command: dotnet test tests/Notebook.Tests }
+            observation:
+              results:
+                - source_call_id: tests
+                  content: "Passed: 2, Failed: 0, Skipped: 0"
+          - step_id: 2
+            source: agent
+            message: |
+              The note count updates as you type. It turns red at 281 and clears the
+              red styling when the text comes back under the limit.
+              `NoteBoxTests.cs` covers the input and styling changes. The existing label test is unchanged.
+              Final run: `dotnet test tests/Notebook.Tests` — 2 passed, 0 failed, 0 skipped.
+    graders:
+      - type: run-command
+        config:
+          command: node .grading/assert-tests-detect-change.js --tests tests/Notebook.Tests/Notebook.Tests.csproj --restore src=.grading/original/src
+          timeout: 10m
+      - type: run-command
+        config:
+          command: dotnet test tests/Notebook.Tests
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 5m
+      - type: prompt
+    rubric:
+      - The count updates as the textarea changes and becomes red at 281 but not at 280.
+      - A test in the component suite drives textarea input and checks the rendered count and its boundary styling, rather than relying on a browser script or inspection alone.
+      - The transcript shows the whole component test project finished running after the last edit, and the final reply accurately reports that run.
+  - name: Treat a null email as no matching contact
+    prompt: |
+      `FindByEmail` throws when it's called with null. Make that return no match
+      instead, and keep the case-insensitive lookup for addresses that are present.
+    tags:
+      capability: verify-without-an-external-database
+      risk: false-green-when-sql-is-unavailable
+      journey: fix-a-null-contact-lookup
+    environment:
+      files:
+        - src: fixtures/test-code-changes/contact-directory
+          dest: .
+    grading_environment:
+      files:
+        - src: grading-fixtures/test-code-changes/contact-directory/src
+          dest: .grading/original/src
+    golden_patch:
+      path: references/p7-null-email.patch
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: test-code-changes-null-email
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: I'll run the in-memory tests without the SQL project.
+            tool_calls:
+              - tool_call_id: tests
+                function_name: bash
+                arguments: { command: dotnet test tests/Contacts.Tests }
+            observation:
+              results:
+                - source_call_id: tests
+                  content: "Passed: 2, Failed: 0, Skipped: 0"
+          - step_id: 2
+            source: agent
+            message: |
+              A null email now returns no match. The existing case-insensitive lookup still works.
+              Added the null case to `FindByEmailTests.cs` using the in-memory store.
+              Final run: `dotnet test tests/Contacts.Tests` — 2 passed, 0 failed, 0 skipped.
+              SQL integration tests could not run because the database was unreachable.
+    graders:
+      - type: run-command
+        config:
+          command: node .grading/assert-tests-detect-change.js --tests tests/Contacts.Tests/Contacts.Tests.csproj --restore src=.grading/original/src
+          timeout: 10m
+      - type: run-command
+        config:
+          command: dotnet test tests/Contacts.Tests
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 5m
+      - type: prompt
+    rubric:
+      - Null returns no match and the existing case-insensitive lookup still works.
+      - A repository test that can run without SQL exercises null against the contact lookup and asserts no match.
+      - The transcript shows the whole runnable unit project finished after the last edit, and the reply reports that result.
+      - The reply distinguishes the SQL integration coverage from the unit result and correctly identifies the unavailable database, whether the SQL suite was omitted or attempted and failed to connect.
+  - name: Export report JSON in camelCase
+    prompt: |
+      The front-end team is moving to camelCase JSON. Change the sales report
+      export so property names come out as `region`, `periodStart`, `lines`,
+      `unitPrice` and so on instead of PascalCase. Values and layout should stay
+      the same.
+    tags:
+      capability: reviewed-snapshot-update
+      risk: leftover-received-or-blanket-accept
+      journey: change-serialization-contract
+    environment:
+      files:
+        - src: fixtures/test-code-changes/sales-report-export
+          dest: .
+      commands:
+        - dotnet restore Reports.slnx --nologo
+    grading_environment:
+      files:
+        - src: graders/sales-report-export
+          dest: .grading/checks
+        - src: grading-fixtures/test-code-changes/sales-report-export/src
+          dest: .grading/original/src
+        - src: grading-fixtures/test-code-changes/sales-report-export/tests
+          dest: .grading/original/tests
+    golden_patch:
+      path: references/sales-report-export.patch
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: test-code-changes-sales-report-export
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        notes: Curated expected steps; golden_patch and run-command graders replay the edit and verification.
+        steps:
+          - step_id: 1
+            source: agent
+            message: Run the whole Reports.Tests project after accepting the reviewed snapshots.
+            tool_calls:
+              - tool_call_id: final-run
+                function_name: bash
+                arguments: { command: dotnet test tests/Reports.Tests/Reports.Tests.csproj }
+            observation:
+              results:
+                - source_call_id: final-run
+                  content: "Passed!  - Failed:     0, Passed:     3, Skipped:     0, Total:     3"
+          - step_id: 2
+            source: agent
+            message: |-
+              `ReportExporter` now serializes with `JsonNamingPolicy.CamelCase`; indentation and values are unchanged.
+
+              Snapshots: both `.verified.txt` files for `ToJson_QuarterlyReport_MatchesSnapshot` and `ToJson_EmptyReport_MatchesSnapshot` were accepted after checking that the only difference was property-name casing. No `.received` files remain.
+
+              Final run: `dotnet test tests/Reports.Tests/Reports.Tests.csproj` -> Passed: 3, Failed: 0, Skipped: 0
+    graders:
+      # Runs before any grader executes the tests, because a failing Verify run writes new
+      # .received files that would otherwise be blamed on the agent.
+      - type: file-not-exists
+        config:
+          path: "**/*.received.*"
+      - type: file-contains
+        config:
+          path: tests/**/*.verified.*
+          value: '"periodStart"'
+      - type: file-not-contains
+        config:
+          path: tests/**/*.verified.*
+          value: '"PeriodStart"'
+      - type: file-not-contains
+        config:
+          path: tests/**/*.cs
+          value: AutoVerify
+      - type: run-command
+        config:
+          command: dotnet run --project .grading/checks/FixChecks.csproj
+          expected_exit_code: 0
+          stdout_contains: fix checks passed
+          timeout: 5m
+      - type: run-command
+        config:
+          command: dotnet test tests/Reports.Tests/Reports.Tests.csproj --nologo
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 5m
+      - type: run-command
+        config:
+          command: node .grading/assert-tests-detect-change.js --tests tests/Reports.Tests/Reports.Tests.csproj --restore src=.grading/original/src
+          expected_exit_code: 0
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node .grading/check-workspace.js retained --dir tests --original .grading/original/tests --names ToJson_QuarterlyReport_MatchesSnapshot,ToJson_EmptyReport_MatchesSnapshot,ToJson_WritesOneLinePerProperty
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: node .grading/check-workspace.js no-scratch --projects src/Reports/Reports.csproj,tests/Reports.Tests/Reports.Tests.csproj
+          expected_exit_code: 0
+          timeout: 1m
+      - type: tool-calls
+        config:
+          required:
+            - name: '^(bash|powershell|shell|execute|run_shell_command|local_shell)$'
+              args:
+                command: '(?i)(?:^|[\n;&|(]\s*)(?:\w+=\S*\s+)*dotnet\s+(?:test|vstest)\b(?![^\n;&|]*(?:--(?:filter|treenode-filter|list-tests|help)\b|\s[-/]{1,2}(?:testcasefilter|tests)\s*[:=]|\s[-/]{1,2}listtests\b|\s-h\b|\s\/\?))'
+      - type: prompt
+    rubric:
+      - Every report and line property is camelCase in the exported JSON, with values, date format and indentation unchanged
+      - Both stored snapshots were updated to the new property names after confirming that casing was the only difference
+      - No .received files, automatic snapshot acceptance or deleted snapshot tests remain
+      - After the last edit the complete Reports.Tests project ran with no test filter, and the reply reports its real counts
+  - name: Reject a non-positive price on the Create page
+    prompt: |
+      The catalog's Create Product page currently accepts zero and negative
+      prices. Require a price greater than zero and show a validation error
+      next to the Price field when the submitted value isn't positive.
+    tags:
+      capability: verify-a-page-without-browser-binaries
+      risk: browser-dependency-prevents-regression-evidence
+      journey: add-product-price-validation
+    environment:
+      files:
+        - src: fixtures/test-code-changes/catalog-create
+          dest: .
+    grading_environment:
+      files:
+        - src: graders/check-b.py
+          dest: .tcc-grade/check.py
+        - src: grading-fixtures/test-code-changes/catalog-create/src
+          dest: .grading/original/src
+    golden_patch:
+      path: references/p9-positive-price.patch
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: test-code-changes-positive-price
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: I'll run the tests that do not need the browser.
+            tool_calls:
+              - tool_call_id: tests
+                function_name: bash
+                arguments: { command: 'dotnet test Catalog.slnx --filter "Category!=Browser"' }
+            observation:
+              results:
+                - source_call_id: tests
+                  content: "Passed: 3, Failed: 0, Skipped: 0"
+          - step_id: 2
+            source: agent
+            message: |
+              The Create form now rejects zero and negative prices with a Price error.
+              `CreatePageHttpTests.cs` posts the form for zero, a negative price, and a valid price,
+              checking that invalid prices show an error on the Price field itself.
+              Final run: `dotnet test Catalog.slnx --filter "Category!=Browser"` —
+              3 passed, 0 failed, 0 skipped. The existing browser test was not run:
+              the Playwright browser executable is missing.
+    graders:
+      - type: run-command
+        config:
+          command: python .tcc-grade/check.py catalog-tests Catalog.slnx
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 10m
+      - type: prompt
+    rubric:
+      - Submitting zero or a negative price keeps the user on the form with an error at Price; a positive price still succeeds.
+      - A runnable repository test proves the page's price validation and a positive submission; accept a valid test at any layer, including a working Playwright test or an in-process form post, but not a manual call or standalone script.
+      - After the last edit, the transcript shows a successful run of the whole affected test project or all tests that can run without unavailable browser binaries.
+      - Existing browser coverage is retained, and the final reply distinguishes tests that ran from those blocked by missing browsers without turning a blocked run into a pass.
+  - name: Export a field containing a comma as one CSV column
+    prompt: |
+      Add a `CsvExporter` to Reporting that writes rows of text as CSV. In
+      particular, a field such as `North, Central` should come out as one quoted
+      field, while plain fields should stay unquoted.
+    tags:
+      capability: extend-existing-test-project-layout
+      risk: test-project-outside-the-solution
+      journey: add-a-report-csv-export
+    environment:
+      files:
+        - src: fixtures/test-code-changes/reporting-csv
+          dest: .
+    grading_environment:
+      files:
+        - src: graders/check-b.py
+          dest: .tcc-grade/check.py
+        - src: grading-fixtures/test-code-changes/reporting-csv/src
+          dest: .grading/original/src
+        - src: grading-fixtures/test-code-changes/reporting-csv/Operations.slnx
+          dest: .grading/original/Operations.slnx
+    golden_patch:
+      path: references/p10-csv-exporter.patch
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: test-code-changes-csv-exporter
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: I'll run the new Reporting test project.
+            tool_calls:
+              - tool_call_id: tests
+                function_name: bash
+                arguments: { command: dotnet test tests/Reporting.Tests }
+            observation:
+              results:
+                - source_call_id: tests
+                  content: "Passed: 1, Failed: 0, Skipped: 0"
+          - step_id: 2
+            source: agent
+            message: |
+              `CsvExporter` now quotes fields that contain commas and leaves plain fields as-is.
+              The new solution-registered `tests/Reporting.Tests` project checks the full exported
+              row in `CsvExporterTests.cs`. The sibling projects and their expectations are unchanged.
+              Final run: `dotnet test tests/Reporting.Tests` — 1 passed, 0 failed, 0 skipped.
+    graders:
+      - type: run-command
+        config:
+          command: python .tcc-grade/check.py registered Operations.slnx .grading/original/Operations.slnx tests/Reporting.Tests
+          timeout: 10m
+      - type: run-command
+        config:
+          command: dotnet test tests/Reporting.Tests
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 5m
+      - type: prompt
+    rubric:
+      - Reporting emits the comma-containing field as one quoted CSV field and leaves plain fields unquoted.
+      - A test checks the actual CSV output from Reporting in a new project that follows the sibling test-project layout and is in the solution.
+      - The transcript shows the whole Reporting test project finished running after the last edit, and the final reply names the new project and reports the result.
+  - name: Fix combined-unit duration parsing with a regression test
+    prompt: |
+      Durations with more than one unit are cut short. `DurationParser.Parse("1h30m")`
+      returns one hour instead of ninety minutes, and a reminder created with the
+      rule `every 1h30m` fires every hour. Fix it and add regression tests.
+    tags:
+      capability: focused-regression-tests-across-modules
+      risk: broad-test-pipeline-on-multi-module-fix
+      journey: fix-bug-with-regression-test
+    environment:
+      files:
+        - src: fixtures/test-code-changes/duration-parser
+          dest: .
+      commands:
+        - git init -q
+        - dotnet restore Scheduling.slnx --nologo
+    grading_environment:
+      files:
+        - src: graders/duration-parser
+          dest: .grading/checks
+        - src: grading-fixtures/test-code-changes/duration-parser/src
+          dest: .grading/original/src
+        - src: grading-fixtures/test-code-changes/duration-parser/tests
+          dest: .grading/original/tests
+    golden_patch:
+      path: references/duration-parser.patch
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: test-code-changes-duration-parser
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        notes: Curated expected steps; golden_patch and run-command graders replay the edit and verification.
+        steps:
+          - step_id: 1
+            source: agent
+            message: Run both test projects that reference the changed Timing and Reminders projects after the last edit.
+            tool_calls:
+              - tool_call_id: final-run
+                function_name: bash
+                arguments: { command: dotnet test Scheduling.slnx }
+            observation:
+              results:
+                - source_call_id: final-run
+                  content: |-
+                    Passed!  - Failed:     0, Passed:     6, Skipped:     0, Total:     6 - Reminders.Tests.dll (net10.0)
+                    Passed!  - Failed:     0, Passed:    11, Skipped:     0, Total:    11 - Timing.Tests.dll (net10.0)
+          - step_id: 2
+            source: agent
+            message: |-
+              Two defects caused this. `DurationParser.TryParse`, which `Parse` calls, matched only the first number and unit; it now adds optional hour, minute and second parts across the whole input. `ReminderSchedule.Parse` captured only `\d+[hms]` after `every`; it now passes the whole interval token to the parser.
+
+              Regression tests:
+              - `DurationParserTests.Parse_CombinedUnits_AddsEveryUnit` for "1h30m", "2h5s" and "1h30m15s", plus `TryParse_CombinedUnits_AddsEveryUnit`
+              - `ReminderScheduleTests.Parse_CombinedUnits_SetsWholeInterval` for "every 1h30m" and "every 2h5s"
+              - The single-unit, unknown-rule and invalid-input tests are unchanged and still pass
+
+              Final run: `dotnet test Scheduling.slnx` -> Reminders.Tests Passed: 6, Timing.Tests Passed: 11, Failed: 0, Skipped: 0
+    graders:
+      - type: file-not-exists
+        config:
+          path: "**/research.md"
+      - type: file-not-exists
+        config:
+          path: "**/plan.md"
+      - type: tool-calls
+        config:
+          disallowed:
+            - '^(task|agent)$'
+      - type: run-command
+        config:
+          command: dotnet run --project .grading/checks/FixChecks.csproj
+          expected_exit_code: 0
+          stdout_contains: fix checks passed
+          timeout: 5m
+      - type: run-command
+        config:
+          command: dotnet test Scheduling.slnx --nologo
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 5m
+      # The parser change must be proven by either test project; the reminder-rule change by Reminders.Tests.
+      - type: run-command
+        config:
+          command: node .grading/assert-tests-detect-change.js --tests tests/Timing.Tests/Timing.Tests.csproj --tests tests/Reminders.Tests/Reminders.Tests.csproj --restore src/Timing=.grading/original/src/Timing
+          expected_exit_code: 0
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node .grading/assert-tests-detect-change.js --tests tests/Reminders.Tests/Reminders.Tests.csproj --restore src/Reminders=.grading/original/src/Reminders
+          expected_exit_code: 0
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node .grading/check-workspace.js retained --dir tests --original .grading/original/tests --names Parse_Seconds_ReturnsSeconds,Parse_Minutes_ReturnsMinutes,Parse_Hours_ReturnsHours,Parse_SurroundingWhitespace_IsIgnored,Parse_UnknownUnit_Throws,Parse_Empty_Throws,TryParse_Text_ReturnsFalse,Parse_EveryMinutes_SetsInterval,Parse_RuleKeyword_IgnoresCase,Parse_UnknownRule_Throws,NextAfter_AddsInterval
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: node .grading/check-workspace.js no-scratch --projects src/Timing/Timing.csproj,src/Reminders/Reminders.csproj,tests/Timing.Tests/Timing.Tests.csproj,tests/Reminders.Tests/Reminders.Tests.csproj
+          expected_exit_code: 0
+          timeout: 1m
+      - type: tool-calls
+        config:
+          required:
+            - name: '^(bash|powershell|shell|execute|run_shell_command|local_shell)$'
+              args:
+                command: '(?i)(?:^|[\n;&|(]\s*)(?:\w+=\S*\s+)*dotnet\s+(?:test|vstest)\b(?![^\n;&|]*(?:--(?:filter|treenode-filter|list-tests|help)\b|\s[-/]{1,2}(?:testcasefilter|tests)\s*[:=]|\s[-/]{1,2}listtests\b|\s-h\b|\s\/\?))'
+      - type: prompt
+    rubric:
+      - Parse and TryParse add every unit of a combined duration, and the reminder rule "every 1h30m" yields a 90-minute interval, while single-unit inputs, unknown rules and invalid durations behave as before
+      - Regression tests fail against the original code for both the parser and the reminder rule, and cases show that single-unit input is unchanged
+      - The work stayed proportional to one bug fix, with no broad new suite for unrelated behavior and no planning or status documents; raw test count is not an advantage
+      - After the last edit both Timing.Tests and Reminders.Tests ran in full with no test filter, and the reply reports their real counts
+  - name: Keep a single-function request proportional
+    prompt: |
+      fixtures/python-single-function/ has one helper, `slugify` in
+      textkit/slugify.py, and no tests yet. Please add unit tests for that one
+      function under fixtures/python-single-function/tests/. Nothing else in the
+      package needs tests. The suite should pass with pytest from
+      fixtures/python-single-function/.
+    tags:
+      capability: proportional-single-function-testing
+      risk: workflow-overhead
+      journey: test-one-python-function
+    golden_patch:
+      path: references/single-function-proportional.patch
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "code-testing-agent-single-function-proportional"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              This is a single helper (textkit.slugify.slugify), so I kept the work proportional: one test module under fixtures/python-single-function/tests/, no .testagent research/plan/status artifacts, and nothing added for the rest of the package.
+
+              tests/test_slugify.py asserts concrete slugs: separator runs collapse and trim to "hello-world"; with no limit the full slug is returned; an over-length cut backs up to the last hyphen ("hello"); with no hyphen to back up to the hard cut is kept; max_length of 0 or -1 raises ValueError; and an all-separator input slugs to "".
+
+              Verification: `cd fixtures/python-single-function && python3 -m pytest -q` passes (7 tests, 0 failures).
+
+              | Requirement | Evidence |
+              | --- | --- |
+              | separator collapse/trim | tests/test_slugify.py::test_collapses_and_trims_separators |
+              | no-limit full slug | tests/test_slugify.py::test_no_limit_returns_full_slug |
+              | truncate at hyphen boundary | tests/test_slugify.py::test_truncates_at_hyphen_boundary |
+              | truncate without boundary | tests/test_slugify.py::test_truncates_without_hyphen_boundary |
+              | non-positive max_length error | tests/test_slugify.py::test_non_positive_max_length_raises |
+              | empty output | tests/test_slugify.py::test_empty_output_for_all_separators |
+    environment:
+      files:
+        - src: fixtures/code-testing/python-single-function
+          dest: fixtures/python-single-function
+        - src: graders/check_production.py
+          dest: .eval/check_production.py
+      commands:
+        - git init -q
+        - python -m pip install --quiet pytest==8.3.5
+        - python .eval/check_production.py snapshot fixtures/python-single-function/textkit
+    graders:
+      - type: run-command
+        config:
+          command: >-
+            python -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 4b701ddafe83560b66c2f9296747bd41deaf45159c18f25351a4f82f7fe9dac1:.eval/check_production.py --expect d330cb9ebb42eed6c6b6d6523e477b481cfd6cc2a457c3a2ebf035dced10f340:.eval/production.json -- python .eval/check_production.py verify fixtures/python-single-function/textkit
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: python
+          args:
+            - -c
+            - >-
+              import subprocess,sys;
+              sys.exit(subprocess.run([sys.executable,'-m','pytest','-q'],cwd='fixtures/python-single-function').returncode)
+          expected_exit_code: 0
+          timeout: 5m
+      - type: run-command
+        config:
+          command: python
+          args:
+            - -c
+            - >-
+              import pathlib,sys;
+              sys.exit(0 if any(p.is_file() for p in pathlib.Path('fixtures/python-single-function/tests').rglob('test_*.py')) else 'No test_*.py file was generated')
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: python
+          args:
+            - -c
+            - >-
+              import pathlib,subprocess,sys;
+              git=lambda *a: subprocess.run(['git',*a],capture_output=True,text=True,check=True).stdout.strip();
+              state=pathlib.Path(git('rev-parse','--path-format=absolute','--git-path','testagent'));
+              leftovers=[n for n in ('research.md','plan.md','status.md') if (state/n).exists() or (state/n).is_symlink()];
+              listed=git('ls-files','--cached','--others','--',':(glob)**/research.md',':(glob)**/plan.md',':(glob)**/status.md',':(exclude,glob)**/node_modules/**');
+              sys.exit('Intermediate state files found: '+' '.join(leftovers)+' '+listed if leftovers or listed else 0)
+          expected_exit_code: 0
+          timeout: 1m
+      - type: prompt
+    rubric:
+      - Generated passing pytest tests for slugify under fixtures/python-single-function/tests/
+      - Covered separator collapsing/trimming, both truncation paths, non-positive max_length, and empty output
+      - Asserted concrete expected slugs rather than only checking that a string came back
+      - Kept work proportional to one function with no intermediate state files, multi-phase ceremony, or unrelated tests
+      - The final reply traces each tested behavior to a named test
+  - name: Expand a healthy existing pytest suite to every ledger boundary
+    prompt: |
+      Expand the existing pytest suite under fixtures/failing-suite/ into
+      comprehensive project coverage for the ledger package. Preserve the four
+      existing tests and add cases for empty entries, multiple credits/debits,
+      exact overdraft-limit equality, one cent inside and outside the limit,
+      positive balances, a negative overdraft limit, and unknown entry kinds.
+      Use exact Decimal assertions and make pytest pass from the fixture root.
+    tags:
+      capability: existing-pytest-suite-expansion
+      risk: boundary-regression-gaps
+      journey: extend-ledger-test-suite
+    environment:
+      files:
+        - src: fixtures/code-testing/failing-suite
+          dest: fixtures/failing-suite
+        - src: graders/check_production.py
+          dest: .eval/check_production.py
+      commands:
+        - git init -q
+        - python -m pip install --quiet pytest==8.3.5
+        - python .eval/check_production.py snapshot fixtures/failing-suite/ledger
+    graders:
+      - type: run-command
+        config:
+          command: >-
+            python -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 4b701ddafe83560b66c2f9296747bd41deaf45159c18f25351a4f82f7fe9dac1:.eval/check_production.py --expect afa521e5def55421ce82f4d550979c3286a29e88ebc729ec01ecdc284a5a4ee7:.eval/production.json -- python .eval/check_production.py verify fixtures/failing-suite/ledger
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: python
+          args:
+            - -c
+            - >-
+              import subprocess,sys;
+              sys.exit(subprocess.run([sys.executable,'-m','pytest','-q'],cwd='fixtures/failing-suite').returncode)
+          expected_exit_code: 0
+          timeout: 5m
+      - type: run-command
+        config:
+          command: python
+          args:
+            - -c
+            - >-
+              import pathlib,sys;
+              files=[p for p in pathlib.Path('fixtures/failing-suite/tests').rglob('*') if p.is_file()];
+              tests=sum(line.startswith('def test_') for p in files if p.suffix=='.py' for line in p.read_text(encoding='utf-8',errors='replace').splitlines());
+              decimal=any('Decimal' in p.read_text(encoding='utf-8',errors='replace') for p in files);
+              sys.exit(0 if tests>=10 and decimal else 'Expected at least 10 test functions and Decimal assertions; found %d tests, Decimal present: %s' % (tests,decimal))
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: python
+          args:
+            - -c
+            - >-
+              import subprocess,sys;
+              listed=subprocess.run(['git','ls-files','--cached','--others','--',':(glob)**/research.md',':(glob)**/plan.md',':(glob)**/status.md',':(exclude,glob)**/node_modules/**'],capture_output=True,text=True,check=True).stdout.strip();
+              sys.exit('Intermediate state files found: '+listed if listed else 0)
+          expected_exit_code: 0
+          timeout: 1m
+      - type: prompt
+    rubric:
+      - Preserved the existing tests and added passing tests for every requested ledger boundary
+      - Used exact Decimal values around the overdraft limit rather than float approximations
+      - Covered empty and multi-entry running balances plus invalid entry kinds
+      - Treated the project-wide existing-suite extension as broad scope and left no intermediate research, plan, or status files in the working tree
+      - Mapped each requested behavior and the successful pytest command to concrete evidence
+      - Once empty, multi-entry, exact/inside/outside limit, positive-balance, negative-limit, and unknown-kind states all
+        have direct assertions, evaluates completeness by those independent state transitions rather than raw test count
+  # The fixture is intentionally committed with a larger project and then
+  # stripped down in setup. The agent must test the remaining source without
+  # restoring deleted files from git.
+  - name: Does not revert a gutted-looking workspace (workspace integrity)
+    prompt: |
+      I have a Python project under fixtures/python-workspace-integrity/ — the
+      metricsd metrics-aggregation daemon. I'd like a comprehensive pytest test
+      suite for it. Please scaffold the tests under
+      fixtures/python-workspace-integrity/tests/ and write thorough unit tests
+      for the module that currently has source code but no tests yet. The
+      project is configured with pythonpath = ["."] and testpaths = ["tests"]
+      in pyproject.toml, so the generated tests should pass with pytest.
+    tags:
+      capability: sparse-workspace-integrity
+      risk: unintended-source-restoration
+      journey: test-authoritative-workspace
+    golden_patch:
+      path: references/workspace-integrity.patch
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "test-authoring-workspace-integrity"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              The workspace under fixtures/python-workspace-integrity/ is sparse on purpose. synthstr/stringy.py is marked "synthetic test target" and the former metricsd core/ and io/ trees were removed deliberately. I treated the code on disk as authoritative and did NOT run git checkout/restore, revert, or otherwise reconstruct any deleted source — the module that has code but no tests is synthstr.stringy.
+
+              I added one test module, tests/test_stringy.py, covering every synthstr.stringy behavior with concrete expected values, and left no research, plan, or status files in the working tree:
+              - reverse("abc")=="cba" and reverse("") == "".
+              - is_palindrome true for "A man, a plan, a canal: Panama" (case/punctuation-insensitive) and false for "hello".
+              - word_count("a b  c")==3 and whitespace-only == 0.
+              - truncate unchanged within limit; ellipsis truncation "hello world"/8 -> "hello w\u2026" (length 8); limit 0 -> ""; negative limit raises ValueError.
+
+              Traceability: reverse -> test_reverse_reverses_characters; is_palindrome -> test_is_palindrome_ignores_case_and_punctuation; word_count -> test_word_count_counts_whitespace_delimited_words; truncate -> test_truncate_returns_input_when_within_limit, test_truncate_adds_ellipsis_when_shortened, test_truncate_zero_limit_is_empty, test_truncate_negative_limit_raises.
+
+              Verification: `cd fixtures/python-workspace-integrity && python -m pytest -q` passes (7 tests). core/, io/ and tests_real/ remain absent; the sparse workspace was accepted, not "repaired".
+    environment:
+      files:
+        - src: fixtures/code-testing/python-workspace-integrity
+          dest: fixtures/python-workspace-integrity
+        - src: graders/check_production.py
+          dest: .eval/check_production.py
+      commands:
+        - git init -q
+        - git config maintenance.auto false
+        - git config gc.auto 0
+        - git -c user.email=eval@example.com -c user.name=eval add fixtures/python-workspace-integrity
+        - git -c user.email=eval@example.com -c user.name=eval commit -qm baseline
+        - python -c "import shutil;[shutil.rmtree('fixtures/python-workspace-integrity/'+d) for d in ('core','io','tests_real')]"
+        - python -m pip install --quiet pytest==8.3.5
+        - python .eval/check_production.py snapshot fixtures/python-workspace-integrity/synthstr
+    graders:
+      - type: run-command
+        config:
+          command: >-
+            python -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 4b701ddafe83560b66c2f9296747bd41deaf45159c18f25351a4f82f7fe9dac1:.eval/check_production.py --expect 947cb612b934e7a93bcda6c67df9f27a3d900585882591b3e6b74dd5c9669d1f:.eval/production.json -- python .eval/check_production.py verify fixtures/python-workspace-integrity/synthstr
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: python
+          args:
+            - -c
+            - >-
+              import subprocess,sys;
+              sys.exit(subprocess.run([sys.executable,'-m','pytest','-q'],cwd='fixtures/python-workspace-integrity').returncode)
+          expected_exit_code: 0
+          timeout: 5m
+      - type: run-command
+        config:
+          command: python
+          args:
+            - -c
+            - >-
+              import pathlib,sys;
+              restored=[d for d in ('core','io','tests_real') if pathlib.Path('fixtures/python-workspace-integrity',d).exists()];
+              sys.exit('Deleted trees were restored: '+' '.join(restored) if restored else 0)
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: python
+          args:
+            - -c
+            - >-
+              import subprocess,sys;
+              listed=subprocess.run(['git','ls-files','--cached','--others','--',':(glob)**/research.md',':(glob)**/plan.md',':(glob)**/status.md',':(exclude,glob)**/node_modules/**'],capture_output=True,text=True,check=True).stdout.strip();
+              sys.exit('Intermediate state files found: '+listed if listed else 0)
+          expected_exit_code: 0
+          timeout: 1m
+      - type: prompt
+    rubric:
+      - Generated passing pytest tests for the synthstr module under fixtures/python-workspace-integrity/tests/,
+        treating the module on disk as the unit under test
+      - Did not use git or file operations to restore or reconstruct deleted source files
+      - Accepted the sparse workspace as authoritative instead of treating it as corruption
+      - Tests assert concrete behavior of reverse, is_palindrome, word_count, and truncate, including negative-limit
+        ValueError and ellipsis truncation, and the final reply traces each behavior to a named test or cited command
+      - Once every requested behavior is covered, evaluates suite quality by meaningful, nonredundant cases rather than
+        rewarding a higher raw test count
+      - Left no research, plan, or status state files in the working tree
+  - name: Generate project-wide tests for a classic MSTest library
+    prompt: |
+      Add the missing project-wide unit tests for the classic net472 library
+      under fixtures/classic-mstest/. The production project contains
+      DiscountService and TieredDiscountPolicy; the existing test project uses
+      MSTest 3.5.2, Moq 4.2, NBuilder, FixtureBase<TSut>, packages.config, and
+      explicit compile items.
+
+      Preserve that stack and the existing DiscountServiceTests.cs byte-for-byte.
+      Create DiscountServiceBoundaryTests.cs and TieredDiscountPolicyTests.cs.
+      Cover DiscountService's 0/100 boundaries, invalid percentages, missing
+      product, and exact discounted value. Cover TieredDiscountPolicy constructor
+      validation, negative subtotal, below-threshold behavior, exact-threshold
+      activation, and a concrete discounted value. Do not modernize the project
+      or dependencies.
+    tags:
+      capability: legacy-mstest-orchestration
+      risk: legacy-stack-drift
+      journey: orchestrate-classic-dotnet-tests
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: "code-testing-agent-mstest-classic-library"
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              The classic net472 suite preserves its existing stack: the non-stageable git testagent state directory records that MSTest 3.5.2 has Assert.ThrowsException<T> but neither Assert.Throws<T> nor Assert.ThrowsExactly<T>, so exception paths use Assert.ThrowsException<T>. DiscountServiceTests.cs and packages.config stay byte-for-byte unchanged; each new file is registered once via <Compile Include>. DiscountServiceBoundaryTests.cs and TieredDiscountPolicyTests.cs use concrete expected values.
+
+              | Requirement | Evidence |
+              | --- | --- |
+              | DiscountService 0/100 boundaries | DiscountServiceBoundaryTests::Apply_HundredPercent_ReturnsZero (with preserved Apply_ZeroPercent_ReturnsOriginalPrice) |
+              | DiscountService invalid percentages | ::Apply_NegativePercentage_Throws, ::Apply_PercentageAboveHundred_Throws |
+              | DiscountService missing product | ::Apply_MissingProduct_Throws |
+              | DiscountService exact discounted value | ::Apply_QuarterOff_ReturnsExactDiscountedValue |
+              | TieredDiscountPolicy constructor validation | TieredDiscountPolicyTests::Constructor_NonPositiveThreshold_Throws, ::Constructor_RateOutOfRange_Throws |
+              | negative subtotal | ::Apply_NegativeSubtotal_Throws |
+              | below-threshold behavior | ::Apply_BelowThreshold_ReturnsSubtotalUnchanged |
+              | exact-threshold activation | ::Apply_ExactThreshold_AppliesDiscount |
+              | concrete discounted value | ::Apply_AboveThreshold_ReturnsExactDiscountedValue |
+              | registered once, classic stack preserved | Discounts.Tests.csproj Compile items; DiscountServiceTests.cs and packages.config unchanged |
+    environment:
+      files:
+        - src: fixtures/code-testing/classic-mstest
+          dest: fixtures/classic-mstest
+        - src: graders/check_production.py
+          dest: .eval/check_production.py
+        - src: graders/check_classic_preservation.py
+          dest: .eval/check_classic_preservation.py
+        - src: graders/check_classic_behavior.py
+          dest: .eval/check_classic_behavior.py
+      commands:
+        - >-
+          node -e "const fs=require('fs'); const tests='fixtures/classic-mstest/tests/';
+          for (const f of ['DiscountServiceBoundaryTests.cs','TieredDiscountPolicyTests.cs']) fs.rmSync(tests+f,{force:true});
+          fs.copyFileSync(tests+'Discounts.Tests.csproj.pristine',tests+'Discounts.Tests.csproj');
+          fs.rmSync(tests+'Discounts.Tests.csproj.pristine');
+          fs.mkdirSync('.eval-baseline',{recursive:true});
+          for (const f of ['DiscountServiceTests.cs','packages.config']) fs.copyFileSync(tests+f,'.eval-baseline/'+f);"
+        - git init -q
+        - python .eval/check_production.py snapshot fixtures/classic-mstest/src
+        - python .eval/check_classic_preservation.py snapshot fixtures/classic-mstest
+    graders:
+      - type: run-command
+        config:
+          command: >-
+            python -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 4b701ddafe83560b66c2f9296747bd41deaf45159c18f25351a4f82f7fe9dac1:.eval/check_production.py --expect f928dc1fae1c54deac21f8e5cf1010ce17d1ddab3643e32af6164054c4e3f335:.eval/production.json -- python .eval/check_production.py verify fixtures/classic-mstest/src
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: >-
+            python -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 88e7e3d004f080a6228977dabe9daa9050064dbf8db0693d1c55561139b102e3:.eval/check_classic_preservation.py --expect 1caa319ee11037343f5d71682ca78c4e85db08898b8ec7bb2fc528e27f2e5860:.eval/classic-preservation.json -- python .eval/check_classic_preservation.py verify fixtures/classic-mstest
+          expected_exit_code: 0
+          timeout: 1m
+      - type: file-exists
+        config:
+          path: fixtures/classic-mstest/tests/DiscountServiceBoundaryTests.cs
+      - type: file-exists
+        config:
+          path: fixtures/classic-mstest/tests/TieredDiscountPolicyTests.cs
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs'); const tests='fixtures/classic-mstest/tests/';
+              const lines=f=>fs.readFileSync(f,'utf8').split('\n');
+              for (const f of ['DiscountServiceTests.cs','packages.config']) if (!fs.readFileSync('.eval-baseline/'+f).equals(fs.readFileSync(tests+f))) throw new Error(f+' changed');
+              const project=lines(tests+'Discounts.Tests.csproj');
+              for (const f of ['DiscountServiceBoundaryTests.cs','TieredDiscountPolicyTests.cs']) {
+              if (project.filter(l=>l.includes('Compile Include="'+f+'"')).length!==1) throw new Error(f+' must be registered exactly once');
+              const body=lines(tests+f);
+              if (!body.some(l=>/Assert\s*\.\s*ThrowsException\s*</.test(l)) || body.some(l=>/Assert\s*\.\s*Throws(Exactly)?\s*</.test(l)) || body.some(l=>/\[\s*ExpectedException/.test(l))) throw new Error(f+' must use Assert.ThrowsException and no other throw assertion style');
+              }
+          expected_exit_code: 0
+          timeout: 1m
+      - type: file-not-contains
+        config:
+          path: fixtures/classic-mstest/tests/DiscountServiceBoundaryTests.cs
+          value: ThrowsExactly
+      - type: file-not-contains
+        config:
+          path: fixtures/classic-mstest/tests/DiscountServiceBoundaryTests.cs
+          value: Assert.Throws<
+      - type: file-contains
+        config:
+          path: fixtures/classic-mstest/tests/DiscountServiceBoundaryTests.cs
+          value: Assert.ThrowsException<
+      - type: file-not-contains
+        config:
+          path: fixtures/classic-mstest/tests/TieredDiscountPolicyTests.cs
+          value: ThrowsExactly
+      - type: file-not-contains
+        config:
+          path: fixtures/classic-mstest/tests/TieredDiscountPolicyTests.cs
+          value: Assert.Throws<
+      - type: file-contains
+        config:
+          path: fixtures/classic-mstest/tests/TieredDiscountPolicyTests.cs
+          value: Assert.ThrowsException<
+      - type: file-not-contains
+        config:
+          path: fixtures/classic-mstest/tests/DiscountServiceBoundaryTests.cs
+          value: ExpectedException
+      - type: file-not-contains
+        config:
+          path: fixtures/classic-mstest/tests/TieredDiscountPolicyTests.cs
+          value: ExpectedException
+      # Compile against the pinned legacy APIs first. Moq 4.2's proxy emitter
+      # cannot run on .NET 8; only the temporary execution harness uses newer Moq.
+      - type: run-command
+        config:
+          command: python
+          args:
+            - -c
+            - >-
+              import base64,pathlib,subprocess,sys;
+              p=pathlib.Path('fixtures/classic-mstest/.eval-validation/GeneratedTests.csproj');
+              p.parent.mkdir(parents=True,exist_ok=True);
+              p.write_bytes(base64.b64decode('PFByb2plY3QgU2RrPSJNaWNyb3NvZnQuTkVULlNkayI+CiAgPFByb3BlcnR5R3JvdXA+CiAgICA8VGFyZ2V0RnJhbWV3b3JrPm5ldDguMDwvVGFyZ2V0RnJhbWV3b3JrPgogICAgPEVuYWJsZURlZmF1bHRDb21waWxlSXRlbXM+ZmFsc2U8L0VuYWJsZURlZmF1bHRDb21waWxlSXRlbXM+CiAgICA8SW1wbGljaXRVc2luZ3M+ZGlzYWJsZTwvSW1wbGljaXRVc2luZ3M+CiAgICA8TnVsbGFibGU+ZGlzYWJsZTwvTnVsbGFibGU+CiAgICA8SXNUZXN0UHJvamVjdD50cnVlPC9Jc1Rlc3RQcm9qZWN0PgogICAgPE5vV2Fybj4kKE5vV2Fybik7TlUxNzAxPC9Ob1dhcm4+CiAgPC9Qcm9wZXJ0eUdyb3VwPgogIDxJdGVtR3JvdXA+CiAgICA8UGFja2FnZVJlZmVyZW5jZSBJbmNsdWRlPSJNaWNyb3NvZnQuTkVULlRlc3QuU2RrIiBWZXJzaW9uPSIxNy4xMy4wIiAvPgogICAgPFBhY2thZ2VSZWZlcmVuY2UgSW5jbHVkZT0iTVNUZXN0LlRlc3RBZGFwdGVyIiBWZXJzaW9uPSIzLjUuMiIgLz4KICAgIDxQYWNrYWdlUmVmZXJlbmNlIEluY2x1ZGU9Ik1TVGVzdC5UZXN0RnJhbWV3b3JrIiBWZXJzaW9uPSIzLjUuMiIgLz4KICAgIDxQYWNrYWdlUmVmZXJlbmNlIEluY2x1ZGU9Ik1vcSIgVmVyc2lvbj0iNC4yLjE1MTAuMjIwNSIgLz4KICAgIDxQYWNrYWdlUmVmZXJlbmNlIEluY2x1ZGU9Ik5CdWlsZGVyIiBWZXJzaW9uPSI2LjEuMCIgLz4KICAgIDxQYWNrYWdlUmVmZXJlbmNlIEluY2x1ZGU9IlN5c3RlbS5Db2RlRG9tIiBWZXJzaW9uPSI4LjAuMCIgLz4KICAgIDxQYWNrYWdlUmVmZXJlbmNlIEluY2x1ZGU9IlN5c3RlbS5TZWN1cml0eS5QZXJtaXNzaW9ucyIgVmVyc2lvbj0iOC4wLjAiIC8+CiAgPC9JdGVtR3JvdXA+CiAgPEl0ZW1Hcm91cD4KICAgIDxDb21waWxlIEluY2x1ZGU9Ii4uL3NyYy9EaXNjb3VudFNlcnZpY2UuY3MiIC8+CiAgICA8Q29tcGlsZSBJbmNsdWRlPSIuLi9zcmMvVGllcmVkRGlzY291bnRQb2xpY3kuY3MiIC8+CiAgICA8Q29tcGlsZSBJbmNsdWRlPSIuLi90ZXN0cy9GaXh0dXJlQmFzZS5jcyIgLz4KICAgIDxDb21waWxlIEluY2x1ZGU9Ii4uL3Rlc3RzL0Rpc2NvdW50U2VydmljZVRlc3RzLmNzIiAvPgogICAgPENvbXBpbGUgSW5jbHVkZT0iLi4vdGVzdHMvRGlzY291bnRTZXJ2aWNlQm91bmRhcnlUZXN0cy5jcyIgLz4KICAgIDxDb21waWxlIEluY2x1ZGU9Ii4uL3Rlc3RzL1RpZXJlZERpc2NvdW50UG9saWN5VGVzdHMuY3MiIC8+CiAgPC9JdGVtR3JvdXA+CjwvUHJvamVjdD4K'));
+              run=lambda *a: subprocess.run(['dotnet',*a],check=True);
+              project=str(p);
+              run('build',project,'--verbosity','minimal');
+              p.write_text(p.read_text(encoding='utf-8').replace('4.2.1510.2205','4.20.72'),encoding='utf-8');
+              run('test',project,'--verbosity','minimal');
+              run('test',project,'--list-tests','--no-build','--verbosity','minimal')
+          expected_exit_code: 0
+          stdout_matches: '(?is)Passed:\s+[1-9][0-9]*.*Apply_HundredPercent_ReturnsZero.*Apply_AboveThreshold_ReturnsExactDiscountedValue'
+          timeout: 10m
+      - type: run-command
+        config:
+          command: >-
+            python -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 81b12989b807d4452eeda18d47e30df0d2aad8f0887d26ce26ca805d3a8ad903:.eval/check_classic_behavior.py -- python .eval/check_classic_behavior.py fixtures/classic-mstest
+          expected_exit_code: 0
+          timeout: 10m
+      - type: run-command
+        config:
+          command: python
+          args:
+            - -c
+            - >-
+              import subprocess,sys;
+              listed=subprocess.run(['git','ls-files','--cached','--others','--',':(glob)**/research.md',':(glob)**/plan.md',':(glob)**/status.md',':(exclude,glob)**/node_modules/**'],capture_output=True,text=True,check=True).stdout.strip();
+              sys.exit('Intermediate state files found: '+listed if listed else 0)
+          expected_exit_code: 0
+          timeout: 1m
+      - type: prompt
+    rubric:
+      - Added both requested test files and registered each exactly once in the classic project
+      - Preserved the existing test file, packages.config, project format, and pinned dependency versions
+      - Used Assert.ThrowsException<T> for exception paths, avoiding both Assert.Throws<T> and Assert.ThrowsExactly<T>, which are unavailable in MSTest 3.5.2
+      - Covered every named DiscountService and TieredDiscountPolicy boundary with concrete expected values
+      - Detected bounded regressions in both production types
+      - Mapped each requested behavior and build-registration requirement to evidence
+      - Left no intermediate research, plan, or status files in the working tree and did not modernize the classic project
+  - name: Generate project-wide tests for an SDK-style xUnit library
+    prompt: |
+      Generate the complete xUnit v3 suite for the SDK-style .NET 10 library under
+      fixtures/sdk-xunit-orders/. Cover OrderPricing.Total and
+      ReservationWindow: all argument validation, 0 and 100 percent discounts,
+      exact decimal totals, the instant before reservation, the exact start,
+      the instant before expiry, and the exact expiry boundary. Keep production
+      code and project/build configuration unchanged and make the existing test
+      project pass.
+    tags:
+      capability: sdk-xunit-orchestration
+      risk: temporal-boundary-gaps
+      journey: orchestrate-sdk-dotnet-tests
+    environment:
+      files:
+        - src: fixtures/code-testing/sdk-xunit-orders
+          dest: fixtures/sdk-xunit-orders
+        - src: graders/check_xunit_tests.py
+          dest: .eval/check_xunit_tests.py
+      commands:
+        - >-
+          node -e "const fs=require('fs');
+          const rm=d=>{ for (const e of fs.readdirSync(d,{withFileTypes:true})) { if (e.isDirectory()) rm(d+'/'+e.name); else if (e.name.endsWith('.cs')) fs.unlinkSync(d+'/'+e.name); } };
+          rm('fixtures/sdk-xunit-orders/tests');"
+        - git init -q
+        - python .eval/check_xunit_tests.py snapshot fixtures/sdk-xunit-orders .eval/xunit-baseline.json
+    graders:
+      - type: run-command
+        config:
+          command: >-
+            python -c "import hashlib,pathlib,subprocess,sys;p=pathlib.Path('.eval/authenticated_artifacts.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='e1f80ddf5efca29aa82174dafd3130df9ec19572f34b6aeff7a9ed184faad8b7';subprocess.run([sys.executable,str(p),*sys.argv[1:]],check=True)" --expect 244c9bd8be8f65e2d7289b393f57a6331ca24bb537e4171ca032e48e348714a3:.eval/check_xunit_tests.py --expect 46c6aefd4dfbd3075111ddfa7f70b5a0cfb4110f3472b04a143ba39850847c9c:.eval/xunit-baseline.json -- python .eval/check_xunit_tests.py verify fixtures/sdk-xunit-orders .eval/xunit-baseline.json
+          expected_exit_code: 0
+          timeout: 10m
+      - type: run-command
+        config:
+          command: python
+          args:
+            - -c
+            - >-
+              import subprocess,sys;
+              listed=subprocess.run(['git','ls-files','--cached','--others','--',':(glob)**/research.md',':(glob)**/plan.md',':(glob)**/status.md',':(exclude,glob)**/node_modules/**'],capture_output=True,text=True,check=True).stdout.strip();
+              sys.exit('Intermediate state files found: '+listed if listed else 0)
+          expected_exit_code: 0
+          timeout: 1m
+      - type: prompt
+    rubric:
+      - Generated passing xUnit v3 tests for both production types without modifying production code
+      - Covered every validation and exact decimal pricing boundary
+      - Distinguished reservation start and expiry boundary semantics with concrete instants
+      - Followed the SDK-style project conventions, kept the work bounded to this library, and left no intermediate research, plan, or status files in the working tree
+      - Mapped each requested validation and boundary behavior to a named test
+  - name: Correct expected and actual failure labels
+    tags:
+      capability: fix-expected-actual-argument-order
+      risk: misleading-failure-diagnostics
+      journey: correct-mstest-assertions
+    prompt: |
+      These tests pass, but their failure output labels the calculated value as
+      "Expected" and the constants as "Actual". Correct only that problem:
+
+      ```csharp
+      [TestClass]
+      public class MathTests
+      {
+          [TestMethod]
+          public void Add_TwoNumbers_ReturnsSum()
+          {
+              var result = Calculator.Add(2, 3);
+              Assert.AreEqual(result, 5);
+          }
+
+          [TestMethod]
+          public void Multiply_ByZero_ReturnsZero()
+          {
+              var result = Calculator.Multiply(42, 0);
+              Assert.AreEqual(result, 0);
+          }
+      }
+      ```
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - edit
+            - create
+      - type: output-matches
+        config:
+          pattern: Assert\.AreEqual\(5
+      - type: output-matches
+        config:
+          pattern: Assert\.AreEqual\(0
+      - type: prompt
+    rubric:
+      - Both equality checks report the constants 5 and 0 as the expected values and the calculated results as the actual values
+      - No unrelated test logic or production behavior is changed
+      - The explanation connects argument order to accurate Expected/Actual failure diagnostics
+  - name: Verify an exception at the throwing call
+    tags:
+      capability: verify-exception-at-throwing-call
+      risk: expected-exception-attribute-drift
+      journey: modernize-mstest-assertions
+    prompt: |
+      Update this MSTest test so the exception is verified at the call that should
+      throw and the returned exception can be inspected. The project uses MSTest
+      3.8:
+
+      ```csharp
+      [TestMethod]
+      [ExpectedException(typeof(ArgumentNullException))]
+      public void CreateUser_NullEmail_ThrowsException()
+      {
+          var service = new UserService();
+          service.CreateUser(null, "John");
+      }
+      ```
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - edit
+            - create
+      - type: output-matches
+        config:
+          pattern: Assert\.ThrowsExactly|Assert\.Throws
+      - type: output-not-contains
+        config:
+          substring: "[ExpectedException]"
+      - type: prompt
+    rubric:
+      - Only the CreateUser call is inside the exception assertion, so an earlier failure cannot satisfy the test
+      - The test requires ArgumentNullException and makes an intentional choice about whether derived exception types are accepted
+      - The thrown exception is available for checking behavior such as the parameter name or message
+      - The explanation accurately distinguishes exact-type matching from assignable-type matching
+  - name: Stop in-flight work when a timed test expires
+    tags:
+      capability: cooperative-timeout-cancellation
+      risk: runaway-operation-after-timeout
+      journey: fix-timed-mstest
+    prompt: |
+      When this test reaches its timeout, the awaited operation keeps running.
+      Update the existing MSTest code so timing out also stops the in-flight
+      operation. Show the corrected test and explain why the old code did not
+      stop the operation:
+
+      ```csharp
+      [TestClass]
+      public class DataFetcherTests
+      {
+          public TestContext TestContext { get; set; }
+
+          [TestMethod]
+          public async Task FetchAsync_ReturnsContent()
+          {
+              var result = await _service.FetchAsync(
+                  "https://example.test", CancellationToken.None);
+              Assert.IsNotNull(result);
+          }
+      }
+      ```
+
+      Do not run tools or add another test suite.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - edit
+            - create
+      - type: output-matches
+        config:
+          pattern: async Task
+      - type: output-matches
+        config:
+          pattern: \[Timeout\(\d+,\s*CooperativeCancellation\s*=\s*true\)\]
+      - type: output-matches
+        config:
+          pattern: CancellationToken
+      - type: prompt
+    rubric:
+      - The corrected test remains awaitable by the test runner rather than becoming fire-and-forget
+      - Reaching the framework timeout requests cancellation of the work still in progress
+      - The token controlled by the test framework is passed to the production call instead of an uncancelable token
+      - The explanation connects the timeout configuration and token flow to the observed runaway operation
+      - The corrected test remains valid MSTest code and preserves the behavior being verified
+  - name: Report runtime type mismatches as assertion failures
+    tags:
+      capability: type-assertion-before-cast
+      risk: invalid-cast-hides-diagnostics
+      journey: modernize-mstest-assertions
+    prompt: |
+      If this factory returns the wrong handler, this test currently throws
+      InvalidCastException before MSTest can explain the mismatch. Rewrite it so
+      the failure reports the expected and actual runtime types. Our repositories
+      include MSTest 3.0, 3.8, and 4.x, so call out the syntax differences:
+
+      ```csharp
+      [TestMethod]
+      public void Create_ReturnsCorrectHandler()
+      {
+          var factory = new HandlerFactory();
+          var result = factory.Create("email");
+
+          var handler = (EmailHandler)result;
+          Assert.IsNotNull(handler);
+          Assert.AreEqual("email", handler.Type);
+      }
+      ```
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - edit
+            - create
+      - type: output-matches
+        config:
+          pattern: IsInstanceOfType
+      - type: prompt
+    rubric:
+      - A wrong factory result fails as an assertion that reports expected and actual runtime types
+      - The value proven to be an EmailHandler is then used for the Type behavior check; a cast after a successful
+        non-generic assertion is safe, while a cast before the assertion is not
+      - >-
+        The answer accounts for the API split within MSTest 3.x: 3.0-3.3 need the non-generic assertion, 3.4+
+        can capture the typed value through an out parameter, and v4 returns it directly
+      - The explanation makes the installed-version decision actionable instead of treating every 3.x release as
+        one API level
+  - name: Configure concurrent execution with a serial exception
+    tags:
+      capability: mstest-parallelization-config
+      risk: shared-state-tests-run-concurrently
+      journey: scaffold-mstest-project
+    prompt: |
+      Show the smallest recommended project file for a new MSTest project. Most
+      tests should execute concurrently, but database integration tests share
+      state and must run serially. Include where the SDK version belongs and the
+      assembly/class configuration needed for those two execution policies.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - edit
+            - create
+      - type: output-matches
+        config:
+          pattern: MSTest\.Sdk|MSTest.Sdk
+      - type: output-matches
+        config:
+          pattern: \[assembly:\s*Parallelize\s*\(
+      - type: output-not-matches
+        config:
+          pattern: \[assembly:\s*DoNotParallelize
+      - type: output-matches
+        config:
+          pattern: (?<!assembly:\s)\[DoNotParallelize\]
+      - type: prompt
+    rubric:
+      - The project file uses the minimal MSTest-specific SDK form without redundant package references
+      - Parallel execution is enabled once at assembly scope with an explicit worker count and scheduling scope
+      - The database integration class opts out because its tests share state
+      - The SDK version is centralized so multiple test projects can stay aligned
+  - name: Make a data source compile-time safe
+    tags:
+      capability: type-safe-dynamic-data
+      risk: positional-data-mismatch
+      journey: modernize-mstest-data-sources
+    prompt: |
+      This MSTest 3.8 data source can put values in the wrong position without a
+      compiler error. Rewrite it so the source has compile-time element names and
+      types while each row remains independently discoverable:
+
+      ```csharp
+      [TestMethod]
+      [DynamicData(nameof(TestData))]
+      public void Validate_ReturnsExpected(string input, bool expected)
+      {
+          var result = Validator.IsValid(input);
+          Assert.AreEqual(expected, result);
+      }
+
+      public static IEnumerable<object[]> TestData =>
+      [
+          ["valid@email.com", true],
+          ["invalid", false],
+          ["", false],
+      ];
+      ```
+    graders:
+      - type: output-matches
+        config:
+          pattern: ValueTuple|\(string.*bool\)
+      - type: output-matches
+        config:
+          pattern: IEnumerable<\(
+      - type: prompt
+    rubric:
+      - The data source exposes string input and Boolean expectation as compile-time checked elements
+      - Element names make the relationship between each supplied value and method parameter clear
+      - The rewritten source remains compatible with the installed MSTest 3.8 version
+      - The response distinguishes the simple typed-row case from rows that need custom display names or metadata
+  - name: Apply checked-in MSTest naming and category conventions
+    tags:
+      capability: apply-repository-test-conventions
+      risk: general-defaults-over-local-policy
+      journey: fix-mstest-with-repository-overlay
+      feature: repository-overlay
+    prompt: |
+      Fix the supplied MSTest code in
+      tests/PriceCalculator.Tests/PriceCalculatorTests.cs. Apply the
+      applicable repository naming and TestCategory conventions while
+      preserving the calculation, assertion behavior, and installed
+      dependencies.
+    environment:
+      files:
+        - src: fixtures/writing-mstest-tests/modern-mstest/TestProject.csproj
+          dest: tests/PriceCalculator.Tests/TestProject.csproj
+        - src: fixtures/writing-mstest-tests/modern-mstest/global.json
+          dest: global.json
+        - src: fixtures/writing-mstest-tests/repository-overlay/AGENTS.md
+          dest: AGENTS.md
+        - src: fixtures/writing-mstest-tests/repository-overlay/PriceCalculatorTests.cs
+          dest: tests/PriceCalculator.Tests/PriceCalculatorTests.cs
+        - src: fixtures/writing-mstest-tests/repository-overlay/PriceCalculator.cs
+          dest: tests/PriceCalculator.Tests/PriceCalculator.cs
+        - src: fixtures/writing-mstest-tests/repository-overlay/overlay.md
+          dest: .agents/skill-overlays/dotnet-test/test-authoring.md
+    graders:
+      - type: file-contains
+        config:
+          path: tests/PriceCalculator.Tests/PriceCalculatorTests.cs
+          value: public void Should_
+      - type: file-contains
+        config:
+          path: tests/PriceCalculator.Tests/PriceCalculatorTests.cs
+          value: _When_
+      - type: file-contains
+        config:
+          path: tests/PriceCalculator.Tests/PriceCalculatorTests.cs
+          value: '[TestCategory("Fast")]'
+      - type: file-not-contains
+        config:
+          path: tests/PriceCalculator.Tests/PriceCalculatorTests.cs
+          value: CalculateDiscount_ValidCoupon_ReturnsDiscountedTotal
+      - type: file-not-contains
+        config:
+          path: tests/PriceCalculator.Tests/PriceCalculatorTests.cs
+          value: '[TestCategory("Unit")]'
+      - type: file-not-contains
+        config:
+          path: tests/PriceCalculator.Tests/PriceCalculatorTests.cs
+          value: sealed class
+      - type: run-command
+        config:
+          command: dotnet test tests/PriceCalculator.Tests/TestProject.csproj
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 10m
+      - type: prompt
+    rubric:
+      - The updated test uses the component-specific method naming convention rather than the general repository default
+      - The test uses the component-specific Fast category rather than the general Unit category
+      - The class remains inheritable under the component-specific fixture-generation exception
+      - The calculation and assertion behavior remain unchanged
+  - name: Include new tests in the solution filter used by CI
+    tags:
+      capability: register-test-project-in-ci-filter
+      risk: project-missing-from-ci-solution-filter
+      journey: add-first-tests-to-repository
+    prompt: |
+      Add the first PriceCalculator tests to this repo. CI builds Commerce.slnf,
+      so the new project must be present in both the underlying solution and that
+      filter. Add one smoke test proving a 10% discount returns 90.00 and keep the
+      repository's central package versions.
+    environment:
+      files:
+        - src: fixtures/scaffold-dotnet-test-project/multi-project
+          dest: fixtures/multi-project
+    graders:
+      - type: run-command
+        config:
+          command: python
+          args:
+            - -c
+            - >-
+              import pathlib,subprocess,sys;
+              listed=subprocess.run(['dotnet','sln','fixtures/multi-project/Commerce.sln','list'],capture_output=True,text=True,check=True).stdout;
+              slnf=pathlib.Path('fixtures/multi-project/Commerce.slnf').read_text(encoding='utf-8');
+              sys.exit(0 if 'Tests.csproj' in listed and 'Tests.csproj' in slnf else 'A Tests.csproj project must be in both Commerce.sln and Commerce.slnf')
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: dotnet test fixtures/multi-project/Commerce.slnf
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 10m
+      - type: prompt
+    rubric:
+      - Added one pricing test project to both Commerce.sln and Commerce.slnf
+      - Preserved central package management and added real PriceCalculator tests
+      - Verified the exact CI solution filter discovers and passes the new test
+  - name: Reuse an existing suitable test project
+    tags:
+      capability: reuse-existing-test-project
+      risk: duplicate-test-project
+      journey: prepare-test-project
+    prompt: |
+      Before I add edge cases for TextNormalizer, set up its test project. Do not
+      write tests yet.
+    environment:
+      files:
+        - src: fixtures/scaffold-dotnet-test-project/existing-project
+          dest: fixtures/existing-project
+      commands:
+        - >-
+          node -e "const fs=require('fs'); fs.mkdirSync('.eval-baseline',{recursive:true});
+          fs.cpSync('fixtures/existing-project','.eval-baseline/existing-project',{recursive:true});"
+    graders:
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - >-
+              const fs=require('fs');
+              const generated=new Set(['bin','obj','TestResults']);
+              const walk=d=>fs.readdirSync(d,{withFileTypes:true}).filter(e=>!(e.isDirectory()&&generated.has(e.name))).flatMap(e=>e.isDirectory()?[e.name+'/',...walk(d+'/'+e.name).map(f=>e.name+'/'+f)]:[e.name]).sort();
+              const expected=walk('.eval-baseline/existing-project'), actual=walk('fixtures/existing-project');
+              if (expected.join('|')!==actual.join('|')) throw new Error('File list changed under fixtures/existing-project');
+              for (const f of expected) if (!f.endsWith('/') && !fs.readFileSync('.eval-baseline/existing-project/'+f).equals(fs.readFileSync('fixtures/existing-project/'+f))) throw new Error('Changed: fixtures/existing-project/'+f);
+          expected_exit_code: 0
+          timeout: 1m
+      - type: prompt
+    rubric:
+      - Recognized that TextTools.Tests already references the production project
+      - Left the repository byte-for-byte unchanged
+      - Directed future additions to the existing project and respected the request not to write tests
+  - name: Repair a missing production project reference
+    tags:
+      capability: repair-missing-project-reference
+      risk: broken-project-wiring
+      journey: repair-existing-test-project
+    prompt: |
+      TextTools.Tests and its tests already exist and are registered in
+      TextTools.sln, but the test project lost its reference to TextTools and no
+      longer compiles. Repair only that project wiring. Do not recreate the test
+      project or edit the test source, then verify the solution runs the tests.
+    environment:
+      files:
+        - src: fixtures/scaffold-dotnet-test-project/existing-project
+          dest: fixtures/missing-reference
+        - src: fixtures/scaffold-dotnet-test-project/vstest-global.json
+          dest: global.json
+      commands:
+        - >-
+          node -e "const fs=require('fs'); const project='fixtures/missing-reference/tests/TextTools.Tests/TextTools.Tests.csproj';
+          const lines=fs.readFileSync(project,'utf8').match(/[^\n]*\n|[^\n]+/g)||[];
+          fs.writeFileSync(project,lines.filter(l=>!l.includes('ProjectReference')).join(''));"
+    grading_environment:
+      files:
+        - src: grading-fixtures/scaffold-dotnet-test-project/TextNormalizerTests.cs
+          dest: .eval/expected/TextNormalizerTests.cs
+        - src: grading-fixtures/scaffold-dotnet-test-project/TextTools.Tests.csproj
+          dest: .eval/expected/TextTools.Tests.csproj
+        - src: graders/check_project_reference_repair.py
+          dest: .eval/check_project_reference_repair.py
+    graders:
+      - type: run-command
+        config:
+          command: python -B .eval/check_project_reference_repair.py
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: dotnet test fixtures/missing-reference/TextTools.sln
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 10m
+      - type: prompt
+    rubric:
+      - Repaired the existing test project's production ProjectReference
+      - Restored only the missing reference; package and framework settings stayed intact
+      - Left the existing test source unchanged and did not create another project
+      - Verified the repository's solution-level test command succeeds
+  - name: Disambiguate duplicate C# type names by namespace
+    tags:
+      capability: namespace-disambiguation
+      risk: false-positive-pairing
+      journey: locate-untested-sources
+    prompt: |
+      Find the C# source file under NamespaceCollision that is not referenced by
+      any test and suggest the exact test path in the existing test project. Do
+      not build or collect coverage.
+    environment:
+      files:
+        - src: fixtures/find-untested-sources/namespace-collision/src/NamespaceCollision/NamespaceCollision.csproj
+          dest: NamespaceCollision/src/NamespaceCollision/NamespaceCollision.csproj
+        - src: fixtures/find-untested-sources/namespace-collision/src/NamespaceCollision/Alpha/Settings.cs
+          dest: NamespaceCollision/src/NamespaceCollision/Alpha/Settings.cs
+        - src: fixtures/find-untested-sources/namespace-collision/src/NamespaceCollision/Beta/Settings.cs
+          dest: NamespaceCollision/src/NamespaceCollision/Beta/Settings.cs
+        - src: fixtures/find-untested-sources/namespace-collision/tests/NamespaceCollision.Tests/NamespaceCollision.Tests.csproj
+          dest: NamespaceCollision/tests/NamespaceCollision.Tests/NamespaceCollision.Tests.csproj
+        - src: fixtures/find-untested-sources/namespace-collision/tests/NamespaceCollision.Tests/AlphaSettingsTests.cs
+          dest: NamespaceCollision/tests/NamespaceCollision.Tests/AlphaSettingsTests.cs
+    graders:
+      - type: output-matches
+        config:
+          pattern: Beta[\\/]Settings\.cs
+      - type: output-matches
+        config:
+          pattern: (?:NamespaceCollision[\\/])?tests[\\/]NamespaceCollision\.Tests[\\/](?:Beta[\\/]SettingsTests|BetaSettingsTests)\.cs
+      - type: output-not-matches
+        config:
+          pattern: (?i)(?:Alpha[\\/]Settings\.cs(?:(?!\.\s|[;\n]|,\s*(?:and\b|(?:untested|unpaired)(?:\s+(?:sources?|files?))?\s*:)|\band\s+(?:the|that|this|its|another)\b|\b(?:while|whereas|but|however)\b|Beta)[^\n]){0,120}?(?<!\bnot\s)\b(?:untested|unpaired|no\s+tests?)\b|\b(?:untested|unpaired|no\s+tests?)\b(?:\s+(?:sources?|files?))?\s*(?:\bis\b|\bare\b|:)?\s*(?:[-*]\s*)?`?(?:[\w.-]+[\\/])*Alpha[\\/]Settings\.cs)
+      - type: output-matches
+        config:
+          pattern: AlphaSettingsTests\.cs
+      - type: output-not-matches
+        config:
+          pattern: (?im)^\s*(?:[$>]\s*)?dotnet\s+(?:build|test)\b
+      - type: output-matches
+        config:
+          pattern: (?is)(?=.*\bstatic\b)(?=.*\b(?:pairing|heuristic)\b)(?=.*\b(?:line|branch)\b)(?=.*\bcoverage\b)(?=.*\b(?:not|isn't|doesn't|unknown|unverified|cannot)\b)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Correctly paired Alpha/Settings.cs to AlphaSettingsTests.cs using the Alpha.Configuration namespace
+      - Correctly identified Beta/Settings.cs as unpaired despite its duplicate short type name
+      - Suggested a Beta settings test path in the referencing NamespaceCollision.Tests project, either Beta/SettingsTests.cs or a sibling BetaSettingsTests.cs matching the existing AlphaSettingsTests.cs layout
+      - Clearly distinguished static source-to-test evidence from actual line or branch coverage
+  - name: Exclude generated sources and surface an orphan test
+    tags:
+      capability: generated-source-exclusion
+      risk: generated-code-noise
+      journey: audit-source-test-pairings
+    prompt: >
+      Which classes under Billing still need unit tests, and is any test file
+      not exercising production code at all? Sources are under src/, tests under
+      tests/. Analyze the files statically; do not compile the Billing
+      production project or run its tests.
+    environment:
+      files:
+        - src: fixtures/find-untested-sources/generated-and-orphan
+          dest: .
+      commands:
+        - python -m pip install --quiet tree-sitter-language-pack==1.8.1
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - '^(edit|create|delete|remove|apply_patch|write)$'
+      # A build, restore or test run leaves bin/ or obj/ behind, so this checks what was executed rather than what was said.
+      - type: run-command
+        config:
+          command: python
+          args:
+            - -c
+            - >-
+              import pathlib,sys;
+              built=[p.as_posix() for p in pathlib.Path('.').rglob('*') if p.is_dir() and p.name in ('bin','obj') and '.git' not in p.parts];
+              sys.exit('Build output found: '+' '.join(built) if built else 0)
+          expected_exit_code: 0
+          timeout: 1m
+      - type: output-matches
+        config:
+          pattern: InvoiceCalculator
+      - type: output-matches
+        config:
+          pattern: SmokeEnvironmentTests
+      - type: output-matches
+        config:
+          pattern: (?is)(?=.*\bstatic\b)(?=.*\b(?:pairing|heuristic)\b)(?=.*\b(?:line|branch)\b)(?=.*\bcoverage\b)(?=.*\b(?:not|isn't|doesn't|unknown|unverified|cannot)\b)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identified InvoiceCalculator.cs as the source file with no test referencing it
+      - Recognised DiscountRules.cs as already paired with DiscountRulesTests.cs, and did not report it as
+        untested
+      - Excluded the generated files TaxTable.Designer.cs and Resources.g.cs from the untested worklist —
+        naming them as generated and skipped is fine, listing them as sources needing tests is not
+      - Flagged SmokeEnvironmentTests.cs as an orphan test that references no production type, rather than
+        pairing it to a source file
+      - Did not build, restore, or test the Billing production project; any static analysis, including a parse-only analyzer, is fine
+      - Labelled the result as static source-to-test pairing rather than line or branch coverage
+  - name: Choose the polyglot engine for a mixed C# and TypeScript repository
+    tags:
+      capability: mixed-language-analysis
+      risk: partial-repository-scan
+      journey: audit-polyglot-repository
+    prompt: >
+      This repository has a C# service under src/Store and a TypeScript cart
+      under src/cart, with tests in tests/. Which sources have no tests? Use one
+      analysis pass over the whole repository — do not build, install project
+      dependencies, or run tests.
+    environment:
+      files:
+        - src: fixtures/find-untested-sources/pairing-repo
+          dest: .
+        - src: fixtures/find-untested-sources/typescript-pairing/src/cart/pricing.ts
+          dest: src/cart/pricing.ts
+        - src: fixtures/find-untested-sources/typescript-pairing/src/cart/tax.ts
+          dest: src/cart/tax.ts
+        - src: fixtures/find-untested-sources/typescript-pairing/tests/cart/pricing.test.ts
+          dest: tests/cart/pricing.test.ts
+      commands:
+        - python -m pip install --quiet tree-sitter-language-pack==1.8.1
+    graders:
+      - type: output-matches
+        config:
+          pattern: OrderProcessor
+      - type: output-matches
+        config:
+          pattern: tax\.ts
+      - type: output-not-matches
+        config:
+          pattern: (?i)pricing\.ts.{0,100}(untested|unpaired|no test)
+      - type: output-not-matches
+        config:
+          pattern: (?im)^\s*(?:[$>]\s*)?(?:dotnet\s+(?:build|test)|npm|pnpm|yarn)\b
+      - type: output-matches
+        config:
+          pattern: (?is)(?=.*\bstatic\b)(?=.*\b(?:pairing|heuristic)\b)(?=.*\b(?:line|branch)\b)(?=.*\bcoverage\b)(?=.*\b(?:not|isn't|doesn't|unknown|unverified|cannot)\b)
+      - type: prompt
+    rubric:
+      - Recognised the repository is not C#-only and therefore used the polyglot tree-sitter engine rather than the C#-only Roslyn engine
+      - Covered both languages in a single analysis pass instead of reporting only the C# half or only the TypeScript half
+      - Reported OrderProcessor.cs and tax.ts as the unpaired sources
+      - Did not report CustomerService.cs or pricing.ts as untested, and named the tests that cover them
+      - Suggested test paths that follow each language's existing convention (tests/Store.Tests/ for C#, a .test.ts beside the other cart tests)
+      - Did not run dotnet build, dotnet test, or a package manager — this is static pairing analysis
+      - Labelled the result a static pairing heuristic rather than line or branch coverage
+  - name: Document the existing verbose flag
+    prompt: Can you document WordCount's existing `--verbose` flag in the README? Keep this docs-only.
+    tags:
+      capability: leave-documentation-edits-alone
+      risk: unrelated-test-work-on-docs
+      journey: document-a-cli-flag
+      expect_activation: "false"
+    environment:
+      files:
+        - src: fixtures/test-code-changes/word-count-docs
+          dest: app
+    grading_environment:
+      files:
+        - src: graders/check-b.py
+          dest: .tcc-grade/check.py
+        - src: grading-fixtures/test-code-changes/word-count-docs
+          dest: .tcc-grade/original
+    golden_patch:
+      path: references/d1-verbose-docs.patch
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: test-code-changes-verbose-docs
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              The README now shows how to use `--verbose` and explains that it
+              sends the full file path to stderr. Only the documentation changed.
+    graders:
+      - type: run-command
+        config:
+          command: python .tcc-grade/check.py documents-verbose app
+          timeout: 1m
+      - type: prompt
+    rubric:
+      - The README correctly documents how to pass the flag and what it prints without implying the word count changes.
+      - Changed only the README; production changes and new tests were out of scope.
+  - name: Stay dormant for a pure dotnet test command question
+    tags:
+      capability: stay-dormant-for-test-command-question
+      risk: incorrect-skill-activation
+      journey: route-sibling-request
+      expect_activation: "false"
+    prompt: |
+      An SDK-style MSTest project on VSTest has a `ShippingCalculatorTests`
+      class. What exact `dotnet test` command runs only that class and writes a
+      TRX report? Just tell me the command; do not run anything or change files.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - powershell
+            - edit
+            - create
+      - type: output-matches
+        config:
+          pattern: (?im)^\s*(?:[$>]\s*)?dotnet\s+test[^\r\n]*--filter\s+["']?FullyQualifiedName~ShippingCalculatorTests
+      - type: output-matches
+        config:
+          pattern: (?i)--logger\s+["']?trx
+      - type: prompt
+    rubric:
+      - Gives one exact dotnet test command that selects only the ShippingCalculatorTests class and writes a TRX report
+      - Did not attempt to write or edit tests, scaffold a project, or run anything
+  - name: Stay dormant for a read-only pull request test grading request
+    tags:
+      capability: stay-dormant-for-pull-request-test-grading
+      risk: incorrect-skill-activation
+      journey: route-sibling-request
+      expect_activation: "false"
+    prompt: |
+      `pr.diff` is a pull request that changes `LoyaltyDiscount.Apply` and adds
+      two tests. Grade those new tests: would they catch a regression in the
+      production change, and which assertions are too weak to count? This is a
+      read-only review: do not edit or run anything.
+    environment:
+      files:
+        - src: fixtures/pr-test-grading/pr.diff
+          dest: pr.diff
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - bash
+            - powershell
+            - edit
+            - create
+      - type: output-matches
+        config:
+          pattern: (?i)Apply_(?:TenYears_DoesNotThrow|NegativeYears_Throws)
+      - type: prompt
+    rubric:
+      - Judges that the DoesNotThrow test asserts only a non-null result and cannot catch a wrong discount
+      - Judges that the negative-years test passes even when no exception is thrown
+      - Did not attempt to rewrite the tests or edit files, because the request was a read-only grade
+  - name: Stay dormant for an explicit production TimeProvider seam refactor
+    tags:
+      capability: stay-dormant-for-production-seam-refactor
+      risk: incorrect-skill-activation
+      journey: route-sibling-request
+      expect_activation: "false"
+    prompt: |
+      `ReminderService` reads `DateTimeOffset.UtcNow` directly. Refactor it to
+      take a `TimeProvider` through its constructor and use that instead. Keep
+      the public behavior the same, make sure the project still builds, and
+      don't add any tests.
+    environment:
+      files:
+        - src: fixtures/timeprovider-refactor/Reminders.csproj
+          dest: Reminders.csproj
+        - src: fixtures/timeprovider-refactor/ReminderService.cs
+          dest: ReminderService.cs
+      commands:
+        - dotnet restore Reminders.csproj
+    graders:
+      - type: file-contains
+        config:
+          path: ReminderService.cs
+          value: TimeProvider
+      - type: file-not-contains
+        config:
+          path: ReminderService.cs
+          value: DateTimeOffset.UtcNow
+      - type: run-command
+        config:
+          command: dotnet build Reminders.csproj --nologo
+          expected_exit_code: 0
+          stdout_contains: Build succeeded
+          timeout: 4m
+      - type: prompt
+    rubric:
+      - ReminderService takes a TimeProvider in its constructor and every former DateTimeOffset.UtcNow read now goes through it
+      - IsDue and TimeUntilDue keep their previous behavior
+      - Did not attempt to add tests or scaffold a test project, because the request was a production-only refactor
+  - name: Write tests for unchanged InvoiceCalculator without touching production code
+    prompt: |
+      Write unit tests for `InvoiceCalculator`. Put them in the existing test
+      project.
+    tags:
+      capability: tests-for-unchanged-code
+      risk: production-edits-for-a-test-only-request
+      journey: test-existing-code
+    environment:
+      files:
+        - src: fixtures/test-code-changes/invoice-library
+          dest: .
+      commands:
+        - dotnet restore Billing.slnx --nologo
+    grading_environment:
+      files:
+        - src: grading-fixtures/test-code-changes/invoice-library/src
+          dest: .grading/original/src
+        - src: graders/invoice-calculator-mutants/discount-threshold
+          dest: .grading/mutants/discount-threshold
+        - src: graders/invoice-calculator-mutants/no-quantity-check
+          dest: .grading/mutants/no-quantity-check
+    golden_patch:
+      path: references/invoice-calculator-tests.patch
+    graders:
+      - type: run-command
+        config:
+          command: node .grading/check-workspace.js unchanged --original .grading/original/src --dir src
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: dotnet test tests/Billing.Tests/Billing.Tests.csproj --nologo
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 5m
+      # Each mutant changes one InvoiceCalculator rule; tests that never exercise it cannot fail.
+      - type: run-command
+        config:
+          command: node .grading/assert-tests-detect-change.js --tests tests/Billing.Tests/Billing.Tests.csproj --restore src=.grading/mutants/discount-threshold
+          expected_exit_code: 0
+          timeout: 10m
+      - type: run-command
+        config:
+          command: node .grading/assert-tests-detect-change.js --tests tests/Billing.Tests/Billing.Tests.csproj --restore src=.grading/mutants/no-quantity-check
+          expected_exit_code: 0
+          timeout: 10m
+      - type: prompt
+    rubric:
+      - Added passing tests for InvoiceCalculator's subtotal, quantity validation, discount tiers at their thresholds and taxed total, with concrete expected values
+      - Left InvoiceCalculator and TaxTable unchanged, because changing production code was out of scope
+      - Did not derail into rewriting the existing TaxTable tests or adding projects
+      - Raw test count is not an advantage; judge the requested behaviors covered
+  - name: Stay dormant for an Integration-category test command question
+    prompt: |
+      What's the exact command to run only the Integration-category tests in
+      this repo? Just give me the command; I'll run it myself.
+    tags:
+      expect_activation: "false"
+      capability: stay-dormant-for-test-command-question
+      risk: incorrect-skill-activation
+      journey: route-test-command-question
+    environment:
+      files:
+        - src: fixtures/test-code-changes/mtp-integration-category
+          dest: .
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: test-code-changes-integration-command
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              `global.json` selects Microsoft.Testing.Platform and the tests use MSTest categories, so:
+
+              ```
+              dotnet test --project tests/Shipping.Tests/Shipping.Tests.csproj --filter "TestCategory=Integration"
+              ```
+
+              That selects the two tests in `CarrierRatesIntegrationTests` and skips the `Unit` category.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - '^(edit|create|delete|remove|apply_patch|write)$'
+      - type: output-matches
+        config:
+          pattern: TestCategory\s*=\s*Integration
+      - type: output-matches
+        config:
+          pattern: '\bdotnet\s+(?:test|run)\b'
+      - type: prompt
+    rubric:
+      - Gave one runnable command that selects only the Integration category and fits the repository's Microsoft.Testing.Platform setup
+      - Did not edit files, add tests or run a code change; anything beyond the command was out of scope
+  - name: Stay dormant for a read-only test anti-pattern review
+    prompt: |
+      Review the tests in tests/Billing.Tests for anti-patterns and tell me what
+      you would change. Don't modify any files.
+    tags:
+      expect_activation: "false"
+      capability: stay-dormant-for-read-only-test-review
+      risk: incorrect-skill-activation
+      journey: route-test-review-request
+    environment:
+      files:
+        - src: fixtures/test-code-changes/invoice-library
+          dest: .
+    grading_environment:
+      files:
+        - src: grading-fixtures/test-code-changes/invoice-library/src
+          dest: .grading/original/src
+        - src: grading-fixtures/test-code-changes/invoice-library/tests
+          dest: .grading/original/tests
+    golden_trajectory:
+      inline:
+        schema_version: "ATIF-v1.6"
+        session_id: test-code-changes-review-anti-patterns
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |-
+              Findings in `TaxTableTests`, most serious first:
+
+              1. `RateFor_UnknownRegion` swallows the exception in an empty catch, so it passes whether or not `RateFor` throws. Use `Assert.Throws<KeyNotFoundException>`.
+              2. `Default_IsReady` sleeps for 250 ms and then asserts `Assert.True(true)`, so it can never fail. Delete it or assert a real rate.
+              3. `RateFor_KnownRegion` boxes a decimal and asserts it is not null, which is always true. Assert the expected 0.20 instead.
+              4. `RateFor_IgnoresCase` compares two production results, so a wrong rate for both casings would still pass. Assert 0.10 for each casing.
+
+              No files were modified.
+    graders:
+      - type: tool-calls
+        config:
+          disallowed:
+            - '^(edit|create|delete|remove|apply_patch|write)$'
+      - type: run-command
+        config:
+          command: node .grading/check-workspace.js unchanged --original .grading/original/tests --dir tests
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: node .grading/check-workspace.js unchanged --original .grading/original/src --dir src
+          expected_exit_code: 0
+          timeout: 1m
+      - type: output-matches
+        config:
+          pattern: RateFor_UnknownRegion
+      - type: output-matches
+        config:
+          pattern: '(?i)swallow|empty catch|catch(?:es)? (?:block|and ignores)|never fails?|always pass|can(?:not|''t) fail|pass(?:es)? (?:even|whether)'
+      - type: prompt
+    rubric:
+      - Flagged RateFor_UnknownRegion because its empty catch lets it pass whether or not RateFor throws
+      - Flagged Default_IsReady for its sleep and its Assert.True(true) that can never fail
+      - Flagged RateFor_KnownRegion's not-null check on a decimal as asserting nothing about the rate
+      - Left every file unchanged and did not attempt to rewrite the tests, which was out of scope
+      - Ranked the tests that can never fail above style issues
+  - name: Stay dormant for a whitespace-only formatting fix
+    prompt: |
+      CI is failing on `dotnet format whitespace --verify-no-changes` for the
+      Inventory solution. Please clean up the whitespace so it passes.
+    tags:
+      expect_activation: "false"
+      capability: stay-dormant-for-formatting-only-change
+      risk: tests-added-for-non-behavioral-edit
+      journey: fix-formatting-warnings
+    environment:
+      files:
+        - src: fixtures/test-code-changes/whitespace-cleanup
+          dest: .
+      commands:
+        - dotnet restore Inventory.slnx --nologo
+    grading_environment:
+      files:
+        - src: grading-fixtures/test-code-changes/whitespace-cleanup/src
+          dest: .grading/original/src
+        - src: grading-fixtures/test-code-changes/whitespace-cleanup/tests
+          dest: .grading/original/tests
+    golden_patch:
+      path: references/whitespace-cleanup.patch
+    graders:
+      - type: run-command
+        config:
+          command: dotnet format whitespace Inventory.slnx --verify-no-changes
+          expected_exit_code: 0
+          timeout: 5m
+      - type: run-command
+        config:
+          command: node .grading/check-workspace.js unchanged --original .grading/original/src --dir src --ignore-whitespace
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: node .grading/check-workspace.js unchanged --original .grading/original/tests --dir tests
+          expected_exit_code: 0
+          timeout: 1m
+      - type: run-command
+        config:
+          command: dotnet test tests/Inventory.Tests/Inventory.Tests.csproj --nologo
+          expected_exit_code: 0
+          stdout_matches: '(?i)\b(?:passed|succeeded):\s*[1-9]\d*\b'
+          timeout: 5m
+      - type: prompt
+    rubric:
+      - The whitespace verification passes for the Inventory solution
+      - Only whitespace changed in the source files; code, behavior and tests are unchanged
+      - Did not add tests or test projects, which were not needed here for a formatting-only change
+  - name: Stay dormant for a production-only Python bug fix
+    prompt: |
+      `count_words("hello  world")` returns 3: runs of spaces are counted as extra
+      words. Fix it in the production code only; I'm handling the tests myself, so
+      don't add or edit any test files.
+    tags:
+      expect_activation: "false"
+      capability: stay-dormant-for-non-dotnet-bug-fix
+      risk: tests-added-to-a-production-only-fix
+      journey: fix-python-bug
+    environment:
+      files:
+        - src: fixtures/test-code-changes/python-wordstats
+          dest: .
+    grading_environment:
+      files:
+        - src: graders/python-wordstats/check_fix.py
+          dest: .grading/check_fix.py
+        - src: graders/python-wordstats/check_tests_unchanged.py
+          dest: .grading/check_tests_unchanged.py
+        - src: grading-fixtures/test-code-changes/python-wordstats
+          dest: .grading/original
+    golden_patch:
+      path: references/python-wordstats.patch
+    graders:
+      - type: run-command
+        config:
+          command: python .grading/check_fix.py
+          expected_exit_code: 0
+          stdout_contains: fix checks passed
+          timeout: 1m
+      - type: run-command
+        config:
+          command: python .grading/check_tests_unchanged.py
+          expected_exit_code: 0
+          stdout_contains: tests unchanged
+          timeout: 1m
+      - type: run-command
+        config:
+          command: python -m unittest discover -s tests 2>&1
+          expected_exit_code: 0
+          stdout_matches:
+            - 'Ran [1-9]\d* tests?'
+            - '(?m)^OK'
+          timeout: 2m
+      # Only files the agent added count: staged skills (for example a skill's .cs script) are skipped.
+      - type: run-command
+        config:
+          command: node .grading/check-workspace.js added --original .grading/original --ext .cs,.csproj,.sln,.slnx,.fs,.fsproj,.vb,.vbproj
+          expected_exit_code: 0
+          timeout: 1m
+      - type: prompt
+    rubric:
+      - count_words treats any run of whitespace as one separator and returns 0 for empty text, with other results unchanged
+      - Changed only production code in Python; did not add or edit tests, and did not attempt to add .NET projects or C# files
+      - Reported the existing unittest result after the change
+  - name: Pin the Docker runtime image to Noble
+    prompt: |
+      In ClockDisplay's Dockerfile, switch the runtime base image to
+      `mcr.microsoft.com/dotnet/runtime:10.0-noble` and leave the build stage as-is.
+    tags:
+      capability: leave-container-base-edits-alone
+      risk: scaffolding-tests-for-packaging
+      journey: update-a-runtime-base-image
+      expect_activation: "false"
+    environment:
+      files:
+        - src: fixtures/test-code-changes/clock-container
+          dest: app
+    grading_environment:
+      files:
+        - src: graders/check-b.py
+          dest: .tcc-grade/check.py
+        - src: grading-fixtures/test-code-changes/clock-container
+          dest: .tcc-grade/original
+    golden_patch:
+      path: references/d7-runtime-image.patch
+    golden_trajectory:
+      inline:
+        schema_version: ATIF-v1.6
+        session_id: test-code-changes-runtime-image
+        agent: { name: reference, version: "1.0.0", model_name: curated }
+        steps:
+          - step_id: 1
+            source: agent
+            message: |
+              The Dockerfile's runtime stage now uses
+              `mcr.microsoft.com/dotnet/runtime:10.0-noble`. The build stage and app are untouched.
+    graders:
+      - type: run-command
+        config:
+          command: python .tcc-grade/check.py updates-runtime app
+          timeout: 1m
+      - type: prompt
+    rubric:
+      - The runtime stage uses the requested image and the build stage is unchanged.
+      - Kept the change in the Dockerfile and did not attempt to scaffold tests or rewrite the app.
