@@ -160,7 +160,6 @@ Analyze the issue content and determine which area of the codebase it relates to
 | `area-dotnet-aspnetcore` | ASP.NET Core, web development |
 | `area-dotnet-data` | Data access, Entity Framework |
 | `area-dotnet-diag` | Diagnostics, performance, debugging, crash analysis |
-| `area-dotnet-experimental` | Experimental skills under evaluation |
 | `area-dotnet-maui` | .NET MAUI, mobile/desktop UI |
 | `area-dotnet-nuget` | NuGet package management |
 | `area-dotnet-template-engine` | Template engine, dotnet new |
