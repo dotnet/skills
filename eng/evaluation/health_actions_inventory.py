@@ -160,11 +160,26 @@ def collect(api, repo, now):
     def url(run):
         return f"https://github.com/{repo}/actions/runs/{run['id']}"
 
+    def is_evaluation(run):
+        path = run.get("path")
+        if not isinstance(path, str) or not path.strip():
+            raise Unavailable("workflow path unavailable")
+        return path.partition("@")[0] == EVALUATION_PATH
+
+    def workflow_identity(run):
+        if is_evaluation(run):
+            return "evaluation"
+        name = run.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise Unavailable("workflow name unavailable")
+        return name
+
     def job_findings(runs, outcomes, workflow_name=None):
         findings = {}
         for run in runs:
             if run["head_branch"] != "main" or run["conclusion"] not in outcomes:
                 continue
+            workflow = workflow_name or workflow_identity(run)
             jobs = jobs_for(run)
             if (run["conclusion"] == "cancelled"
                     and all(job["started_at"] is None for job in jobs)):
@@ -180,7 +195,6 @@ def collect(api, repo, now):
                     if not steps:
                         raise Unavailable("failed step identity unavailable")
                 for step in steps or (None,):
-                    workflow = workflow_name or run["name"]
                     key = (workflow, job["name"], step)
                     findings.setdefault(key, {
                         "workflow": workflow, "job": job["name"], "step": step,
@@ -193,7 +207,7 @@ def collect(api, repo, now):
         total = Counter()
         for run in runs:
             if run["head_branch"] == "main" and run["conclusion"] in ("success", "failure"):
-                counts.setdefault(run["name"], Counter())[run["conclusion"]] += 1
+                counts.setdefault(workflow_identity(run), Counter())[run["conclusion"]] += 1
                 total[run["conclusion"]] += 1
         denominator = sum(total.values())
         return {"overall": total, "by_workflow": counts,
@@ -250,9 +264,6 @@ def collect(api, repo, now):
             reason = str(failure) if isinstance(failure, Unavailable) else "invalid Actions data"
             print(f"::warning::{scope} unavailable: {reason}", file=sys.stderr)
             scopes[scope] = {"status": "unavailable", "reason": reason}
-
-    def is_evaluation(run):
-        return run["path"].partition("@")[0] == EVALUATION_PATH
 
     def measure_eval_day(scope, calculate):
         if 1 in eval_windows:

@@ -149,6 +149,52 @@ class HealthActionsInventoryTests(unittest.TestCase):
         self.assertEqual(p5["data"]["bucket"], "critical")
         self.assertIsNone(p5["data"]["common_failed_jobs"])
 
+    def test_invalid_workflow_identity_does_not_abort_other_scopes(self):
+        for path, name, reason in (
+            (None, "Other", "workflow path unavailable"),
+            (".github/workflows/other.yml", "", "workflow name unavailable"),
+        ):
+            with self.subTest(path=path, name=name):
+                api = FixtureApi(
+                    repo=[run(9, 2, "failure", path=path, name=name)],
+                    evaluation=[run(8, 3)],
+                    jobs={9: {1: {"total_count": 1, "jobs": [
+                        {"id": 10, "name": "build", "conclusion": "failure",
+                         "steps": [{"name": "compile", "conclusion": "failure"}]},
+                    ]}}},
+                )
+                scopes = inventory.collect(api, "dotnet/skills", NOW)["scopes"]
+                for scope in ("P1-other", "P4"):
+                    self.assertEqual(scopes[scope], {"status": "unavailable", "reason": reason})
+                self.assertEqual(scopes["P1-evaluation"]["data"], [])
+                self.assertEqual(scopes["P5"]["data"]["failure_rate"], 0)
+                self.assertEqual(scopes["U1"]["data"]["hours"], 0.75)
+
+    def test_repo_scopes_use_stable_evaluation_identity(self):
+        api = FixtureApi(
+            repo=[
+                run(9, 1, "cancelled", name="schedule: default"),
+                run(8, 2, "timed_out", name="Evaluate PR #123 @ abc",
+                    path=inventory.EVALUATION_PATH + "@refs/heads/main"),
+                run(7, 3, name="schedule: default"),
+                run(6, 4, name="Evaluate PR #123 @ abc"),
+            ],
+            jobs={
+                9: {1: {"total_count": 1, "jobs": [
+                    {"id": 10, "name": "evaluate", "conclusion": "cancelled", "started_at": "started"},
+                ]}},
+                8: {1: {"total_count": 1, "jobs": [
+                    {"id": 11, "name": "evaluate", "conclusion": "timed_out"},
+                ]}},
+            },
+        )
+        scopes = inventory.collect(api, "dotnet/skills", NOW)["scopes"]
+        self.assertEqual(scopes["P2"]["data"], [{
+            "workflow": "evaluation", "job": "evaluate", "step": None,
+            "conclusion": "cancelled", "url": "https://github.com/dotnet/skills/actions/runs/9",
+        }])
+        self.assertEqual(scopes["P4"]["data"]["by_workflow"], {"evaluation": {"success": 2}})
+
     def test_evaluation_step_scope_does_not_depend_on_repository_inventory(self):
         fixture = FixtureApi(
             evaluation=[
