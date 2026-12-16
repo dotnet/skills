@@ -17,8 +17,10 @@ Every health finding MUST be assigned a deterministic **fingerprint** — a stri
 fingerprint = "pipeline:{workflow_name}:{job_name}:{failed_step}:{conclusion}"
 ```
 
-- Normalize `workflow_name` by lowercasing and replacing spaces with hyphens
-- Normalize `job_name` and `failed_step` the same way
+- The collector supplies the exact fingerprint, severity, and run URL. Copy
+  these values without rewriting them.
+- The collector lowercases components, replaces unsupported characters with
+  hyphens, and removes trailing comma-separated matrix values from job names.
 - Same workflow + job + step + conclusion = same finding (even across different run IDs)
 - A workflow that fails in a _different_ step is a _different_ finding
 - For timeouts/cancellations: `pipeline:{workflow_name}:{job_name}:timeout`

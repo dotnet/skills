@@ -1351,26 +1351,25 @@ or unreadable, apply the carry-forward rule in Step 2 and state the reason.
 Do not interpret unavailable results as zero. A complete result with an empty
 findings list or a null `bucket` has no current findings for that scope.
 
+For P1 and P2, each row is one finding. For P3, P5, and P6, emit a finding
+only when `data.finding` is not null. Copy `fingerprint`, `url`, and `severity`
+from that row or object verbatim into `active_findings`, and use those same
+values in the report and any investigation dispatch. Never compute a new
+fingerprint from display names or substitute a repository link for the run URL.
+If any required finding field is missing, treat that scope as unavailable.
+
 **P1 — Failed workflow runs on `main` in last 24h:**
 Read `P1-evaluation` and `P1-other` independently. An unavailable scope must
 not prevent resolution of an absent finding from the other complete scope.
-Use each row's `workflow`, `job`, `step`, `conclusion`, and `url`.
-- Fingerprint: `pipeline:{workflow_name}:{job_name}:{failed_step}:{conclusion}`
-- Severity: 🔴 Critical if `evaluation` workflow fails; 🟡 Warning for others
-- **Noise suppression:** Check if the finding matches a static known-noise
-  pattern from the imported health-check knowledge. If it matches, demote
-  severity to 🔵 Info.
+Use `workflow`, `job`, `step`, and `conclusion` as display text only.
 
 **P2 — Cancelled/timed-out runs in last 24h:**
-Use each row's `workflow`, `job`, `conclusion`, and `url`. A cancellation
+Use `workflow`, `job`, and `conclusion` as display text only. A cancellation
 before any job started uses `workflow` as the job name.
-- Fingerprint: `pipeline:{workflow_name}:{job_name}:timeout`
-- Severity: 🟡 Warning
 
 **P3 — Evaluation duration trend:**
 Use `average_minutes` for completed evaluation runs on `main` over 14 days and
 the computed `bucket` (warning above 50 minutes, critical above 55 minutes).
-- Fingerprint: `resource:eval-duration:{bucket}` (bucket = "warning" or "critical")
 
 **P4 — Workflow failure rate (7-day rolling):**
 Use the overall 7-day `failure_rate` on `main`, or report unavailable when
@@ -1381,7 +1380,6 @@ there were no successful or failed runs. The summary includes counts by workflow
 Use the computed `bucket`, `failure_rate`, `non_success_rate`, and completed run
 counts across all branches and event types. Cancelled runs do not enter the
 failure rate denominator. The bucket is critical above 30% and warning above 15%.
-- Fingerprint: `pipeline:evaluation:failure-rate:{bucket}` (bucket = "critical" or "warning")
 - A complete P5 measurement replaces the previous P5 result. Resolve an old P5
   fingerprint if its bucket is no longer present, including a critical to warning
   change. If P5 is unavailable, carry the previous P5 finding forward unchanged.
@@ -1390,14 +1388,10 @@ Also include in the finding details:
 - Failure counts in `by_event` and the sample `failed_urls`.
 - `common_failed_jobs`, if available. Missing job enrichment does not invalidate
   the run-level failure rate.
-- Use the first `failed_urls` entry (the newest failure) as the canonical
-  numeric Actions run evidence URL.
 
 **P6 — Evaluation scheduled run cancellation rate (last 24h):**
 Use the completed scheduled `main` run counts, `cancellation_rate`, and the computed
-`bucket` (warning above 30%, critical above 60%). Use `cancelled_url` as the
-canonical numeric Actions run evidence URL.
-- Fingerprint: `pipeline:evaluation:schedule-cancellation:{bucket}` (bucket = "critical" or "warning")
+`bucket` (warning above 30%, critical above 60%).
 
 This detects when the evaluation pipeline consistently takes longer than the schedule interval (e.g., runs every 2h but takes >2h to complete), causing the concurrency group to cancel in-flight runs.
 
@@ -1543,7 +1537,9 @@ After collecting all findings, perform the diff:
    trend-table text. If any accepted active finding is ambiguous, duplicated,
    or invalid, reject the complete migration and use empty previous state.
 
-2. **Compute current fingerprints** for all findings collected in Step 1.
+2. **Index current findings by fingerprint**. For Actions evidence, use the
+   collector's exact values as described in Step 1.1. Compute fingerprints only
+   for findings that do not come from the collector.
    Track the observation scope for every check (P1-evaluation, P1-other, P2-P6,
    I1-I8, and U1-U3).
    When a check is skipped, incomplete, or fails to return enough data, mark
@@ -1870,7 +1866,7 @@ Before finishing, verify:
 - **CRITICAL — Safe output body must be inline**: When calling `publish-health-report`, the `body` field must contain the **complete, literal issue body text**. NEVER write the body to a file and use a shell reference like `$(cat file.txt)` — safe outputs are literal JSON strings, not shell-evaluated. Pass the body directly as the string value.
 - **CRITICAL — Investigation Results section**: The `## 🔍 Investigation Results` section MUST always appear in the issue body template. The downstream [grooming workflow](https://github.com/${{ github.repository }}/actions/workflows/devops-health-groom.lock.yml) manages this section via a `replace-island` block. Index rows by the invisible same-repository fingerprint link marker, preserve one row for each active finding, update Pending rows to Dispatched in place, and add Pending rows for qualifying findings deferred by the budget. Append a row only when that fingerprint has no row. Do NOT wrap the section in island markers yourself — the groom adds those.
 - **Be data-driven**: Include specific numbers, durations, percentages, and links.
-- **Be precise with fingerprints**: Use the exact fingerprint formulas from the knowledge file. Consistency is critical — the same finding MUST produce the same fingerprint across runs.
+- **Be precise with fingerprints**: Copy collector fingerprints verbatim. For other findings, use the exact formulas from the knowledge file.
 - **First run handling**: If the validated dashboard body has no valid previous
   state, note: "⚠️ This is the first health check run. All findings appear as
   new. Diff will resume from next run."

@@ -7,6 +7,7 @@ import subprocess
 import sys
 from collections import Counter
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 from pathlib import Path
 from time import monotonic
 from urllib.parse import urlencode
@@ -20,6 +21,25 @@ EVALUATION_PATH = ".github/workflows/evaluation.yml"
 
 class Unavailable(Exception):
     pass
+
+
+def pipeline_fingerprint(*parts):
+    components = []
+    for part in parts:
+        if not isinstance(part, str) or not part.strip():
+            raise Unavailable("finding component unavailable")
+        slug = re.sub(r"[^a-z0-9._/()=-]+", "-", part.strip().lower())
+        slug = re.sub(r"^[^a-z0-9]+", "", slug)
+        components.append(slug or "name-" + sha256(part.encode()).hexdigest()[:12])
+    fingerprint = ":".join(("pipeline", *components))
+    if len(fingerprint) > 300:
+        components = [
+            slug[:59] + "-" + sha256(slug.encode()).hexdigest()[:12]
+            if len(slug) > 72 else slug
+            for slug in components
+        ]
+        fingerprint = ":".join(("pipeline", *components))
+    return fingerprint
 
 
 def timestamp(value):
@@ -72,7 +92,7 @@ def run_windows(api, endpoint, now, days):
                 raise Unavailable("Actions run count changed during pagination")
             for row in response["workflow_runs"]:
                 created = timestamp(row["created_at"])
-                if not start <= created <= end or type(row["id"]) is not int:
+                if not start <= created <= end or type(row["id"]) is not int or row["id"] < 1:
                     raise Unavailable("Actions run fell outside the requested slice")
                 rows[row["id"]] = row
         if len(rows) != total or rows.keys() & seen.keys():
@@ -176,6 +196,7 @@ def collect(api, repo, now):
 
     def job_findings(runs, outcomes, workflow_name=None):
         findings = {}
+        is_failure = outcomes == {"failure"}
         for run in runs:
             if run["head_branch"] != "main" or run["conclusion"] not in outcomes:
                 continue
@@ -189,15 +210,27 @@ def collect(api, repo, now):
             if not matched:
                 raise Unavailable("matching job identity unavailable")
             for job in matched:
+                name = job["name"]
+                if not isinstance(name, str) or not name.strip():
+                    raise Unavailable("job name unavailable")
+                # GitHub appends the matrix values to the job display name.
+                name = re.sub(r" \([^()]*,[^()]*\)$", "", name)
                 steps = ()
-                if outcomes == {"failure"}:
+                if is_failure:
                     steps = [step["name"] for step in job["steps"] if step["conclusion"] == "failure"]
                     if not steps:
                         raise Unavailable("failed step identity unavailable")
                 for step in steps or (None,):
-                    key = (workflow, job["name"], step)
-                    findings.setdefault(key, {
-                        "workflow": workflow, "job": job["name"], "step": step,
+                    parts = (step, "failure") if is_failure else ("timeout",)
+                    fingerprint = pipeline_fingerprint(workflow, name, *parts)
+                    severity = "warning"
+                    if fingerprint.startswith("pipeline:copilot-code-review"):
+                        severity = "info"
+                    elif is_failure and fingerprint.startswith("pipeline:evaluation:"):
+                        severity = "critical"
+                    findings.setdefault(fingerprint, {
+                        "fingerprint": fingerprint, "severity": severity,
+                        "workflow": workflow, "job": name, "step": step,
                         "conclusion": job["conclusion"], "url": url(run),
                     })
         return list(findings.values())
@@ -214,13 +247,15 @@ def collect(api, repo, now):
                 "failure_rate": total["failure"] / denominator if denominator else None}
 
     def mean_eval_minutes(runs):
-        minutes = [m for run in runs if run["head_branch"] == "main"
-                   and (m := run_minutes(run)) is not None]
-        if not minutes:
+        durations = [(run, m) for run in runs if run["head_branch"] == "main"
+                     and (m := run_minutes(run)) is not None]
+        if not durations:
             raise Unavailable("no completed main evaluation runs with duration")
-        mean = sum(minutes) / len(minutes)
-        return {"average_minutes": mean, "count": len(minutes),
-                "bucket": "critical" if mean > 55 else "warning" if mean > 50 else None}
+        mean = sum(minutes for _, minutes in durations) / len(durations)
+        severity = "critical" if mean > 55 else "warning" if mean > 50 else None
+        return {"average_minutes": mean, "count": len(durations), "bucket": severity,
+                "finding": {"fingerprint": f"resource:eval-duration:{severity}",
+                            "severity": severity, "url": url(durations[0][0])} if severity else None}
 
     def eval_failures(runs):
         runs = [run for run in runs if run["status"] == "completed"]
@@ -237,6 +272,8 @@ def collect(api, repo, now):
             "by_event": Counter(run["event"] for run in failed),
             "failed_urls": [url(run) for run in failed[:5]], "common_failed_jobs": None,
             "bucket": severity,
+            "finding": {"fingerprint": f"pipeline:evaluation:failure-rate:{severity}",
+                        "severity": severity, "url": url(failed[0])} if severity else None,
         }
 
     def scheduled_cancellations(runs):
@@ -245,11 +282,14 @@ def collect(api, repo, now):
         if not scheduled:
             raise Unavailable("no scheduled evaluation runs in window")
         cancelled = [run for run in scheduled if run["conclusion"] == "cancelled"]
+        severity = bucket(len(cancelled), len(scheduled), 30, 60)
         return {
             "total": len(scheduled), "cancelled": len(cancelled),
             "cancellation_rate": len(cancelled) / len(scheduled),
             "cancelled_url": url(cancelled[0]) if cancelled else None,
-            "bucket": bucket(len(cancelled), len(scheduled), 30, 60),
+            "bucket": severity,
+            "finding": {"fingerprint": f"pipeline:evaluation:schedule-cancellation:{severity}",
+                        "severity": severity, "url": url(cancelled[0])} if severity else None,
         }
 
     def measure(scope, windows, day, error, calculate):

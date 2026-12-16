@@ -47,6 +47,30 @@ class FixtureApi:
         return {"total_count": len(matching), "workflow_runs": matching[offset:offset + inventory.PAGE_SIZE]}
 
 
+def publication_scopes():
+    def failed_job(job_id, name, step):
+        return {"id": job_id, "name": name, "conclusion": "failure",
+                "steps": [{"name": step, "conclusion": "failure"}]}
+
+    api = FixtureApi(
+        repo=[
+            run(9, 1, "failure", name="pr-checklist", path=".github/workflows/pr-checklist.yml"),
+            run(8, 2, "failure", name="DevOps Health — Groom Dashboard",
+                path=".github/workflows/devops-health-groom.lock.yml"),
+        ],
+        jobs={
+            9: {1: {"total_count": 2, "jobs": [
+                failed_job(91, "pr-checklist / update (12, 1036)", "Update checklist comment"),
+                failed_job(92, "pr-checklist / update (13, 1037)", "Update checklist comment"),
+            ]}},
+            8: {1: {"total_count": 1, "jobs": [
+                failed_job(81, "Groom", "Refresh, then publish"),
+            ]}},
+        },
+    )
+    return inventory.collect(api, "dotnet/skills", NOW)["scopes"]
+
+
 class HealthActionsInventoryTests(unittest.TestCase):
     @patch.object(inventory, "PAGE_SIZE", 1)
     @patch.object(inventory, "FILTERED_RESULT_LIMIT", 3)
@@ -63,6 +87,10 @@ class HealthActionsInventoryTests(unittest.TestCase):
         self.assertEqual(p5["bucket"], "critical")
         self.assertEqual(p5["by_event"], {"pull_request": 1})
         self.assertEqual(p5["failed_urls"], ["https://github.com/dotnet/skills/actions/runs/8"])
+        self.assertEqual(p5["finding"], {
+            "fingerprint": "pipeline:evaluation:failure-rate:critical",
+            "severity": "critical", "url": p5["failed_urls"][0],
+        })
         self.assertEqual(scopes["P6"]["data"]["cancellation_rate"], 0.5)
         self.assertEqual(scopes["U2"]["data"]["count"], 3)
 
@@ -90,6 +118,7 @@ class HealthActionsInventoryTests(unittest.TestCase):
         self.assertEqual(p5["status"], "complete")
         self.assertEqual(p5["data"]["failure_rate"], 0)
         self.assertIsNone(p5["data"]["bucket"])
+        self.assertIsNone(p5["data"]["finding"])
         api.evaluation.pop()
         p5 = inventory.collect(api, "dotnet/skills", NOW)["scopes"]["P5"]
         self.assertEqual(p5["status"], "unavailable")
@@ -107,6 +136,10 @@ class HealthActionsInventoryTests(unittest.TestCase):
         self.assertEqual(scopes["P5"]["data"]["non_success_rate"], 1)
         self.assertEqual(scopes["P6"]["data"]["total"], 1)
         self.assertEqual(scopes["P6"]["data"]["bucket"], "critical")
+        self.assertEqual(scopes["P6"]["data"]["finding"], {
+            "fingerprint": "pipeline:evaluation:schedule-cancellation:critical",
+            "severity": "critical", "url": "https://github.com/dotnet/skills/actions/runs/4",
+        })
         self.assertEqual(scopes["U2"]["data"]["count"], 4)
 
     @patch.object(inventory, "PAGE_SIZE", 2)
@@ -190,6 +223,7 @@ class HealthActionsInventoryTests(unittest.TestCase):
         )
         scopes = inventory.collect(api, "dotnet/skills", NOW)["scopes"]
         self.assertEqual(scopes["P2"]["data"], [{
+            "fingerprint": "pipeline:evaluation:evaluate:timeout", "severity": "warning",
             "workflow": "evaluation", "job": "evaluate", "step": None,
             "conclusion": "cancelled", "url": "https://github.com/dotnet/skills/actions/runs/9",
         }])
@@ -215,6 +249,7 @@ class HealthActionsInventoryTests(unittest.TestCase):
         scopes = inventory.collect(api, "dotnet/skills", NOW)["scopes"]
         self.assertEqual(scopes["P1-other"]["status"], "unavailable")
         self.assertEqual(scopes["P1-evaluation"]["data"], [{
+            "fingerprint": "pipeline:evaluation:evaluate:grade:failure", "severity": "critical",
             "workflow": "evaluation", "job": "evaluate", "step": "grade",
             "conclusion": "failure", "url": "https://github.com/dotnet/skills/actions/runs/9",
         }])

@@ -15,9 +15,9 @@ from pathlib import Path
 
 # The evaluation workflow runs this file directly rather than discovering tests.
 if __package__:
-    from .test_health_actions_inventory import HealthActionsInventoryTests
+    from .test_health_actions_inventory import HealthActionsInventoryTests, publication_scopes
 else:
-    from test_health_actions_inventory import HealthActionsInventoryTests
+    from test_health_actions_inventory import HealthActionsInventoryTests, publication_scopes
 
 try:
     import yaml
@@ -666,6 +666,30 @@ class TokenFailoverTests(unittest.TestCase):
                 result = run_health_publisher(self, "", **options)
                 self.assertEqual(result["errors"], [message])
                 self.assertEqual(result["calls"], [])
+
+    def test_health_publisher_accepts_collector_matrix_and_punctuation_findings(self) -> None:
+        rows = publication_scopes()["P1-other"]["data"]
+        self.assertEqual(
+            [(row["fingerprint"], row["url"]) for row in rows],
+            [
+                ("pipeline:pr-checklist:pr-checklist-/-update:update-checklist-comment:failure",
+                 "https://github.com/dotnet/skills/actions/runs/9"),
+                ("pipeline:devops-health-groom-dashboard:groom:refresh-then-publish:failure",
+                 "https://github.com/dotnet/skills/actions/runs/8"),
+            ],
+        )
+        findings = [
+            {key: row[key] for key in ("fingerprint", "severity", "url")}
+            | {"category": "pipeline", "first_seen": "2026-10-15",
+               "occurrences": 1, "title": "Workflow job failed"}
+            for row in rows
+        ]
+        result = run_health_publisher(
+            self, "", replacement_state={"active_findings": findings, "history": []}
+        )
+        self.assertEqual(result["errors"], [])
+        self.assertNotIn("fatalError", result)
+        self.assertIn("update", [call["type"] for call in result["calls"]])
 
     def test_health_publisher_gates_legacy_rows_on_persisted_state(self) -> None:
         legacy_row = (
@@ -1627,11 +1651,11 @@ class TokenFailoverTests(unittest.TestCase):
             " ".join(health_check.split()),
         )
         self.assertIn(
-            "first `failed_urls` entry (the newest failure)",
+            "Copy `fingerprint`, `url`, and `severity` from that row or object verbatim",
             " ".join(health_check.split()),
         )
         self.assertIn(
-            "Use `cancelled_url` as the canonical",
+            "Never compute a new fingerprint from display names or substitute a repository link for the run URL.",
             " ".join(health_check.split()),
         )
         self.assertNotIn("resource_id=pages-build-deployment", health_check)
