@@ -24,13 +24,33 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "evaluation-run.yml"
 CALLER_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "evaluation.yml"
 TEST_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "evaluation-workflow-tests.yml"
+INFRA_ADVISORY_WORKFLOW = (
+    REPO_ROOT / ".github" / "workflows" / "fork-infra-check.yml"
+)
 EVAL_QUALITY_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "eval-quality.yml"
 DASHBOARD_GENERATOR = REPO_ROOT / "eng" / "dashboard" / "generate-benchmark-data.ps1"
 PATH_SAFETY_SCRIPT = REPO_ROOT / "eng" / "evaluation" / "path-safety.ps1"
+CHANGE_CLASSIFICATION_SCRIPT = (
+    REPO_ROOT / "eng" / "evaluation" / "change-classification.ps1"
+)
 FIND_TARGETS_SCRIPT = REPO_ROOT / "eng" / "evaluation" / "find-targets.ps1"
 STEP_NAME = "Select available Copilot token from pool"
 GIT_BASH = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Git" / "bin" / "bash.exe"
 BASH = str(GIT_BASH) if os.name == "nt" and GIT_BASH.exists() else "bash"
+
+# Startup events captured in evaluation run 44653039861, job 136013196515.
+CAPTURED_PROBE_STARTUP = (
+    b'{"type":"session.mcp_server_status_changed","data":'
+    b'{"serverName":"github-mcp-server","status":"pending"},'
+    b'"ephemeral":true,"id":"e0cf9e11-5ad7-47cb-abd0-d6cc6e0f8f5e",'
+    b'"timestamp":"2026-11-20T01:24:38.964Z",'
+    b'"parentId":"a8b497b2-8249-490e-b0dd-c84aad1fab41"}\n'
+    b'{"type":"session.mcp_server_status_changed","data":'
+    b'{"serverName":"github-mcp-server","status":"connected"},'
+    b'"ephemeral":true,"id":"b724028d-e316-4592-a60d-3e569815a9cf",'
+    b'"timestamp":"2026-11-20T01:24:39.345Z",'
+    b'"parentId":"a8b497b2-8249-490e-b0dd-c84aad1fab41"}\n'
+)
 
 
 def workflow_frontmatter(text: str) -> dict:
@@ -814,14 +834,14 @@ class TokenFailoverTests(unittest.TestCase):
                 "mai-code-1.1-flash", "gpt-5.3-codex",
             ]),
             ("workflow_dispatch", "", "newer", "", [
-                "gpt-6-astra", "claude-opus-5",
+                "gpt-6-astra", "claude-opus-5.5",
             ]),
             ("schedule", "", "", "0 7 * * 1,3,5", ["claude-sonnet-5", "gpt-5.6-luna"]),
             ("schedule", "", "", "0 7 * * 2,6", [
                 "claude-haiku-4.5", "mai-code-1.1-flash", "gpt-5.3-codex",
             ]),
             ("schedule", "", "", "0 7 * * 0", [
-                "gpt-6-astra", "claude-opus-5",
+                "gpt-6-astra", "claude-opus-5.5",
             ]),
             ("schedule", "", "", "0 7 * * 4", ["gpt-5.6-sol"]),
             ("issue_comment", "/evaluate --sol", "", "", ["gpt-5.6-sol"]),
@@ -842,7 +862,8 @@ class TokenFailoverTests(unittest.TestCase):
                 self.assertEqual([entry["model"] for entry in entries], models)
                 for entry in entries:
                     is_gpt = entry["model"].startswith("gpt-")
-                    self.assertEqual(entry["judge"], "claude-haiku-4.5" if is_gpt else "gpt-5.6-terra")
+                    expected_judge = "claude-haiku-4.5" if is_gpt else "gpt-6.1-terra"
+                    self.assertEqual(entry["judge"], expected_judge)
                     self.assertNotIn("judge2", entry)
                     self.assertNotEqual(entry["judge"], entry["model"])
 
@@ -945,7 +966,7 @@ class TokenFailoverTests(unittest.TestCase):
             self.assertNotIn("create_issue", config)
             self.assertNotIn("create_report_incomplete_issue", config)
         self.assertIn(
-            '"tools":["missing_data","missing_tool","noop","publish_health_report"]',
+            '"tools":["noop","publish_health_report","report_missing_data","report_missing_tool"]',
             health_lock_text,
         )
         update_index = health_lock_text.index(
@@ -1078,7 +1099,7 @@ class TokenFailoverTests(unittest.TestCase):
         self.assertIsNotNone(component)
         production_fingerprint = (
             "pipeline:evaluation:evaluate-/-vally-"
-            "(dotnet-blazor--claude-opus-5):"
+            "(dotnet-blazor--claude-opus-5.5):"
             "run-vally-evaluations:failure"
         )
         self.assertRegex(
@@ -2151,7 +2172,7 @@ None found.
             )
         )
 
-        setup_sha = "2fbab69bfca02bebd76cd0fc43f2d12acfed994f"
+        setup_sha = "53d0749e19424a918acd82b4d140264ce48f2f14"
         self.assertEqual(
             {
                 key: entry["sha"]
@@ -2160,26 +2181,28 @@ None found.
             },
             {
                 f"github/gh-aw-actions/setup@{setup_sha}": setup_sha,
-                f"github/gh-aw-actions/setup-cli@{setup_sha}": setup_sha,
+                "github/gh-aw-actions/setup-cli@v1.2.2": setup_sha,
             },
             "cached gh-aw action annotations must preserve the explicit SHA pins",
         )
 
         expected_containers = {
-            "ghcr.io/github/gh-aw-firewall/agent:0.28.25":
-                "sha256:25fbbefb92b690d4e6ef34de8df057c0349e6adf2b7486c0cc56954a8e9a3cd4",
-            "ghcr.io/github/gh-aw-firewall/api-proxy:0.28.25":
-                "sha256:c3c7082e73ba83052c580097e5a9c9c40a11e6f6b6fa0a4710e6859f83a62854",
-            "ghcr.io/github/gh-aw-firewall/squid:0.28.25":
-                "sha256:94cac14372280dbf4a08d021d7b5810a9fd7d73c88802e04a9e05551b1cbcd09",
-            "ghcr.io/github/gh-aw-mcpg:v0.4.26":
-                "sha256:2df1262a5b8877bfd8d99bc13e705f350a14709cf0d45005942fb63702a7a45b",
+            "ghcr.io/github/gh-aw-firewall/agent:0.29.11":
+                "sha256:8774a73c351395b41d2ad0af4ddb4689007c67de3cd08bd9f43bb8a0e300690e",
+            "ghcr.io/github/gh-aw-firewall/api-proxy:0.29.11":
+                "sha256:88d2d0e315a504d93fd4fb8847fd0f6b7f4469f41a6fc6047b3dc9654c56ab2c",
+            "ghcr.io/github/gh-aw-firewall/cli-proxy:0.29.11":
+                "sha256:97782bc0d8ff7f80f19ae2fdc5e1668517aa732a6fa077e64b8d3919238496d2",
+            "ghcr.io/github/gh-aw-firewall/squid:0.29.11":
+                "sha256:861739ecf924dd2db5e5fb652db2ad82aaafd1615623297ddabc8f41a36b2847",
+            "ghcr.io/github/gh-aw-mcpg:v0.5.6":
+                "sha256:342cd624e1f179d91be2de7a146fc4f387092e62e6c8a47506d7932e113d2311",
         }
         expected_executable_images = {
             f"{image}@{digest}"
             for image, digest in expected_containers.items()
+            if "/cli-proxy:" not in image
         }
-        expected_executable_images.add("ghcr.io/github/gh-aw-mcpg:v0.4.26")
 
         def gh_aw_action_refs(text: str) -> set[tuple[str, str]]:
             return set(
@@ -2211,6 +2234,7 @@ None found.
             "issue-triage",
             "markdown-linter",
             "pr-malicious-scan.agent",
+            "weekly-eval-insights",
         ):
             with self.subTest(workflow=workflow):
                 lock = (workflows / f"{workflow}.lock.yml").read_text(
@@ -2220,19 +2244,26 @@ None found.
                 executable_images = set(
                     re.findall(
                         r"ghcr\.io/github/(?:"
-                        r"gh-aw-firewall/(?:agent|api-proxy|squid)|gh-aw-mcpg"
+                        r"gh-aw-firewall/(?:agent|api-proxy|cli-proxy|squid)|"
+                        r"gh-aw-mcpg"
                         r"):[A-Za-z0-9._-]+(?:@sha256:[0-9a-f]{64})?",
                         executable_lock,
                     )
                 )
-                self.assertIn('"compiler_version":"v0.89.22"', lock)
+                self.assertIn('"compiler_version":"v1.2.2"', lock)
                 self.assertEqual(
                     gh_aw_action_refs(executable_lock),
                     {("setup", setup_sha)},
                 )
+                workflow_expected_images = set(expected_executable_images)
+                if workflow == "weekly-eval-insights":
+                    cli_proxy = "ghcr.io/github/gh-aw-firewall/cli-proxy:0.29.11"
+                    workflow_expected_images.add(
+                        f"{cli_proxy}@{expected_containers[cli_proxy]}"
+                    )
                 self.assertEqual(
                     executable_images,
-                    expected_executable_images,
+                    workflow_expected_images,
                 )
 
         investigate_lock = (
@@ -2247,13 +2278,13 @@ None found.
             gh_aw_action_refs(executable_lines(setup)),
             {("setup-cli", setup_sha)},
         )
-        self.assertIn("version: v0.89.22", setup)
+        self.assertIn("version: v1.2.2", setup)
 
         maintenance = (workflows / "agentics-maintenance.yml").read_text(
             encoding="utf-8"
         )
         self.assertIn(
-            "generated by pkg/workflow/maintenance_workflow.go (v0.89.22)",
+            "generated by pkg/workflow/maintenance_workflow.go (v1.2.2)",
             maintenance,
         )
         self.assertEqual(
@@ -2270,6 +2301,11 @@ None found.
         tokens: dict[int, str],
         model: str = "claude-opus-4.6",
         judge_model: str = "claude-opus-4.6",
+        *,
+        probe_log: bytes | None = None,
+        failed_probe_model: str = "",
+        probe_exit_code: int = 9,
+        node_failure: bool = False,
     ) -> subprocess.CompletedProcess[str]:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
@@ -2279,6 +2315,17 @@ None found.
             models = root / "models"
             github_output = root / "github-output"
             token_file = root / "evaluation-copilot-token"
+            probe_log_path = root / "fixture-probe-log"
+            if probe_log is not None:
+                probe_log_path.write_bytes(probe_log)
+            if node_failure:
+                fake_node = fake_bin / "node"
+                fake_node.write_text(
+                    "#!/usr/bin/env bash\necho 'simulated Node failure' >&2\nexit 64\n",
+                    encoding="utf-8",
+                    newline="\n",
+                )
+                fake_node.chmod(fake_node.stat().st_mode | stat.S_IXUSR)
             fake_copilot = fake_bin / "copilot"
             fake_copilot.write_text(
                 """#!/usr/bin/env bash
@@ -2325,6 +2372,23 @@ case "$COPILOT_GITHUB_TOKEN" in
   disabled) echo "This organization has been disabled" >&2; exit 8 ;;
   service-error) echo "Unexpected internal service failure" >&2; exit 9 ;;
   model-error) echo "Model gpt-401 not found" >&2; exit 10 ;;
+  model-unavailable) echo "Error: Model \\"$model\\" from --model flag is not available." >&2; exit 1 ;;
+  judge-unavailable)
+    if [ "$model" = "judge-model" ]; then
+      echo "Error: Model \\"$model\\" from --model flag is not available." >&2
+      exit 1
+    fi
+    exit 0
+    ;;
+  other-model-unavailable) echo 'Error: Model "different-model" from --model flag is not available.' >&2; exit 10 ;;
+  model-unavailable-prefix) echo "Service error: Error: Model \\"$model\\" from --model flag is not available." >&2; exit 10 ;;
+  model-unavailable-suffix) echo "Error: Model \\"$model\\" from --model flag is not available. Service failed." >&2; exit 10 ;;
+  fixture-error|fixture-effort-only)
+    if [ -n "$FAILING_PROBE_MODEL" ] && [ "$model" != "$FAILING_PROBE_MODEL" ]; then exit 0; fi
+    if [ "$COPILOT_GITHUB_TOKEN" = "fixture-effort-only" ] && [ "$has_effort" = false ]; then exit 0; fi
+    node -e 'process.stderr.write(require("fs").readFileSync(process.argv[1]))' "$FIXTURE_PROBE_LOG"
+    exit "$FIXTURE_EXIT_CODE"
+    ;;
   healthy) exit 0 ;;
   *) echo "unexpected test token" >&2; exit 9 ;;
 esac
@@ -2339,6 +2403,12 @@ esac
                 absolute = path.resolve()
                 return f"/{absolute.drive[0].lower()}/{absolute.as_posix()[3:]}"
 
+            selector_path = root / "select-token.sh"
+            selector_path.write_text(
+                f'export PATH="{shell_path(fake_bin)}:$PATH"\n{selection_script()}',
+                encoding="utf-8",
+                newline="\n",
+            )
             env = os.environ.copy()
             env.update(
                 {
@@ -2351,20 +2421,21 @@ esac
                     "COPILOT_RATE_LIMIT_PATTERN": rate_limit_pattern(),
                     "COPILOT_TOKEN_UNAVAILABLE_PATTERN": token_unavailable_pattern(),
                     "TOKEN_RANDOM_SEED": "1",
+                    "FIXTURE_PROBE_LOG": shell_path(probe_log_path),
+                    "FAILING_PROBE_MODEL": failed_probe_model,
+                    "FIXTURE_EXIT_CODE": str(probe_exit_code),
                 }
             )
             for index in range(10):
                 env[f"COPILOT_PAT_{index}"] = tokens.get(index, "")
 
             result = subprocess.run(
-                [
-                    BASH,
-                    "-c",
-                    f'export PATH="{shell_path(fake_bin)}:$PATH"\n{selection_script()}',
-                ],
+                [BASH, shell_path(selector_path)],
                 cwd=REPO_ROOT,
                 env=env,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 capture_output=True,
                 check=False,
             )
@@ -2504,6 +2575,9 @@ esac
         for failing_token in (
             "service-error",
             "model-error",
+            "other-model-unavailable",
+            "model-unavailable-prefix",
+            "model-unavailable-suffix",
             "auth-heading-only",
             "auth-env-only",
         ):
@@ -2522,6 +2596,332 @@ esac
                     "refusing to hide a service or configuration failure",
                     result.stdout,
                 )
+
+    def test_model_unavailable_candidate_fails_over_without_changing_model(self) -> None:
+        for model in ("gpt-6-astra", "gpt-6.2-astra", "model.with[regex]*"):
+            with self.subTest(model=model):
+                result = self.run_selector(
+                    {0: "model-unavailable", 1: "healthy"},
+                    model=model,
+                    judge_model=model,
+                )
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.attempts, ["model-unavailable", "healthy"])
+                self.assertEqual(result.models, [model, model])
+                self.assertEqual(result.selected_token, "healthy")
+                self.assertEqual(result.github_output, ["selected=1"])
+                self.assertIn(f"entry 0 cannot use requested model {model}", result.stdout)
+                self.assertNotIn("quarantining", result.stdout)
+
+    def test_unavailable_judge_retries_both_models_on_next_candidate(self) -> None:
+        result = self.run_selector(
+            {0: "judge-unavailable", 1: "healthy"},
+            model="agent-model",
+            judge_model="judge-model",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.attempts, ["judge-unavailable"] * 2 + ["healthy"] * 2)
+        self.assertEqual(result.models, ["agent-model", "judge-model"] * 2)
+        self.assertEqual(result.selected_token, "healthy")
+        self.assertIn("entry 0 cannot use requested model judge-model", result.stdout)
+
+    def test_captured_model_unavailable_log_retries_the_judge_probe(self) -> None:
+        model = "gpt-5.6-terra"
+        diagnostic = f'Error: Model "{model}" from --model flag is not available.\n'.encode()
+        captured_log = CAPTURED_PROBE_STARTUP + diagnostic
+
+        for name, log in (
+            ("LF", captured_log),
+            ("CRLF", captured_log.replace(b"\n", b"\r\n")),
+            ("no final newline", captured_log[:-1]),
+            ("blank lines", b"\n \t\n" + captured_log + b"\n"),
+        ):
+            with self.subTest(case=name):
+                result = self.run_selector(
+                    {0: "fixture-error", 1: "healthy"},
+                    model="agent-model",
+                    judge_model=model,
+                    probe_log=log,
+                    failed_probe_model=model,
+                )
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.attempts, ["fixture-error"] * 2 + ["healthy"] * 2)
+                self.assertEqual(result.models, ["agent-model", model] * 2)
+                self.assertEqual(result.selected_token, "healthy")
+                self.assertEqual(result.github_output, ["selected=1"])
+
+    def test_model_unavailable_with_other_diagnostics_fails_closed(self) -> None:
+        model = "gpt-5.6-terra"
+        diagnostic = f'Error: Model "{model}" from --model flag is not available.\n'.encode()
+        wrong_model = b'Error: Model "other-model" from --model flag is not available.\n'
+        pending = CAPTURED_PROBE_STARTUP.splitlines(keepends=True)[0]
+        cases = {
+            "service before": b"Unexpected internal service failure\n" + diagnostic,
+            "service after": diagnostic + b"Unexpected internal service failure\n",
+            "rate limit before": b"Too Many Requests\n" + diagnostic,
+            "rate limit after": diagnostic + b"Too Many Requests\n",
+            "terminal JSON before": (
+                b'{"type":"session.error","data":{"message":"Too Many Requests"}}\n'
+                + diagnostic
+            ),
+            "terminal JSON after": (
+                diagnostic
+                + b'{"type":"session.error","data":{"message":"Too Many Requests"}}\n'
+            ),
+            "duplicate data key": (
+                pending.replace(
+                    b'"status":"pending"',
+                    b'"status":"pending","status":"Too Many Requests"',
+                )
+                + diagnostic
+            ),
+            "duplicate outer key": (
+                pending.replace(b'{"type":', b'{"type":"session.error","type":', 1)
+                + diagnostic
+            ),
+            "escaped duplicate key": (
+                pending.replace(
+                    b'"status":"pending"',
+                    b'"status":"pending","sta\\u0074us":"connected"',
+                )
+                + diagnostic
+            ),
+            "credential": b"401 Unauthorized\n" + diagnostic,
+            "disabled organization": diagnostic + b"This organization has been disabled\n",
+            "duplicate diagnostic": diagnostic + diagnostic,
+            "wrong model": wrong_model + diagnostic,
+            "wrong model with rate limit": wrong_model + b"Too Many Requests\n",
+            "unknown server": pending.replace(b"github-mcp-server", b"other-server")
+            + diagnostic,
+            "failed startup event": pending.replace(b'"pending"', b'"failed"') + diagnostic,
+            "extra event field": (
+                pending.replace(b'"ephemeral":true', b'"error":"failed","ephemeral":true')
+                + diagnostic
+            ),
+            "malformed JSON": b'{"type":\n' + diagnostic,
+            "invalid UTF-8": b"\xff\xfe\n" + diagnostic,
+            "byte order mark": b"\xef\xbb\xbf" + diagnostic,
+            "unicode line separator": pending.removesuffix(b"\n")
+            + b"\xe2\x80\xa8\n"
+            + diagnostic,
+            "double carriage return": pending.removesuffix(b"\n")
+            + b"\r\r\n"
+            + diagnostic,
+        }
+
+        for name, log in cases.items():
+            with self.subTest(case=name):
+                result = self.run_selector(
+                    {0: "fixture-error", 1: "healthy"},
+                    model=model,
+                    judge_model=model,
+                    probe_log=log,
+                )
+
+                self.assertEqual(result.returncode, 9, result.stdout)
+                self.assertEqual(result.attempts, ["fixture-error"])
+                self.assertIsNone(result.selected_token)
+                self.assertEqual(result.github_output, [])
+                self.assertIn("refusing to hide a service or configuration failure", result.stdout)
+
+    def test_unavailable_judge_with_another_error_fails_closed(self) -> None:
+        model = "gpt-5.6-terra"
+        log = (
+            CAPTURED_PROBE_STARTUP
+            + f'Error: Model "{model}" from --model flag is not available.\n'.encode()
+            + b"Unexpected internal service failure\n"
+        )
+        result = self.run_selector(
+            {0: "fixture-error", 1: "healthy"},
+            model="agent-model",
+            judge_model=model,
+            probe_log=log,
+            failed_probe_model=model,
+        )
+
+        self.assertEqual(result.returncode, 9)
+        self.assertEqual(result.attempts, ["fixture-error", "fixture-error"])
+        self.assertEqual(result.models, ["agent-model", model])
+        self.assertIsNone(result.selected_token)
+        self.assertEqual(result.github_output, [])
+
+    def test_model_unavailable_with_effort_error_does_not_retry_the_probe(self) -> None:
+        model = "gpt-5.6-terra"
+        diagnostic = f'Error: Model "{model}" from --model flag is not available.\n'.encode()
+        log = diagnostic + b"does not support reasoning effort configuration\n"
+        result = self.run_selector(
+            {0: "fixture-effort-only", 1: "healthy"},
+            model=model,
+            judge_model=model,
+            probe_log=log,
+        )
+
+        self.assertEqual(result.returncode, 9, result.stdout)
+        self.assertEqual(result.attempts, ["fixture-effort-only"])
+        self.assertIsNone(result.selected_token)
+        self.assertEqual(result.github_output, [])
+
+    def test_model_unavailable_is_classified_before_timeout_handling(self) -> None:
+        model = "gpt-5.6-terra"
+        diagnostic = f'Error: Model "{model}" from --model flag is not available.\n'.encode()
+        for log, expected_exit in (
+            (diagnostic, 0),
+            (diagnostic + b"Unexpected internal service failure\n", 124),
+        ):
+            with self.subTest(expected_exit=expected_exit):
+                result = self.run_selector(
+                    {0: "fixture-error", 1: "healthy"},
+                    model=model,
+                    judge_model=model,
+                    probe_log=log,
+                    probe_exit_code=124,
+                )
+                self.assertEqual(result.returncode, expected_exit, result.stderr)
+                if expected_exit == 0:
+                    self.assertEqual(result.attempts, ["fixture-error", "healthy"])
+                    self.assertIn("cannot use requested model", result.stdout)
+                else:
+                    self.assertEqual(result.attempts, ["fixture-error"])
+                    self.assertEqual(result.github_output, [])
+                    self.assertIsNone(result.selected_token)
+
+    def test_classifier_failure_does_not_retry_or_select_a_token(self) -> None:
+        for token in ("model-unavailable", "rate-limited"):
+            with self.subTest(token=token):
+                result = self.run_selector(
+                    {0: token, 1: "healthy"},
+                    node_failure=True,
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.attempts, [token])
+                self.assertEqual(result.github_output, [])
+                self.assertIsNone(result.selected_token)
+                self.assertIn("simulated Node failure", result.stderr)
+                self.assertIn("classifier failure", result.stdout)
+
+    def test_model_unavailable_classifier_bounds_and_streaming(self) -> None:
+        model = "gpt-5.6-terra"
+        diagnostic = f'Error: Model "{model}" from --model flag is not available.\n'.encode()
+        captured_log = CAPTURED_PROBE_STARTUP + diagnostic
+
+        for size in (16383, 16384, 16385, 16386):
+            with self.subTest(size=size):
+                log = captured_log + b" " * (size - len(captured_log))
+                result = self.run_selector(
+                    {0: "fixture-error", 1: "healthy"},
+                    model=model,
+                    judge_model=model,
+                    probe_log=log,
+                )
+                if size <= 16384:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.attempts, ["fixture-error", "healthy"])
+                    self.assertEqual(result.github_output, ["selected=1"])
+                else:
+                    self.assertEqual(result.returncode, 9)
+                    self.assertEqual(result.attempts, ["fixture-error"])
+                    self.assertEqual(result.github_output, [])
+                    self.assertIsNone(result.selected_token)
+
+        marker = b"from --model flag is not available."
+        marker_offset = diagnostic.index(marker)
+        for boundary in (16385, 16385 + 16384):
+            for overlap in (1, len(marker) - 1):
+                with self.subTest(boundary=boundary, overlap=overlap):
+                    prefix_length = boundary - marker_offset - overlap
+                    log = (
+                        b" " * (prefix_length - 1)
+                        + b"\n"
+                        + diagnostic
+                        + b"Too Many Requests\n"
+                    )
+                    result = self.run_selector(
+                        {0: "fixture-error", 1: "healthy"},
+                        model=model,
+                        judge_model=model,
+                        probe_log=log,
+                    )
+                    self.assertEqual(result.returncode, 9)
+                    self.assertEqual(result.attempts, ["fixture-error"])
+                    self.assertEqual(result.github_output, [])
+                    self.assertIsNone(result.selected_token)
+
+        result = self.run_selector(
+            {0: "fixture-error", 1: "healthy"},
+            model=model,
+            judge_model=model,
+            probe_log=b"x" * (1024 * 1024) + b"\n" + diagnostic + b"Too Many Requests\n",
+        )
+        self.assertEqual(result.returncode, 9)
+        self.assertEqual(result.attempts, ["fixture-error"])
+        self.assertEqual(result.github_output, [])
+        self.assertIsNone(result.selected_token)
+
+        result = self.run_selector(
+            {0: "fixture-error", 1: "healthy"},
+            model=model,
+            judge_model=model,
+            probe_log=b" " * 16385 + b"\nToo Many Requests\n",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.attempts, ["fixture-error", "healthy"])
+        self.assertEqual(result.selected_token, "healthy")
+
+    def test_model_unavailable_after_effort_retry_tries_next_candidate(self) -> None:
+        result = self.run_selector(
+            {0: "model-unavailable", 1: "healthy"},
+            model="no-effort-model",
+            judge_model="no-effort-model",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.attempts, ["model-unavailable"] * 2 + ["healthy"] * 2)
+        self.assertEqual(result.models, ["no-effort-model"] * 4)
+        self.assertEqual(result.selected_token, "healthy")
+
+    def test_all_candidates_with_unavailable_judge_fail_clearly(self) -> None:
+        result = self.run_selector(
+            {0: "judge-unavailable", 1: "judge-unavailable"},
+            model="agent-model",
+            judge_model="judge-model",
+        )
+
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.attempts, ["judge-unavailable"] * 4)
+        self.assertEqual(result.models, ["agent-model", "judge-model"] * 2)
+        self.assertIsNone(result.selected_token)
+        self.assertEqual(result.github_output, [])
+        self.assertIn("requested models (agent-model judge-model)", result.stdout)
+        self.assertIn("model access", result.stdout)
+
+    def test_model_unavailable_pool_exhaustion_fails_without_selecting_token(self) -> None:
+        for second_token in ("model-unavailable", "rate-limited", "unauthorized", "timed-out"):
+            with self.subTest(second_token=second_token):
+                result = self.run_selector(
+                    {0: "model-unavailable", 1: second_token},
+                    model="agent-model",
+                    judge_model="judge-model",
+                )
+
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.attempts, ["model-unavailable", second_token])
+                self.assertIsNone(result.selected_token)
+                self.assertEqual(result.github_output, [])
+                self.assertIn("No healthy Copilot PAT pool entry was found", result.stdout)
+                self.assertIn("requested models (agent-model judge-model)", result.stdout)
+                self.assertIn("model access", result.stdout)
+
+    def test_unrelated_failure_after_model_unavailable_still_fails_fast(self) -> None:
+        result = self.run_selector({0: "model-unavailable", 1: "service-error"})
+
+        self.assertEqual(result.returncode, 9)
+        self.assertEqual(result.attempts, ["model-unavailable", "service-error"])
+        self.assertIsNone(result.selected_token)
+        self.assertEqual(result.github_output, [])
+        self.assertIn("refusing to hide a service or configuration failure", result.stdout)
 
     def test_all_unavailable_candidates_fail_clearly(self) -> None:
         result = self.run_selector({0: "unauthorized", 1: "disabled"})
@@ -2714,12 +3114,120 @@ esac
             "node eng/evaluation-tools/lint-corpus.mjs tests",
         )
 
-    def test_path_safety_helper_changes_run_workflow_tests(self) -> None:
+    def test_evaluation_infrastructure_advisory_is_metadata_only(self) -> None:
+        workflow = yaml.safe_load(
+            INFRA_ADVISORY_WORKFLOW.read_text(encoding="utf-8")
+        )
+        triggers = workflow.get("on", workflow.get(True))
+        self.assertEqual(
+            triggers["pull_request_target"]["types"],
+            ["opened", "synchronize", "reopened"],
+        )
+        self.assertIn("global.json", triggers["pull_request_target"]["paths"])
+        self.assertEqual(workflow["permissions"], {"pull-requests": "write"})
+        self.assertEqual(
+            workflow["concurrency"],
+            {
+                "group": "fork-infra-check-${{ github.event.pull_request.number }}",
+                "cancel-in-progress": False,
+            },
+        )
+
+        fork_job = workflow["jobs"]["check-fork-infra"]
+        self.assertIn("github.event.action == 'opened'", fork_job["if"])
+        self.assertIn(
+            "github.event.pull_request.head.repo.full_name != github.repository",
+            fork_job["if"],
+        )
+
+        advisory_job = workflow["jobs"]["check-evaluation-infra"]
+        self.assertNotIn("permissions", advisory_job)
+        steps = advisory_job["steps"]
+        self.assertEqual(len(steps), 1)
+        step = steps[0]
+        self.assertEqual(
+            step["uses"],
+            "actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3",
+        )
+        self.assertNotIn("run", step)
+        self.assertNotIn("secrets", json.dumps(advisory_job))
+
+        script = step["with"]["script"]
+        self.assertIn(
+            "github.paginate(github.rest.pulls.listFiles",
+            script,
+        )
+        self.assertIn(
+            "({ filename, previous_filename })",
+            script,
+        )
+        self.assertIn(
+            "isEvaluationInfrastructure(previous_filename)",
+            script,
+        )
+        self.assertIn(
+            "github.paginate(github.rest.issues.listComments",
+            script,
+        )
+        self.assertIn(
+            "<!-- eval-infra-full-eval-required -->",
+            script,
+        )
+        self.assertNotIn("<!-- pr-triage:fingerprint=", script)
+
+        for path in (
+            "eng/evaluation-tools/",
+            "eng/evaluation/nuget.config",
+            "eng/vally-adapter/",
+            "eng/evaluation/change-classification.ps1",
+            "eng/evaluation/find-targets.ps1",
+            "eng/evaluation/path-safety.ps1",
+            "eng/evaluation/workflow-targets.ps1",
+            "eng/run-skill-evals.sh",
+            "eng/skill-validator/Directory.Build.props",
+            "eng/skill-validator/src/",
+            "dotnet-skills.experiment.yaml",
+            "global.json",
+            ".github/workflows/evaluation.yml",
+            ".github/workflows/evaluation-run.yml",
+        ):
+            self.assertIn(path, script)
+
+        for expected_text in (
+            "A full evaluation is required before this PR merges.",
+            "trusted branch or ref in `dotnet/skills`",
+            "Leave the `plugin` input blank",
+            "default model profile is sufficient",
+            "The PR `/evaluate` command is not sufficient",
+            "first promote the commit to a reviewed branch in `dotnet/skills`",
+        ):
+            self.assertIn(expected_text, script)
+
+    def test_infrastructure_advisory_changes_run_workflow_tests(self) -> None:
         workflow = yaml.safe_load(TEST_WORKFLOW.read_text(encoding="utf-8"))
         triggers = workflow.get("on", workflow.get(True))
-        helper_path = "eng/evaluation/path-safety.ps1"
+        advisory_path = ".github/workflows/fork-infra-check.yml"
         for event in ("pull_request", "push"):
-            self.assertEqual(triggers[event]["paths"].count(helper_path), 1)
+            self.assertEqual(triggers[event]["paths"].count(advisory_path), 1)
+
+    def test_local_wrapper_changes_run_workflow_tests(self) -> None:
+        workflow = yaml.safe_load(TEST_WORKFLOW.read_text(encoding="utf-8"))
+        triggers = workflow.get("on", workflow.get(True))
+        for event in ("pull_request", "push"):
+            self.assertIn("eng/run-skill-evals.sh", triggers[event]["paths"])
+            self.assertIn("eng/evaluation-tools/**", triggers[event]["paths"])
+
+    def test_evaluation_helpers_run_workflow_tests(self) -> None:
+        workflow = yaml.safe_load(TEST_WORKFLOW.read_text(encoding="utf-8"))
+        triggers = workflow.get("on", workflow.get(True))
+        for helper_path in (
+            "eng/evaluation/change-classification.ps1",
+            "eng/evaluation/path-safety.ps1",
+        ):
+            for event in ("pull_request", "push"):
+                self.assertEqual(
+                    triggers[event]["paths"].count(helper_path), 1
+                )
 
     def test_manual_dispatch_does_not_execute_pr_path_safety_helper(self) -> None:
         workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
@@ -3170,6 +3678,52 @@ esac
                 {"demo--shard-default", "demo--shard-heavy"},
             )
 
+    def test_msbuild_heavy_shards_preserve_evals_with_bounded_size(self) -> None:
+        caller = yaml.safe_load(CALLER_WORKFLOW.read_text(encoding="utf-8"))
+        discover_script = workflow_step_script(
+            caller, "discover", "function Get-PluginShardEntries"
+        )
+        start = discover_script.index("function Get-EvalExecutionShard")
+        end = discover_script.index('if ("$env:GATE_PR_NUMBER"', start)
+        functions = discover_script[start:end]
+        root = str(REPO_ROOT).replace("'", "''")
+        script = (
+            "$ErrorActionPreference = 'Stop'\n"
+            + functions
+            + f"\n$root = '{root}'\n"
+            + "$entries = @(Get-PluginShardEntries -plugin dotnet-msbuild -contentRoot $root)\n"
+            + "ConvertTo-Json -InputObject @($entries) -Compress\n"
+        )
+        result = subprocess.run(
+            ["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        entries = json.loads(result.stdout.strip().splitlines()[-1])
+        actual = [
+            path
+            for entry in entries
+            for path in entry["skills_path"].split()
+        ]
+        skills = REPO_ROOT / "plugins" / "dotnet-msbuild" / "skills"
+        expected = [
+            f"plugins/dotnet-msbuild/skills/{skill.name}"
+            for skill in skills.iterdir()
+            if skill.is_dir()
+            and (REPO_ROOT / "tests" / "dotnet-msbuild" / skill.name / "eval.yaml").is_file()
+        ]
+        self.assertCountEqual(actual, expected)
+
+        heavy = [
+            entry["skills_path"].split()
+            for entry in entries
+            if entry["name"].startswith("dotnet-msbuild--shard-heavy")
+        ]
+        self.assertGreaterEqual(len(heavy), 2)
+        self.assertTrue(all(0 < len(shard) <= 6 for shard in heavy), heavy)
+
     def test_manual_eval_quality_uses_main_as_comparison_base(self) -> None:
         workflow = yaml.safe_load(EVAL_QUALITY_WORKFLOW.read_text(encoding="utf-8"))
         script = workflow_step_script(
@@ -3518,6 +4072,7 @@ esac
             script = (
                 "$ErrorActionPreference = 'Stop'\n"
                 + f". '{str(PATH_SAFETY_SCRIPT).replace(chr(39), chr(39) * 2)}'\n"
+                + f". '{str(CHANGE_CLASSIFICATION_SCRIPT).replace(chr(39), chr(39) * 2)}'\n"
                 + functions
                 + f"\n$root = '{str(root).replace(chr(39), chr(39) * 2)}'\n"
                 + "$entries = @(\n"
@@ -3650,7 +4205,7 @@ esac
         caller = yaml.safe_load(CALLER_WORKFLOW.read_text(encoding="utf-8"))
         discovery_scripts = {
             job_name: workflow_step_script(
-                caller, job_name, "$hasSkillChanges = $changedFiles"
+                caller, job_name, "$hasSkillChanges = "
             )
             for job_name in ("pr-status", "fork-pr-status", "discover")
         }
@@ -3664,27 +4219,29 @@ esac
             "tests/agentic-workflows/RESULT_SCHEMA.md",
             "tests/agentic-workflows/test_graders.py",
             "tests/agentic-workflows/graders/check_result.py",
+            "plugins/dotnet-test/skills/test-smell-detection/references/helper.md",
             "plugins/dotnet-test/README.md",
         ]
-        expected = changed_files[:-1]
+        expected = changed_files[1:-1]
 
         for job_name, script in discovery_scripts.items():
             with self.subTest(job=job_name):
                 match = re.search(
-                    r"\$hasSkillChanges = \$changedFiles \|\s*"
+                    r"\$hasSkillChanges = \$(?P<files>changedFiles|infraCandidateFiles) \|\s*"
                     r"Where-Object \{ \$_ -match '([^']+)' \}",
                     script,
                 )
                 self.assertIsNotNone(match)
-                env = dict(os.environ, DISCOVERY_PATTERN=match.group(1))
+                env = dict(os.environ, DISCOVERY_PATTERN=match.group(2))
+                changed_path_variable = match.group("files")
                 powershell = (
-                    "$changedFiles = @("
+                    f"${changed_path_variable} = @("
                     + ",".join(
                         f"'{path.replace(chr(39), chr(39) * 2)}'"
                         for path in changed_files
                     )
                     + "); "
-                    "$matches = @($changedFiles | "
+                    f"$matches = @(${changed_path_variable} | "
                     "Where-Object { $_ -match $env:DISCOVERY_PATTERN }); "
                     "ConvertTo-Json -InputObject $matches -Compress"
                 )
@@ -3708,9 +4265,52 @@ esac
                     result.stdout + result.stderr,
                 )
                 self.assertEqual(json.loads(result.stdout.strip()), expected)
+                self.assertIn(
+                    "eng/evaluation/change-classification.ps1",
+                    script,
+                )
+                self.assertIn("$changedManifestPlugins", script)
+                self.assertIn(
+                    "git diff --no-renames --name-only --diff-filter=ACMRD",
+                    script,
+                )
+                self.assertIn(
+                    'if ($LASTEXITCODE -ne 0 -or '
+                    '[string]::IsNullOrWhiteSpace("$mergeBase"))',
+                    script,
+                )
+                self.assertIn(
+                    "Could not determine a merge base",
+                    script,
+                )
+                diff_error = (
+                    "Could not enumerate changed files"
+                    if job_name == "discover"
+                    else "Could not enumerate infrastructure changes"
+                )
+                self.assertIn(diff_error, script)
+                if job_name != "discover":
+                    self.assertIn("if (Test-Path $helperPath)", script)
+                    self.assertIn(
+                        "treating every root manifest edit as a behavior change",
+                        script,
+                    )
 
         matrix_script = discovery_scripts["discover"]
         self.assertIn("$changedManifestPlugins", matrix_script)
+        self.assertIn(
+            '"dotnet" = "csharp-refactoring"',
+            matrix_script,
+        )
+        self.assertIn(
+            '"dotnet-msbuild" = "build-perf-diagnostics"',
+            matrix_script,
+        )
+        self.assertIn(
+            '"dotnet-test" = "writing-mstest-tests"',
+            matrix_script,
+        )
+        self.assertNotIn("Get-Random", matrix_script)
         self.assertIn(
             "$changedAgentSourcePlugins + $changedSkillSourcePlugins + $changedManifestPlugins + $changedTestPlugins",
             matrix_script,
@@ -3719,6 +4319,559 @@ esac
             "every agent eval in an affected plugin",
             matrix_script,
         )
+
+    def test_manifest_change_classification_ignores_only_version(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest = root / "plugins" / "demo" / "plugin.json"
+            manifest.parent.mkdir(parents=True)
+            subprocess.run(
+                ["git", "init", "-b", "main"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            subprocess.run(
+                ["git", "config", "user.name", "Evaluation Test"],
+                cwd=root,
+                check=True,
+            )
+            subprocess.run(
+                ["git", "config", "user.email", "evaluation@example.com"],
+                cwd=root,
+                check=True,
+            )
+
+            def commit_manifest(version: str, description: str, message: str) -> str:
+                manifest.write_text(
+                    json.dumps(
+                        {
+                            "name": "demo",
+                            "version": version,
+                            "description": description,
+                            "skills": ["./skills/"],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                subprocess.run(["git", "add", "."], cwd=root, check=True)
+                subprocess.run(
+                    ["git", "commit", "-m", message],
+                    cwd=root,
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+                return subprocess.run(
+                    ["git", "rev-parse", "HEAD"],
+                    cwd=root,
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                ).stdout.strip()
+
+            base = commit_manifest("1.0.0", "Demo", "Initial")
+            version_only = commit_manifest("1.0.1", "Demo", "Stamp version")
+            def commit_raw(content: str, message: str) -> str:
+                manifest.write_text(content, encoding="utf-8")
+                subprocess.run(["git", "add", "."], cwd=root, check=True)
+                subprocess.run(
+                    ["git", "commit", "-m", message],
+                    cwd=root,
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+                return subprocess.run(
+                    ["git", "rev-parse", "HEAD"],
+                    cwd=root,
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                ).stdout.strip()
+
+            reordered = commit_raw(
+                json.dumps(
+                    {
+                        "skills": ["./skills/"],
+                        "description": "Demo",
+                        "version": "1.0.2",
+                        "name": "demo",
+                    }
+                ),
+                "Reorder manifest properties",
+            )
+            semantic = commit_manifest(
+                "1.0.3", "Changed registration metadata", "Change manifest"
+            )
+
+            def classify(
+                from_commit: str,
+                to_commit: str,
+                changed_files: list[str] | None = None,
+            ) -> list[str]:
+                helper = str(CHANGE_CLASSIFICATION_SCRIPT).replace("'", "''")
+                changed_files = changed_files or ["plugins/demo/plugin.json"]
+                changed_files_literal = ",".join(
+                    f"'{path.replace(chr(39), chr(39) * 2)}'"
+                    for path in changed_files
+                )
+                script = (
+                    f". '{helper}'; "
+                    "$result = @(Get-BehaviorChangedPluginManifests "
+                    f"-ChangedFiles @({changed_files_literal}) "
+                    f"-BaseCommit '{from_commit}' -HeadCommit '{to_commit}'); "
+                    "ConvertTo-Json -InputObject $result -Compress"
+                )
+                result = subprocess.run(
+                    [
+                        "pwsh",
+                        "-NoLogo",
+                        "-NoProfile",
+                        "-NonInteractive",
+                        "-Command",
+                        script,
+                    ],
+                    cwd=root,
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                self.assertEqual(
+                    result.returncode, 0, result.stdout + result.stderr
+                )
+                return json.loads(result.stdout.strip().splitlines()[-1])
+
+            self.assertEqual(classify(base, version_only), [])
+            self.assertEqual(classify(version_only, reordered), [])
+            self.assertEqual(classify(reordered, semantic), ["demo"])
+
+            invalid_manifests = {
+                "array root": '[{"name":"demo","version":"1.0.3"}]',
+                "comment": (
+                    '{"name":"demo",// comment\n'
+                    '"version":"1.0.3","skills":["./skills/"]}'
+                ),
+                "trailing comma": (
+                    '{"name":"demo","version":"1.0.3",'
+                    '"skills":["./skills/"],}'
+                ),
+                "missing version": '{"name":"demo","skills":["./skills/"]}',
+                "null version": (
+                    '{"name":"demo","version":null,"skills":["./skills/"]}'
+                ),
+                "numeric version": (
+                    '{"name":"demo","version":103,"skills":["./skills/"]}'
+                ),
+                "object version": (
+                    '{"name":"demo","version":{},"skills":["./skills/"]}'
+                ),
+                "array version": (
+                    '{"name":"demo","version":[],"skills":["./skills/"]}'
+                ),
+                "empty version": (
+                    '{"name":"demo","version":"","skills":["./skills/"]}'
+                ),
+                "malformed version": (
+                    '{"name":"demo","version":"1.0","skills":["./skills/"]}'
+                ),
+                "trailing newline version": (
+                    '{"name":"demo","version":"1.0.0\\n",'
+                    '"skills":["./skills/"]}'
+                ),
+                "unicode digit version": (
+                    '{"name":"demo","version":"١.٠.٠",'
+                    '"skills":["./skills/"]}'
+                ),
+                "wrong-cased version": (
+                    '{"name":"demo","Version":"1.0.3",'
+                    '"skills":["./skills/"]}'
+                ),
+                "duplicate top-level property": (
+                    '{"name":"demo","name":"other","version":"1.0.3",'
+                    '"skills":["./skills/"]}'
+                ),
+                "duplicate nested property": (
+                    '{"name":"demo","version":"1.0.3",'
+                    '"metadata":{"value":1,"value":2},'
+                    '"skills":["./skills/"]}'
+                ),
+                "case-colliding property": (
+                    '{"name":"demo","Name":"other","version":"1.0.3",'
+                    '"skills":["./skills/"]}'
+                ),
+                "malformed JSON": "{ malformed",
+            }
+            for name, content in invalid_manifests.items():
+                with self.subTest(name=name):
+                    invalid = commit_raw(content, f"Invalid manifest: {name}")
+                    self.assertEqual(classify(semantic, invalid), ["demo"])
+
+            restored = commit_manifest(
+                "1.0.3", "Changed registration metadata", "Restore manifest"
+            )
+            manifest.unlink()
+            subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+            subprocess.run(
+                ["git", "commit", "-m", "Remove manifest"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            deleted = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+            self.assertEqual(classify(restored, deleted), ["demo"])
+
+            rename_base = commit_manifest(
+                "1.0.4", "Changed registration metadata", "Restore for rename"
+            )
+            renamed_manifest = root / "plugins" / "renamed" / "plugin.json"
+            renamed_manifest.parent.mkdir(parents=True)
+            subprocess.run(
+                ["git", "mv", str(manifest), str(renamed_manifest)],
+                cwd=root,
+                check=True,
+            )
+            subprocess.run(
+                ["git", "commit", "-m", "Rename plugin manifest"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            renamed = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+            renamed_files = subprocess.run(
+                [
+                    "git",
+                    "diff",
+                    "--name-only",
+                    "--no-renames",
+                    "--diff-filter=ACMRD",
+                    rename_base,
+                    renamed,
+                ],
+                cwd=root,
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.splitlines()
+            self.assertEqual(
+                classify(rename_base, renamed, renamed_files),
+                ["demo", "renamed"],
+            )
+
+    def test_pr_status_missing_manifest_helper_fails_closed(self) -> None:
+        workflow = yaml.safe_load(CALLER_WORKFLOW.read_text(encoding="utf-8"))
+        changed_files = [
+            "plugins/alpha/plugin.json",
+            "plugins/beta/plugin.json",
+            "plugins/alpha/README.md",
+        ]
+
+        for job_name in ("pr-status", "fork-pr-status"):
+            with self.subTest(job=job_name):
+                script = workflow_step_script(
+                    workflow, job_name, "$changedManifestPlugins = @("
+                )
+                match = re.search(
+                    r"(\$changedManifestPlugins = @\(\$infraCandidateFiles \|.*?"
+                    r"Sort-Object -Unique\))\s*\$helperPath",
+                    script,
+                    re.DOTALL,
+                )
+                self.assertIsNotNone(match)
+                powershell = (
+                    "$changedFiles = @("
+                    + ",".join(f"'{path}'" for path in changed_files)
+                    + "); $infraCandidateFiles = $changedFiles; "
+                    + match.group(1)
+                    + "; ConvertTo-Json -InputObject "
+                    "$changedManifestPlugins -Compress"
+                )
+                result = subprocess.run(
+                    [
+                        "pwsh",
+                        "-NoLogo",
+                        "-NoProfile",
+                        "-NonInteractive",
+                        "-Command",
+                        powershell,
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                self.assertEqual(
+                    result.returncode, 0, result.stdout + result.stderr
+                )
+                self.assertEqual(
+                    json.loads(result.stdout.strip()),
+                    ["alpha", "beta"],
+                )
+                self.assertIn("if (Test-Path $helperPath)", script)
+
+    def test_pr_status_deleted_manifest_last_returns_success_and_needs_eval(
+        self,
+    ) -> None:
+        workflow = yaml.safe_load(CALLER_WORKFLOW.read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            helper = root / "eng" / "evaluation" / "change-classification.ps1"
+            helper.parent.mkdir(parents=True)
+            shutil.copy2(CHANGE_CLASSIFICATION_SCRIPT, helper)
+            for plugin in ("alpha", "zeta"):
+                manifest = root / "plugins" / plugin / "plugin.json"
+                manifest.parent.mkdir(parents=True)
+                manifest.write_text(
+                    json.dumps(
+                        {
+                            "name": plugin,
+                            "version": "1.0.0",
+                            "skills": ["./skills/"],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+            subprocess.run(
+                ["git", "init", "-b", "main"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            subprocess.run(
+                ["git", "add", "."],
+                cwd=root,
+                check=True,
+            )
+            subprocess.run(
+                [
+                    "git",
+                    "-c",
+                    "user.name=Evaluation Test",
+                    "-c",
+                    "user.email=evaluation@example.com",
+                    "commit",
+                    "-m",
+                    "Fixture base",
+                ],
+                cwd=root,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            base = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+            alpha_manifest = root / "plugins" / "alpha" / "plugin.json"
+            alpha_manifest.write_text(
+                alpha_manifest.read_text(encoding="utf-8").replace(
+                    "1.0.0", "1.0.1"
+                ),
+                encoding="utf-8",
+            )
+            (root / "plugins" / "zeta" / "plugin.json").unlink()
+            subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+            subprocess.run(
+                [
+                    "git",
+                    "-c",
+                    "user.name=Evaluation Test",
+                    "-c",
+                    "user.email=evaluation@example.com",
+                    "commit",
+                    "-m",
+                    "Delete last manifest",
+                ],
+                cwd=root,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            head = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+
+            for job_name in ("pr-status", "fork-pr-status"):
+                with self.subTest(job=job_name):
+                    output = root / f"{job_name}-output.txt"
+                    output.unlink(missing_ok=True)
+                    script = workflow_step_script(
+                        workflow, job_name, "$mergeBase = git merge-base"
+                    )
+                    script = re.sub(
+                        r'\$base = ".*?"',
+                        f'$base = "{base}"',
+                        script,
+                        count=1,
+                    )
+                    script = re.sub(
+                        r'\$head = ".*?"',
+                        f'$head = "{head}"',
+                        script,
+                        count=1,
+                    )
+                    script += (
+                        "\nif (Test-Path -LiteralPath variable:\\LASTEXITCODE) "
+                        "{ exit $LASTEXITCODE }\n"
+                    )
+                    result = subprocess.run(
+                        [
+                            "pwsh",
+                            "-NoLogo",
+                            "-NoProfile",
+                            "-NonInteractive",
+                            "-Command",
+                            script,
+                        ],
+                        cwd=root,
+                        env=dict(os.environ, GITHUB_OUTPUT=str(output)),
+                        capture_output=True,
+                        text=True,
+                        timeout=30,
+                    )
+                    self.assertEqual(
+                        result.returncode, 0, result.stdout + result.stderr
+                    )
+                    self.assertIn(
+                        "needs_eval=true",
+                        output.read_text(encoding="utf-8").splitlines(),
+                    )
+
+    def test_pr_status_version_only_manifest_skips_model_evaluation(self) -> None:
+        workflow = yaml.safe_load(CALLER_WORKFLOW.read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            helper = root / "eng" / "evaluation" / "change-classification.ps1"
+            helper.parent.mkdir(parents=True)
+            shutil.copy2(CHANGE_CLASSIFICATION_SCRIPT, helper)
+            manifest = root / "plugins" / "demo" / "plugin.json"
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text(
+                '{"name":"demo","version":"1.0.0","skills":["./skills/"]}',
+                encoding="utf-8",
+            )
+            subprocess.run(
+                ["git", "init", "-b", "main"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(
+                [
+                    "git",
+                    "-c",
+                    "user.name=Evaluation Test",
+                    "-c",
+                    "user.email=evaluation@example.com",
+                    "commit",
+                    "-m",
+                    "Fixture base",
+                ],
+                cwd=root,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            base = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+            manifest.write_text(
+                manifest.read_text(encoding="utf-8").replace("1.0.0", "1.0.1"),
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(
+                [
+                    "git",
+                    "-c",
+                    "user.name=Evaluation Test",
+                    "-c",
+                    "user.email=evaluation@example.com",
+                    "commit",
+                    "-m",
+                    "Stamp version",
+                ],
+                cwd=root,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            head = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+
+            for job_name in ("pr-status", "fork-pr-status"):
+                with self.subTest(job=job_name):
+                    output = root / f"{job_name}-version-output.txt"
+                    script = workflow_step_script(
+                        workflow, job_name, "$mergeBase = git merge-base"
+                    )
+                    script = re.sub(
+                        r'\$base = ".*?"',
+                        f'$base = "{base}"',
+                        script,
+                        count=1,
+                    )
+                    script = re.sub(
+                        r'\$head = ".*?"',
+                        f'$head = "{head}"',
+                        script,
+                        count=1,
+                    )
+                    result = subprocess.run(
+                        [
+                            "pwsh",
+                            "-NoLogo",
+                            "-NoProfile",
+                            "-NonInteractive",
+                            "-Command",
+                            script,
+                        ],
+                        cwd=root,
+                        env=dict(os.environ, GITHUB_OUTPUT=str(output)),
+                        capture_output=True,
+                        text=True,
+                        timeout=30,
+                    )
+                    self.assertEqual(
+                        result.returncode, 0, result.stdout + result.stderr
+                    )
+                    self.assertIn(
+                        "needs_eval=false",
+                        output.read_text(encoding="utf-8").splitlines(),
+                    )
 
     def test_manual_whole_plugin_dispatch_includes_agent_entries(self) -> None:
         workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
@@ -3899,6 +5052,76 @@ esac
                 eval_link["url"],
             )
 
+    def test_dashboard_eval_links_are_per_verdict_in_merged_results(self) -> None:
+        # The publish step merges per-skill results.json files and keeps the
+        # first file's top-level evalFile. Each verdict must still link to its
+        # own eval, not the first skill's.
+        def verdict(skill: str, eval_file: str | None) -> dict:
+            v = {
+                "skillName": skill,
+                "state": "VALID_PASS",
+                "passed": True,
+                "reason": "ok",
+                "scenarios": [],
+            }
+            if eval_file is not None:
+                v["evalFile"] = eval_file
+            return v
+
+        def eval_links(top_level_eval: str, verdicts: list[dict]) -> dict[str, str]:
+            with tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                results = root / "results.json"
+                output = root / "out"
+                results.write_text(json.dumps({
+                    "schemaVersion": 5,
+                    "model": "executor",
+                    "judgeModel": "judge",
+                    "evalFile": top_level_eval,
+                    "verdicts": verdicts,
+                }), encoding="utf-8")
+
+                result = subprocess.run([
+                    "pwsh", "-NoLogo", "-NoProfile", "-NonInteractive",
+                    "-File", str(DASHBOARD_GENERATOR),
+                    "-ResultsFile", str(results),
+                    "-PluginName", "demo",
+                    "-OutputDir", str(output),
+                    "-CommitJson", json.dumps({
+                        "id": "abcdef1234567890",
+                        "url": "https://github.com/dotnet/skills/commit/abcdef1234567890",
+                    }),
+                ], capture_output=True, text=True, timeout=30)
+
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                dashboard = json.loads((output / "demo.json").read_text(encoding="utf-8-sig"))
+                evidence = dashboard["entries"]["Quality"][-1]["verdictEvidence"]
+                return {
+                    e["skillName"]: next(
+                        link["url"] for link in e["links"] if link["label"] == "Eval source"
+                    )
+                    for e in evidence
+                }
+
+        # Merged file: the top-level evalFile belongs to the first source file only.
+        merged = eval_links("tests/demo/nested/first-skill/eval.yaml", [
+            verdict("first-skill", "tests/demo/nested/first-skill/eval.yaml"),
+            verdict("second-skill", "tests/demo/nested/second-skill/eval.yaml"),
+            # Legacy merged verdict without its own evalFile: must fall back to
+            # the conventional path, not the top-level (first) evalFile.
+            verdict("third-skill", None),
+        ])
+        self.assertTrue(merged["first-skill"].endswith("/tests/demo/nested/first-skill/eval.yaml"))
+        self.assertTrue(merged["second-skill"].endswith("/tests/demo/nested/second-skill/eval.yaml"))
+        self.assertTrue(merged["third-skill"].endswith("/tests/demo/third-skill/eval.yaml"))
+
+        # Single-verdict file whose verdict path fails validation: the valid
+        # top-level path must still win over the conventional fallback.
+        single = eval_links("tests/demo/nested/solo/eval.yaml", [
+            verdict("solo", "/abs/elsewhere/eval.yaml"),
+        ])
+        self.assertTrue(single["solo"].endswith("/tests/demo/nested/solo/eval.yaml"))
+
     def test_dashboard_agent_evidence_allows_missing_plugin_role(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -3977,6 +5200,303 @@ esac
         self.assertNotIn("Generate judge-comparison data", caller_text)
         self.assertNotIn("all-crossjudge", caller_text)
         self.assertIn('Group-Object -Property { "$($_.Json.model)|$($_.Json.judgeModel)" }', caller_text)
+
+
+class DashboardReplayDeploymentTests(unittest.TestCase):
+    def setUp(self) -> None:
+        workflow = yaml.safe_load(CALLER_WORKFLOW.read_text(encoding="utf-8"))
+        self.steps = {
+            step.get("name"): step
+            for step in workflow["jobs"]["deploy-dashboard"]["steps"]
+        }
+
+    def run_replay_check(
+        self, mode: str, target: str, deployed: str
+    ) -> tuple[subprocess.CompletedProcess, dict[str, str]]:
+        script = self.steps["Check if AGENTVIZ SPA needs update"]["run"]
+        script = script.replace("${{ github.repository }}", "dotnet/skills")
+        mocks = """
+git() {
+  if [ "$MOCK_MODE" = "unavailable" ]; then
+    echo "fatal: replay source inaccessible" >&2
+    return 128
+  fi
+  if [ "$MOCK_MODE" = "missing" ]; then return 0; fi
+  printf '%s\\trefs/heads/main\\n' "$MOCK_TARGET"
+}
+curl() {
+  if [ -z "$MOCK_DEPLOYED" ]; then return 22; fi
+  printf '%s' "$MOCK_DEPLOYED"
+}
+"""
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / "output"
+            output.touch()
+            result = subprocess.run(
+                [BASH, "-e", "-c", mocks + script],
+                cwd=REPO_ROOT,
+                env={
+                    **os.environ,
+                    "GITHUB_OUTPUT": output.as_posix(),
+                    "MOCK_MODE": mode,
+                    "MOCK_TARGET": target,
+                    "MOCK_DEPLOYED": deployed,
+                },
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            values = dict(
+                line.split("=", 1)
+                for line in output.read_text(encoding="utf-8").splitlines()
+                if "=" in line
+            )
+        return result, values
+
+    def test_unavailable_replay_source_selects_a_visible_fallback(self) -> None:
+        for mode, target in (
+            ("unavailable", ""),
+            ("missing", ""),
+            ("available", "not-a-commit"),
+        ):
+            with self.subTest(mode=mode, target=target):
+                result, values = self.run_replay_check(mode, target, "")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(values["skip"], "true")
+                self.assertEqual(values["source_unavailable"], "true")
+                self.assertIn("::warning title=Replay viewer update unavailable::", result.stdout)
+
+        for name in ("Build AGENTVIZ SPA", "Build AGENTVIZ SPA (on cache miss)"):
+            self.assertIn(
+                "steps.check-replay.outputs.skip != 'true'",
+                self.steps[name]["if"],
+            )
+
+    def test_available_replay_source_keeps_normal_update_selection(self) -> None:
+        target = "a" * 40
+        for deployed, expected_skip in ((target, "true"), ("b" * 40, "false")):
+            with self.subTest(deployed=deployed):
+                result, values = self.run_replay_check("available", target, deployed)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(values["target_sha"], target)
+                self.assertEqual(values["source_unavailable"], "false")
+                self.assertEqual(values["skip"], expected_skip)
+                self.assertNotIn("::warning", result.stdout)
+
+    def test_dashboard_data_fetch_reports_fetch_and_archive_failures(self) -> None:
+        step = self.steps["Fetch eval data from dashboard-eval-data branch"]
+        self.assertEqual(step["id"], "fetch-eval-data")
+        script = step["run"].replace(
+            "/tmp/gh-pages/data", '"$TEST_TMP/data"'
+        ).replace("/tmp/gh-pages", '"$TEST_TMP"')
+        mocks = """
+git() {
+  case "$1" in
+    fetch)
+      if [ "$MOCK_FAILURE" = "fetch" ]; then return 128; fi ;;
+    archive)
+      if [ "$MOCK_FAILURE" = "archive" ]; then return 1; fi
+      tar -cf - -C "$TEST_SOURCE" data ;;
+    *) return 1 ;;
+  esac
+}
+"""
+        for failure in ("none", "fetch", "archive"):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                source = root / "source" / "data"
+                source.mkdir(parents=True)
+                (source / "skill-value.json").write_text('{"value":"fresh"}')
+                stage = root / "stage"
+                stage.mkdir()
+                output = root / "output"
+                output.touch()
+                result = subprocess.run(
+                    [BASH, "-e", "-c", mocks + script],
+                    env={
+                        **os.environ,
+                        "GITHUB_OUTPUT": output.as_posix(),
+                        "TEST_TMP": stage.as_posix(),
+                        "TEST_SOURCE": source.parent.as_posix(),
+                        "MOCK_FAILURE": failure,
+                    },
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                values = output.read_text(encoding="utf-8").splitlines()
+                if failure == "none":
+                    self.assertIn("available=true", values)
+                    self.assertTrue((stage / "data" / "skill-value.json").exists())
+                else:
+                    self.assertIn("available=false", values)
+                    self.assertIn("::warning title=Dashboard evaluation data unavailable::", result.stdout)
+
+    def test_dashboard_deploy_preserves_existing_viewer_or_fails_closed(self) -> None:
+        if not shutil.which("node"):
+            self.skipTest("Node.js is required for replay deployment tests")
+
+        original_script = self.steps["Deploy to GitHub Pages"]["run"]
+        remote_assignment = (
+            'REPO_URL="https://x-access-token:${{ secrets.GITHUB_TOKEN }}'
+            '@github.com/${{ github.repository }}.git"'
+        )
+        self.assertIn(remote_assignment, original_script)
+        script = original_script.replace(remote_assignment, 'REPO_URL="mock-remote"')
+        script = script.replace(
+            "cp ${{ github.workspace }}/", 'cp "$TEST_WORKSPACE"/'
+        )
+        script = script.replace("${{ github.workspace }}", "$TEST_WORKSPACE")
+        script = script.replace("${{ github.server_url }}", "https://github.com")
+        script = script.replace("${{ github.repository }}", "dotnet/skills")
+        script = script.replace(
+            "${{ steps.check-replay.outputs.source_unavailable }}", "true"
+        )
+        script = script.replace(
+            "${{ steps.fetch-eval-data.outputs.available }}", "$TEST_DATA_AVAILABLE"
+        )
+        script = script.replace("${{ steps.check-replay.outputs.skip }}", "true")
+        script = script.replace("${{ steps.check-replay.outputs.target_sha }}", "")
+        script = script.replace(
+            "cp /tmp/gh-pages/data/*.json data/",
+            'cp "$TEST_TMP"/gh-pages/data/*.json data/',
+        )
+        script = script.replace(
+            '"/tmp/gh-pages/data/$file"', '"$TEST_TMP/gh-pages/data/$file"'
+        )
+        script = script.replace("cd /tmp/deploy", 'cd "$TEST_TMP/deploy"')
+        script = script.replace("cd /tmp", 'cd "$TEST_TMP"')
+        self.assertNotIn("${{", script)
+
+        mocks = """
+git() {
+  case "$1" in
+    ls-remote) return 0 ;;
+    clone) cp -R "$TEST_PREVIOUS" "$TEST_TMP/deploy" ;;
+    config|add|commit) return 0 ;;
+    diff) return 1 ;;
+    push) printf 'pushed\\n' > "$TEST_TMP/pushed" ;;
+    -C)
+      case "$3" in
+        rev-parse) printf '%s\\n' 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' ;;
+        log)
+          case "$*" in
+            *--format=%aI*) printf '%s\\n' '2026-11-23T00:00:00Z' ;;
+            *--format=%s*) printf '%s\\n' 'Fixture commit' ;;
+            *) return 1 ;;
+          esac ;;
+        *) return 1 ;;
+      esac ;;
+    *) echo "Unexpected git call: $*" >&2; return 1 ;;
+  esac
+}
+jq() { printf '{"schemaVersion":1}\\n'; }
+"""
+        revision = "d546084ba55319b26da1353b3c2cd30564ca631b"
+        for complete_viewer, complete_data, data_available in (
+            (True, True, True),
+            (False, True, True),
+            (True, False, True),
+            (True, True, False),
+        ):
+            with self.subTest(
+                complete_viewer=complete_viewer,
+                complete_data=complete_data,
+                data_available=data_available,
+            ), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                previous = root / "previous"
+                replay = previous / "replay"
+                assets = replay / "assets"
+                assets.mkdir(parents=True)
+                (replay / ".agentviz-commit").write_text(revision, encoding="utf-8")
+                html = '<script src="./assets/index.js"></script>'
+                (replay / "index.html").write_text(html, encoding="utf-8")
+                if complete_viewer:
+                    (assets / "index.js").write_text("export {};", encoding="utf-8")
+                (previous / "data").mkdir()
+                (previous / "data" / "skill-value.json").write_text(
+                    '{"value":"old"}', encoding="utf-8"
+                )
+                data = root / "gh-pages" / "data"
+                data.mkdir(parents=True)
+                (data / "components.json").write_text('["demo"]', encoding="utf-8")
+                if complete_data:
+                    (data / "skill-value.json").write_text(
+                        '{"value":"fresh"}', encoding="utf-8"
+                    )
+
+                result = subprocess.run(
+                    [BASH, "-e", "-c", mocks + script],
+                    cwd=REPO_ROOT,
+                    env={
+                        **os.environ,
+                        "GITHUB_REPOSITORY": "dotnet/skills",
+                        "TEST_TMP": root.as_posix(),
+                        "TEST_PREVIOUS": previous.as_posix(),
+                        "TEST_WORKSPACE": REPO_ROOT.as_posix(),
+                        "TEST_DATA_AVAILABLE": str(data_available).lower(),
+                    },
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                deployed = root / "deploy"
+                if complete_viewer and complete_data and data_available:
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertTrue((root / "pushed").exists())
+                    self.assertEqual(
+                        json.loads((deployed / "data" / "skill-value.json").read_text()),
+                        {"value": "fresh"},
+                    )
+                    self.assertEqual((deployed / "replay" / "index.html").read_text(), html)
+                    self.assertEqual(
+                        (deployed / "replay" / ".agentviz-commit").read_text(), revision
+                    )
+                    self.assertTrue((deployed / "replay" / "assets" / "index.js").exists())
+                else:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertFalse((root / "pushed").exists())
+                    if not complete_viewer:
+                        self.assertIn("Existing replay viewer invalid", result.stderr)
+                    else:
+                        self.assertIn("Dashboard evaluation data unavailable", result.stdout)
+                    self.assertEqual(
+                        json.loads((deployed / "data" / "skill-value.json").read_text()),
+                        {"value": "old"},
+                    )
+
+    def test_successful_fallback_reports_the_replay_outage_as_failure(self) -> None:
+        step = self.steps["Report unavailable replay source"]
+        self.assertEqual(
+            step["if"], "steps.check-replay.outputs.source_unavailable == 'true'"
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            summary = Path(temp) / "summary"
+            revision = Path(temp) / "revision"
+            revision.write_text("a" * 40, encoding="utf-8")
+            script = step["run"].replace(
+                "/tmp/deploy/replay/.agentviz-commit", '"$TEST_REPLAY_REVISION"'
+            )
+            result = subprocess.run(
+                [BASH, "-e", "-c", script],
+                env={
+                    **os.environ,
+                    "GITHUB_STEP_SUMMARY": summary.as_posix(),
+                    "TEST_REPLAY_REVISION": revision.as_posix(),
+                },
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("::error title=Replay viewer update unavailable::", result.stdout)
+            self.assertIn(
+                "Dashboard deployment completed with the existing viewer.",
+                summary.read_text(encoding="utf-8"),
+            )
+            self.assertIn("Retained viewer commit: `" + "a" * 40 + "`.", summary.read_text())
 
 
 class AgentTimeoutRetryQuarantineTests(unittest.TestCase):
