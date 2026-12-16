@@ -142,7 +142,7 @@ on:
 
   # Weekly cadence — one profile per day, keyed off the exact cron string via
   # github.event.schedule (see the find-skills step). Deterministic on re-run.
-  #   Mon/Wed/Fri -> default (claude-sonnet-5.5 + gpt-6-luna + auto/Fusion High)
+  #   Mon/Wed/Fri -> default (claude-sonnet-5.5 + gpt-6-luna; scheduled runs also add auto/Fusion High)
   #   Tue/Sat     -> mid     (claude-haiku-4.5, mai-code-2-flash, gpt-5.3-codex)
   #   Thu         -> sol      (gpt-6.1-sol only)
   #   Sun         -> newer    (gpt-6-astra, claude-opus-5.5)

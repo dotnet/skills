@@ -825,12 +825,12 @@ class TokenFailoverTests(unittest.TestCase):
             + "\nConvertTo-Json -InputObject @($entries) -Compress\n"
         )
         cases = [
-            ("pull_request", "", "", "", ["claude-sonnet-5.5", "gpt-6-luna", "auto"]),
-            ("pull_request_target", "", "", "", ["claude-sonnet-5.5", "gpt-6-luna", "auto"]),
-            ("workflow_dispatch", "", "", "", ["claude-sonnet-5.5", "gpt-6-luna", "auto"]),
-            ("issue_comment", "/evaluate", "", "", ["claude-sonnet-5.5", "gpt-6-luna", "auto"]),
+            ("pull_request", "", "", "", ["claude-sonnet-5.5", "gpt-6-luna"]),
+            ("pull_request_target", "", "", "", ["claude-sonnet-5.5", "gpt-6-luna"]),
+            ("workflow_dispatch", "", "", "", ["claude-sonnet-5.5", "gpt-6-luna"]),
+            ("issue_comment", "/evaluate", "", "", ["claude-sonnet-5.5", "gpt-6-luna"]),
             ("pull_request_review", "/evaluate --full", "", "", [
-                "claude-sonnet-5.5", "gpt-6-luna", "auto", "claude-haiku-4.5",
+                "claude-sonnet-5.5", "gpt-6-luna", "claude-haiku-4.5",
                 "mai-code-2-flash", "gpt-5.3-codex",
             ]),
             ("workflow_dispatch", "", "newer", "", [
@@ -846,6 +846,7 @@ class TokenFailoverTests(unittest.TestCase):
             ("schedule", "", "", "0 7 * * 4", ["gpt-6.1-sol"]),
             ("issue_comment", "/evaluate --sol", "", "", ["gpt-6.1-sol"]),
             ("workflow_dispatch", "", "sol", "", ["gpt-6.1-sol"]),
+            ("workflow_dispatch", "", "default", "", ["claude-sonnet-5.5", "gpt-6-luna"]),
         ]
         for event, body, profile, schedule, models in cases:
             with self.subTest(event=event, profile=profile, schedule=schedule):

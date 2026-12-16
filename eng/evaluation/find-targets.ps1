@@ -590,17 +590,17 @@ if ($matrixProfile -in @('fusion', 'fusion-remaining')) {
 
 if ($matrixProfile -in @('default','mid','sol','full','newer','fusion')) {
   # §10.2 model tiers. Cost-optimized cadence: the DEFAULT models
-  # ({claude-sonnet-5.5, gpt-6-luna, auto = Fusion High}) carry every PR and every scheduled day that
+  # ({claude-sonnet-5.5, gpt-6-luna}) carry every PR and every scheduled day that
   # no heavier tier occupies. The cheap MID models run at a lower cadence
   # for periodic signal. The SOL and frontier NEWER tiers run
   # once a week and DO NOT co-run the defaults (they replace them that
   # day). FULL is the opt-in PR super-set (defaults + mid); it is
   # expensive and deliberately under-advertised — use sparingly.
   $profileModels = @{
-    'default' = @('claude-sonnet-5.5', 'gpt-6-luna', 'auto')
+    'default' = @('claude-sonnet-5.5', 'gpt-6-luna')
     'mid'     = @('claude-haiku-4.5', 'mai-code-2-flash', 'gpt-5.3-codex')
     'sol'     = @('gpt-6.1-sol')
-    'full'    = @('claude-sonnet-5.5', 'gpt-6-luna', 'auto', 'claude-haiku-4.5', 'mai-code-2-flash', 'gpt-5.3-codex')
+    'full'    = @('claude-sonnet-5.5', 'gpt-6-luna', 'claude-haiku-4.5', 'mai-code-2-flash', 'gpt-5.3-codex')
     'newer'   = @('gpt-6-astra', 'claude-opus-5.5')
     'fusion'  = @('auto')
   }
@@ -622,6 +622,11 @@ if ($matrixProfile -in @('default','mid','sol','full','newer','fusion')) {
     'claude-opus-5.5'         = @{ judge = 'gpt-6.1-terra' }
   }
   $models = $profileModels[$matrixProfile]
+  # Fusion High (auto) joins only scheduled default-profile runs. PR gates,
+  # /evaluate flags, and manual dispatches keep the PR models unchanged.
+  if ($evt -eq 'schedule' -and $matrixProfile -eq 'default') {
+    $models = @($models) + @('auto')
+  }
   $expanded = @()
   $skippedFusion = @()
   foreach ($e in $entries) {

@@ -162,14 +162,16 @@ When an evaluation has a non-pass or warning, the PR comment includes a ready-to
 
 ## Quick start
 
-The default PR evaluation profile uses `claude-sonnet-5.5`, `gpt-6-luna`, and
-`auto` (Fusion High, executor `autoTier: hydrafusion`).
+The default PR evaluation profile uses `claude-sonnet-5.5` and `gpt-6-luna`.
+Scheduled default-profile runs (Monday, Wednesday, Friday) also add `auto`
+(Fusion High, executor `autoTier: hydrafusion`); PR evaluations and manual
+dispatches do not, unless a manual run selects the `fusion` profile.
 Sonnet is judged by `gpt-6.1-terra`; Luna and Fusion are judged by
 `claude-haiku-4.5`. Fusion routes some calls to `gpt-6.1-terra`, so Terra is not
 an independent Fusion judge. Fusion runs only skill evals; discovery skips it
 for native agent and workflow-package targets. Fusion artifact names end in
 `--auto`.
-The `full` profile includes those defaults. Explicit profile selections still
+The `full` profile includes the PR defaults. Explicit profile selections still
 apply, and scheduled runs use their configured profile.
 Read the model and judge fields in each result, rather than assuming that an
 older run used the current defaults. The separate health and issue-triage

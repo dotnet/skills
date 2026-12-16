@@ -211,13 +211,24 @@ class WorkflowTargetsTests(unittest.TestCase):
             {entry["model"] for entry in self.entries()},
             {"gpt-6.1-sol"})
 
-    def test_default_profile_adds_fusion_to_skills_only_with_haiku_judge(self):
+    def test_manual_default_profile_excludes_fusion(self):
+        self.create_plugin_fixture()
+        result = self.run_script(
+            "& .\\eng\\evaluation\\find-targets.ps1",
+            EVAL_EVENT_NAME="workflow_dispatch", GATE_PR_NUMBER="", INPUT_PLUGIN="demo")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            {entry["model"] for entry in self.entries()},
+            {"claude-sonnet-5.5", "gpt-6-luna"})
+
+    def test_scheduled_default_profile_adds_fusion_to_skills_only_with_haiku_judge(self):
         self.create_plugin_fixture()
         self.create_agent_fixture(
             manifest_content='{"name":"demo","version":"1.0.0","skills":["./skills/"],"agents":["./agents/router.agent.md"]}')
         result = self.run_script(
             "& .\\eng\\evaluation\\find-targets.ps1",
-            EVAL_EVENT_NAME="workflow_dispatch", GATE_PR_NUMBER="", INPUT_PLUGIN="demo")
+            EVAL_EVENT_NAME="schedule", EVAL_SCHEDULE="0 7 * * 1,3,5",
+            GATE_PR_NUMBER="", INPUT_PLUGIN="")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         pairs = {(entry["target_kind"], entry["model"], entry["judge"]) for entry in self.entries()}
         self.assertEqual(pairs, {
@@ -226,8 +237,10 @@ class WorkflowTargetsTests(unittest.TestCase):
             ("skill", "auto", "claude-haiku-4.5"),
             ("agent", "claude-sonnet-5.5", "gpt-6.1-terra"),
             ("agent", "gpt-6-luna", "claude-haiku-4.5"),
+            ("workflow", "claude-sonnet-5.5", "gpt-6.1-terra"),
+            ("workflow", "gpt-6-luna", "claude-haiku-4.5"),
         })
-        self.assertIn("skipped it for 1 native agent/workflow entries", result.stdout)
+        self.assertIn("Fusion (auto) supports the Vally skill lane only", result.stdout)
 
     def test_pr_package_resource_change_selects_only_its_package_and_cleans_worktree(self):
         def git(*args):
@@ -537,7 +550,7 @@ class WorkflowTargetsTests(unittest.TestCase):
             repeated_result.stdout + repeated_result.stderr,
         )
         self.assertEqual(self.entries(), entries)
-        self.assertEqual(len(entries), 13)
+        self.assertEqual(len(entries), 10)
         self.assertEqual(
             {entry["target_kind"] for entry in entries},
             {"skill", "agent", "workflow"},
@@ -556,7 +569,7 @@ class WorkflowTargetsTests(unittest.TestCase):
             },
         )
         canary_entries = [entry for entry in entries if "canary_stimuli" in entry]
-        self.assertEqual(len(canary_entries), 3)
+        self.assertEqual(len(canary_entries), 2)
         canary_stimuli = canary_entries[0]["canary_stimuli"]
         runner_spec = (
             REPO_ROOT / "tests" / "dotnet-test" / "dotnet-test-runner" / "eval.yaml"
@@ -638,7 +651,7 @@ class WorkflowTargetsTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         entries = self.entries()
-        self.assertEqual(len(entries), 3)
+        self.assertEqual(len(entries), 2)
         for entry in entries:
             self.assertEqual(entry["skills_path"], "plugins/dotnet-test/skills/dotnet-test-runner")
             self.assertNotIn("canary_stimuli", entry)

@@ -180,9 +180,10 @@ behavior against the corrected executor.
 > or evaluation data stops deployment. This fallback does not repair session-data
 > publication or update the viewer.
 
-> Current Vally PR evaluations default to `claude-sonnet-5.5`, `gpt-6-luna`,
-> and `auto` (Fusion High), with judges `gpt-6.1-terra`, `claude-haiku-4.5`,
-> and `claude-haiku-4.5`, respectively. Fusion runs only skill evals.
+> Current Vally PR evaluations default to `claude-sonnet-5.5` and `gpt-6-luna`,
+> with judges `gpt-6.1-terra` and `claude-haiku-4.5`, respectively. Scheduled
+> default-profile runs also add `auto` (Fusion High), judged by
+> `claude-haiku-4.5`. Fusion runs only skill evals.
 > Explicit profiles and the scheduled cadence can select other models.
 > These defaults do not change the model fields in historical results or the
 > legacy schema below. Health and issue-triage workflow models are separate.
