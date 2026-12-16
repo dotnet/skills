@@ -15,6 +15,7 @@ PAGE_SIZE = 100
 MAX_PAGES = 100
 FILTERED_RESULT_LIMIT = 1_000
 MAX_SCOPE_BYTES = 16_000
+EVALUATION_PATH = ".github/workflows/evaluation.yml"
 
 
 class Unavailable(Exception):
@@ -159,7 +160,7 @@ def collect(api, repo, now):
     def url(run):
         return f"https://github.com/{repo}/actions/runs/{run['id']}"
 
-    def job_findings(runs, outcomes):
+    def job_findings(runs, outcomes, workflow_name=None):
         findings = {}
         for run in runs:
             if run["head_branch"] != "main" or run["conclusion"] not in outcomes:
@@ -179,9 +180,10 @@ def collect(api, repo, now):
                     if not steps:
                         raise Unavailable("failed step identity unavailable")
                 for step in steps or (None,):
-                    key = (run["name"], job["name"], step)
+                    workflow = workflow_name or run["name"]
+                    key = (workflow, job["name"], step)
                     findings.setdefault(key, {
-                        "workflow": run["name"], "job": job["name"], "step": step,
+                        "workflow": workflow, "job": job["name"], "step": step,
                         "conclusion": job["conclusion"], "url": url(run),
                     })
         return list(findings.values())
@@ -207,6 +209,7 @@ def collect(api, repo, now):
                 "bucket": "critical" if mean > 55 else "warning" if mean > 50 else None}
 
     def eval_failures(runs):
+        runs = [run for run in runs if run["status"] == "completed"]
         counts = Counter(run["conclusion"] for run in runs)
         failed = [run for run in runs if run["conclusion"] == "failure"]
         denominator = counts["failure"] + counts["success"]
@@ -224,13 +227,12 @@ def collect(api, repo, now):
 
     def scheduled_cancellations(runs):
         scheduled = [run for run in runs if run["head_branch"] == "main"
-                     and run["event"] == "schedule"]
+                     and run["event"] == "schedule" and run["status"] == "completed"]
         if not scheduled:
             raise Unavailable("no scheduled evaluation runs in window")
         cancelled = [run for run in scheduled if run["conclusion"] == "cancelled"]
         return {
             "total": len(scheduled), "cancelled": len(cancelled),
-            "completed": sum(run["status"] == "completed" for run in scheduled),
             "cancellation_rate": len(cancelled) / len(scheduled),
             "cancelled_url": url(cancelled[0]) if cancelled else None,
             "bucket": bucket(len(cancelled), len(scheduled), 30, 60),
@@ -249,14 +251,26 @@ def collect(api, repo, now):
             print(f"::warning::{scope} unavailable: {reason}", file=sys.stderr)
             scopes[scope] = {"status": "unavailable", "reason": reason}
 
+    def is_evaluation(run):
+        return run["path"].partition("@")[0] == EVALUATION_PATH
+
+    def measure_eval_day(scope, calculate):
+        if 1 in eval_windows:
+            measure(scope, eval_windows, 1, eval_error, calculate)
+        else:
+            measure(scope, repo_windows, 1, repo_error,
+                    lambda runs: calculate([run for run in runs if is_evaluation(run)]))
+
     measure("P5", eval_windows, 1, eval_error, eval_failures)
-    measure("P6", eval_windows, 1, eval_error, scheduled_cancellations)
+    measure_eval_day("P6", scheduled_cancellations)
     measure("P3", eval_windows, 14, eval_error, mean_eval_minutes)
     measure("P4", repo_windows, 7, repo_error, failure_rates)
     measure("U1", repo_windows, 1, repo_error,
             lambda runs: {"hours": sum(run_minutes(run) or 0 for run in runs) / 60})
     measure("U2", eval_windows, 1, eval_error, lambda runs: {"count": len(runs)})
-    measure("P1", repo_windows, 1, repo_error, lambda runs: job_findings(runs, {"failure"}))
+    measure_eval_day("P1-evaluation", lambda runs: job_findings(runs, {"failure"}, "evaluation"))
+    measure("P1-other", repo_windows, 1, repo_error,
+            lambda runs: job_findings((run for run in runs if not is_evaluation(run)), {"failure"}))
     measure("P2", repo_windows, 1, repo_error,
             lambda runs: job_findings(runs, {"cancelled", "timed_out"}))
     p5 = scopes["P5"].get("data")
@@ -265,7 +279,7 @@ def collect(api, repo, now):
         counts_by_job = Counter()
         try:
             for run in eval_windows[1]:
-                if run["conclusion"] == "failure":
+                if run["status"] == "completed" and run["conclusion"] == "failure":
                     counts_by_job.update({job["name"] for job in jobs_for(run)
                                           if job["conclusion"] == "failure"})
         except (Unavailable, KeyError, TypeError) as error:

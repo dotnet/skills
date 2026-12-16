@@ -198,14 +198,29 @@ def run_health_publisher(
     current_body: str,
     *,
     replacement_state: dict[str, object] | None = None,
+    investigation_rows: list[dict[str, object]] | None = None,
+    dispatches: list[dict[str, object]] | None = None,
+    fail_update_call: int = 0,
+    report_date: str = "2026-10-15",
+    add_default_history: bool = True,
 ) -> dict[str, object]:
     node = shutil.which("node")
     if not node:
         test_case.skipTest("Node.js is required for publisher behavior tests")
 
+    state = dict(replacement_state or {"active_findings": [], "history": []})
+    if add_default_history and state["history"] == []:
+        state["history"] = [{
+            "date": report_date,
+            "new_count": 0,
+            "existing_count": 0,
+            "resolved_count": 0,
+            "by_severity": {},
+            "metrics": {},
+        }]
     replacement_body = "\n".join(
         [
-            "# 🏥 Daily Health Check — 2026-10-15",
+            f"# 🏥 Daily Health Check — {report_date}",
             "## 🆕 New Findings (0)",
             "None.",
             "## 🔍 Investigation Results",
@@ -229,22 +244,16 @@ def run_health_publisher(
                         {
                             "type": "publish_health_report",
                             "body": replacement_body,
-                            "comment_body": "## 📋 Health Check — 2026-10-15",
+                            "comment_body": f"## 📋 Health Check — {report_date}",
                             "state_json": (
                                 "```json\n"
-                                + json.dumps(
-                                    replacement_state
-                                    if replacement_state is not None
-                                    else {
-                                        "active_findings": [],
-                                        "history": [],
-                                    },
-                                    separators=(",", ":"),
-                                )
+                                + json.dumps(state, separators=(",", ":"))
                                 + "\n```"
                             ),
-                            "investigation_rows_json": "```json\n[]\n```",
-                            "dispatches_json": "```json\n[]\n```",
+                            "investigation_rows_json": (
+                                f"```json\n{json.dumps(investigation_rows or [])}\n```"
+                            ),
+                            "dispatches_json": f"```json\n{json.dumps(dispatches or [])}\n```",
                         }
                     ]
                 }
@@ -254,9 +263,15 @@ def run_health_publisher(
         harness_path.write_text(
             f"""
 const fs = require("fs");
+const Date = class extends global.Date {{
+  constructor(...args) {{
+    super(...(args.length ? args : ["2026-10-15T03:00:00Z"]));
+  }}
+}};
 const errors = [];
 const calls = [];
 let dashboardBody = {json.dumps(current_body)};
+let updateCount = 0;
 const core = {{
   setFailed: message => errors.push(String(message)),
   info: () => {{}}
@@ -281,6 +296,9 @@ const github = {{
         }}
       }}),
       update: async args => {{
+        if (++updateCount === {fail_update_call}) {{
+          throw new Error("simulated persistence failure");
+        }}
         dashboardBody = args.body;
         calls.push({{ type: "update", body: args.body }});
         return {{ data: {{}} }};
@@ -315,8 +333,12 @@ const github = {{
 }})().then(
   () => console.log(JSON.stringify({{ errors, calls, dashboardBody }})),
   error => {{
-    console.error(error);
-    process.exitCode = 1;
+    if ({fail_update_call}) {{
+      console.log(JSON.stringify({{ errors, calls, dashboardBody, fatalError: error.message }}));
+    }} else {{
+      console.error(error);
+      process.exitCode = 1;
+    }}
   }}
 );
 """,
@@ -540,6 +562,111 @@ def generated_safe_output_configs(workflow: object) -> list[dict[str, object]]:
 
 
 class TokenFailoverTests(unittest.TestCase):
+    def test_health_publisher_coalesces_history_and_preserves_other_dates(self) -> None:
+        def entry(day: int, count: int) -> dict[str, object]:
+            return {
+                "date": f"2026-10-{day:02}",
+                "new_count": 0,
+                "existing_count": count,
+                "resolved_count": 0,
+                "by_severity": {},
+                "metrics": {},
+            }
+
+        def publish(previous: list[dict[str, object]], report_count: int) -> list[dict[str, object]]:
+            result = run_health_publisher(
+                self,
+                "<!-- devops-health-state:v1\n"
+                + json.dumps({"active_findings": [], "history": previous})
+                + "\n-->",
+                replacement_state={
+                    "active_findings": [],
+                    "history": [entry(13, 999), entry(14, 999), entry(15, report_count)],
+                },
+            )
+            self.assertEqual(result["errors"], [])
+            self.assertEqual([call["type"] for call in result["calls"]],
+                             ["update", "update", "comment"])
+            state_marker = r"<!-- devops-health-state:v1\n(.*?)\n-->"
+            states = [
+                json.loads(re.search(state_marker, call["body"]).group(1))
+                for call in result["calls"] if call["type"] == "update"
+            ]
+            self.assertEqual(states[0], states[1])
+            return states[1]["history"]
+
+        days = [entry(day, day) for day in range(1, 14)]
+        history = publish(days + [entry(13, 13)], 20)
+        self.assertEqual(history, days + [entry(15, 20)])
+        self.assertEqual(publish(history, 30), days + [entry(15, 30)])
+        self.assertEqual(publish(days + [entry(14, 14)], 40),
+                         days[1:] + [entry(14, 14), entry(15, 40)])
+
+    def test_health_publisher_persists_outbox_before_dispatch_and_comment(self) -> None:
+        fingerprint = "pipeline:evaluation:evaluate:grade:failure"
+        correlation = "hc-2026-10-15-123-1"
+        finding = {
+            "category": "pipeline",
+            "fingerprint": fingerprint,
+            "first_seen": "2026-10-15",
+            "occurrences": 1,
+            "severity": "critical",
+            "title": "Current evaluation failure",
+            "url": "https://github.com/dotnet/skills/actions/runs/42593360206",
+        }
+        row = {
+            "fingerprint": fingerprint,
+            "status": "dispatching",
+            "correlation_id": correlation,
+            "result_summary": "",
+            "result_url": "",
+        }
+        dispatch = {
+            "correlation_id": correlation,
+            "finding_id": fingerprint,
+            "finding_severity": finding["severity"],
+            "finding_title": finding["title"],
+            "finding_type": finding["category"],
+            "health_issue_number": "695",
+            "resource_url": finding["url"],
+        }
+        for failed_update, expected_calls in (
+            (0, ["update", "dispatch", "update", "comment"]),
+            (1, []),
+            (2, ["update", "dispatch"]),
+        ):
+            with self.subTest(failed_update=failed_update):
+                result = run_health_publisher(
+                    self, "",
+                    replacement_state={"active_findings": [finding], "history": []},
+                    investigation_rows=[row],
+                    dispatches=[dispatch],
+                    fail_update_call=failed_update,
+                )
+                self.assertEqual(result["errors"], [])
+                self.assertEqual([call["type"] for call in result["calls"]], expected_calls)
+                if not failed_update:
+                    self.assertNotIn("fatalError", result)
+                    self.assertIn("🔄 Dispatched", result["dashboardBody"])
+                    self.assertEqual(result["calls"][1]["inputs"]["finding_id"], fingerprint)
+                else:
+                    self.assertEqual(result["fatalError"], "simulated persistence failure")
+                    if failed_update == 2:
+                        self.assertIn("⏳ Dispatch pending", result["dashboardBody"])
+                        self.assertNotIn("🔄 Dispatched", result["dashboardBody"])
+
+    def test_health_publisher_rejects_missing_history_and_stale_heading(self) -> None:
+        for options, message in (
+            ({"add_default_history": False},
+             "Dashboard state must contain exactly one report-date history entry"),
+            ({"report_date": "2026-10-14"},
+             "Dashboard report date must match the current UTC date"),
+        ):
+            with self.subTest(message=message):
+                result = run_health_publisher(self, "", **options)
+                self.assertEqual(result["errors"], [message])
+                self.assertEqual(result["calls"], [])
+
     def test_health_publisher_gates_legacy_rows_on_persisted_state(self) -> None:
         legacy_row = (
             "| Legacy finding | 🔴 critical | 🔄 Dispatched | "
@@ -1472,7 +1599,7 @@ class TokenFailoverTests(unittest.TestCase):
         self.assertIn("carry_forward_unchanged", shared_health)
         self.assertIn("do not increment their occurrences", shared_health)
         self.assertIn(
-            "Never mark a scope unavailable only because page 1 contains 100 entries",
+            "Do not request the raw inventories from `actions_list`",
             " ".join(shared_health.split()),
         )
         self.assertIn("health_actions_inventory.py /tmp/gh-aw/data/health-actions.json", health_check)
@@ -1553,6 +1680,8 @@ class TokenFailoverTests(unittest.TestCase):
             "`pipeline:{workflow}:{job}:timeout` | P2",
             "`pipeline:evaluation:failure-rate:{bucket}` | P5",
             "`pipeline:evaluation:schedule-cancellation:{bucket}` | P6",
+            "`pipeline:evaluation:{job}:{step}:{conclusion}` | P1-evaluation",
+            "`pipeline:{workflow}:{job}:{step}:{conclusion}` | P1-other",
             "`resource:eval-duration:{bucket}` | P3",
             "`resource:cost-increase` | U3",
             "`infra:pages-deployment-failed` | I5",

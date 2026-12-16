@@ -12,11 +12,12 @@ else:
 NOW = datetime(2026, 12, 15, 3, 0, tzinfo=timezone.utc)
 
 
-def run(run_id, hours, conclusion="success", branch="main", event="schedule"):
+def run(run_id, hours, conclusion="success", branch="main", event="schedule",
+        path=inventory.EVALUATION_PATH, name="Evaluation", status="completed"):
     created = NOW - timedelta(hours=hours)
     return {
-        "id": run_id, "name": "Evaluation", "run_attempt": 2, "head_branch": branch,
-        "event": event, "status": "completed", "conclusion": conclusion,
+        "id": run_id, "name": name, "path": path, "run_attempt": 2, "head_branch": branch,
+        "event": event, "status": status, "conclusion": conclusion,
         "created_at": created.isoformat(), "run_started_at": created.isoformat(),
         "updated_at": (created + timedelta(minutes=45)).isoformat(),
     }
@@ -78,7 +79,9 @@ class HealthActionsInventoryTests(unittest.TestCase):
         self.assertEqual(scopes["U2"]["status"], "unavailable")
         self.assertEqual(scopes["P3"]["status"], "unavailable")
         self.assertEqual(scopes["P4"]["status"], "unavailable")
-        self.assertEqual(scopes["P1"]["data"], [])
+        self.assertEqual(scopes["P1-evaluation"]["data"], [])
+        self.assertEqual(scopes["P1-other"]["data"], [])
+        self.assertEqual(scopes["P6"]["data"]["total"], 1)
         self.assertEqual(scopes["U1"]["data"]["hours"], 0.75)
 
     def test_recovery_and_no_sample_are_distinct(self):
@@ -91,10 +94,26 @@ class HealthActionsInventoryTests(unittest.TestCase):
         p5 = inventory.collect(api, "dotnet/skills", NOW)["scopes"]["P5"]
         self.assertEqual(p5["status"], "unavailable")
 
+    def test_unfinished_evaluation_runs_do_not_dilute_completed_run_rates(self):
+        api = FixtureApi(evaluation=[
+            run(6, 1, None, status="queued"),
+            run(5, 2, None, status="in_progress"),
+            run(4, 3, "cancelled"),
+            run(3, 4, "failure", "feature", "pull_request"),
+        ])
+        api.jobs[3] = {1: {"total_count": 0, "jobs": []}}
+        scopes = inventory.collect(api, "dotnet/skills", NOW)["scopes"]
+        self.assertEqual(scopes["P5"]["data"]["total"], 2)
+        self.assertEqual(scopes["P5"]["data"]["non_success_rate"], 1)
+        self.assertEqual(scopes["P6"]["data"]["total"], 1)
+        self.assertEqual(scopes["P6"]["data"]["bucket"], "critical")
+        self.assertEqual(scopes["U2"]["data"]["count"], 4)
+
     @patch.object(inventory, "PAGE_SIZE", 2)
     def test_job_attempt_pages_and_incomplete_job_scope(self):
         api = FixtureApi(
-            repo=[run(9, 2, "failure"), run(8, 3, "cancelled"), run(7, 25)],
+            repo=[run(9, 2, "failure", path=".github/workflows/other.yml"),
+                  run(8, 3, "cancelled"), run(7, 25)],
             jobs={
                 9: {1: {"total_count": 3, "jobs": [
                     {"id": 12, "conclusion": "success"}, {"id": 13, "conclusion": "success"},
@@ -108,12 +127,13 @@ class HealthActionsInventoryTests(unittest.TestCase):
             },
         )
         scopes = inventory.collect(api, "dotnet/skills", NOW)["scopes"]
-        self.assertEqual(scopes["P1"]["data"][0]["step"], "grade")
+        self.assertEqual(scopes["P1-other"]["data"][0]["step"], "grade")
         self.assertEqual(scopes["P2"]["data"][0]["job"], "workflow")
         self.assertEqual(scopes["P4"]["data"]["failure_rate"], 0.5)
         api.jobs[9][2]["jobs"] = []
         scopes = inventory.collect(api, "dotnet/skills", NOW)["scopes"]
-        self.assertEqual(scopes["P1"]["status"], "unavailable")
+        self.assertEqual(scopes["P1-other"]["status"], "unavailable")
+        self.assertEqual(scopes["P1-evaluation"]["data"], [])
         self.assertEqual(scopes["P2"]["status"], "complete")
         self.assertEqual(scopes["P4"]["status"], "complete")
 
@@ -128,6 +148,31 @@ class HealthActionsInventoryTests(unittest.TestCase):
         self.assertEqual(p5["status"], "complete")
         self.assertEqual(p5["data"]["bucket"], "critical")
         self.assertIsNone(p5["data"]["common_failed_jobs"])
+
+    def test_evaluation_step_scope_does_not_depend_on_repository_inventory(self):
+        fixture = FixtureApi(
+            evaluation=[
+                run(9, 2, "failure", name="schedule: default"),
+                run(8, 3), run(7, 4), run(6, 5), run(5, 6), run(4, 7), run(3, 8),
+            ],
+            jobs={9: {1: {"total_count": 1, "jobs": [
+                {"id": 10, "name": "evaluate", "conclusion": "failure",
+                 "steps": [{"name": "grade", "conclusion": "failure"}]},
+            ]}}},
+        )
+
+        def api(endpoint):
+            if urlsplit(endpoint).path.endswith("/actions/runs"):
+                raise inventory.Unavailable("repository inventory unavailable")
+            return fixture(endpoint)
+
+        scopes = inventory.collect(api, "dotnet/skills", NOW)["scopes"]
+        self.assertEqual(scopes["P1-other"]["status"], "unavailable")
+        self.assertEqual(scopes["P1-evaluation"]["data"], [{
+            "workflow": "evaluation", "job": "evaluate", "step": "grade",
+            "conclusion": "failure", "url": "https://github.com/dotnet/skills/actions/runs/9",
+        }])
+        self.assertIsNone(scopes["P5"]["data"]["bucket"])
 
     @patch.object(inventory, "PAGE_SIZE", 1)
     def test_duplicate_run_page_never_publishes_partial_p5(self):
