@@ -1,0 +1,147 @@
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
+
+if __package__:
+    from . import health_actions_inventory as inventory
+else:
+    import health_actions_inventory as inventory
+
+
+NOW = datetime(2026, 12, 15, 3, 0, tzinfo=timezone.utc)
+
+
+def run(run_id, hours, conclusion="success", branch="main", event="schedule"):
+    created = NOW - timedelta(hours=hours)
+    return {
+        "id": run_id, "name": "Evaluation", "run_attempt": 2, "head_branch": branch,
+        "event": event, "status": "completed", "conclusion": conclusion,
+        "created_at": created.isoformat(), "run_started_at": created.isoformat(),
+        "updated_at": (created + timedelta(minutes=45)).isoformat(),
+    }
+
+
+class FixtureApi:
+    def __init__(self, repo=None, evaluation=None, jobs=None):
+        self.repo = repo or []
+        self.evaluation = evaluation or []
+        self.jobs = jobs or {}
+        self.calls = []
+
+    def __call__(self, endpoint):
+        url = urlsplit(endpoint)
+        params = parse_qs(url.query)
+        page = int(params["page"][0])
+        self.calls.append((url.path, page))
+        if "/attempts/" in url.path:
+            run_id, _, attempt, _ = url.path.split("/")[-4:]
+            if attempt != "2":
+                raise AssertionError("must read the specific observed attempt")
+            return self.jobs[int(run_id)][page]
+        start, end = map(inventory.timestamp, params["created"][0].split(".."))
+        rows = self.evaluation if "/workflows/" in url.path else self.repo
+        matching = [row for row in rows if start <= inventory.timestamp(row["created_at"]) <= end]
+        offset = (page - 1) * inventory.PAGE_SIZE
+        return {"total_count": len(matching), "workflow_runs": matching[offset:offset + inventory.PAGE_SIZE]}
+
+
+class HealthActionsInventoryTests(unittest.TestCase):
+    @patch.object(inventory, "PAGE_SIZE", 1)
+    @patch.object(inventory, "FILTERED_RESULT_LIMIT", 3)
+    def test_paginates_and_partitions_capped_out_of_order_results_at_cutoff(self):
+        api = FixtureApi(evaluation=[
+            run(9, -1), run(7, 24), run(6, 24, "cancelled"),
+            run(8, 2, "failure", "feature", "pull_request"), run(5, 25),
+        ])
+        api.jobs[8] = {1: {"total_count": 0, "jobs": []}}
+        scopes = inventory.collect(api, "dotnet/skills", NOW)["scopes"]
+        p5 = scopes["P5"]["data"]
+        self.assertEqual(p5["total"], 3)
+        self.assertEqual(p5["failure_rate"], 0.5)
+        self.assertEqual(p5["bucket"], "critical")
+        self.assertEqual(p5["by_event"], {"pull_request": 1})
+        self.assertEqual(p5["failed_urls"], ["https://github.com/dotnet/skills/actions/runs/8"])
+        self.assertEqual(scopes["P6"]["data"]["cancellation_rate"], 0.5)
+        self.assertEqual(scopes["U2"]["data"]["count"], 3)
+
+    @patch.object(inventory, "PAGE_SIZE", 1)
+    @patch.object(inventory, "MAX_PAGES", 1)
+    def test_unavailable_depends_on_cutoff_and_does_not_replace_p5(self):
+        api = FixtureApi(
+            repo=[run(9, 2), run(8, 25)],
+            evaluation=[run(9, 3), run(8, 4)],
+        )
+        scopes = inventory.collect(api, "dotnet/skills", NOW)["scopes"]
+        self.assertEqual(scopes["P5"]["status"], "unavailable")
+        self.assertNotIn("data", scopes["P5"])
+        self.assertEqual(scopes["U2"]["status"], "unavailable")
+        self.assertEqual(scopes["P3"]["status"], "unavailable")
+        self.assertEqual(scopes["P4"]["status"], "unavailable")
+        self.assertEqual(scopes["P1"]["data"], [])
+        self.assertEqual(scopes["U1"]["data"]["hours"], 0.75)
+
+    def test_recovery_and_no_sample_are_distinct(self):
+        api = FixtureApi(evaluation=[run(4, 1, "cancelled"), run(3, 2)])
+        p5 = inventory.collect(api, "dotnet/skills", NOW)["scopes"]["P5"]
+        self.assertEqual(p5["status"], "complete")
+        self.assertEqual(p5["data"]["failure_rate"], 0)
+        self.assertIsNone(p5["data"]["bucket"])
+        api.evaluation.pop()
+        p5 = inventory.collect(api, "dotnet/skills", NOW)["scopes"]["P5"]
+        self.assertEqual(p5["status"], "unavailable")
+
+    @patch.object(inventory, "PAGE_SIZE", 2)
+    def test_job_attempt_pages_and_incomplete_job_scope(self):
+        api = FixtureApi(
+            repo=[run(9, 2, "failure"), run(8, 3, "cancelled"), run(7, 25)],
+            jobs={
+                9: {1: {"total_count": 3, "jobs": [
+                    {"id": 12, "conclusion": "success"}, {"id": 13, "conclusion": "success"},
+                ]}, 2: {"total_count": 3, "jobs": [
+                    {"id": 14, "name": "evaluate", "conclusion": "failure",
+                     "steps": [{"name": "grade", "conclusion": "failure"}]},
+                ]}},
+                8: {1: {"total_count": 1, "jobs": [
+                    {"id": 15, "name": "queued", "conclusion": "cancelled", "started_at": None},
+                ]}},
+            },
+        )
+        scopes = inventory.collect(api, "dotnet/skills", NOW)["scopes"]
+        self.assertEqual(scopes["P1"]["data"][0]["step"], "grade")
+        self.assertEqual(scopes["P2"]["data"][0]["job"], "workflow")
+        self.assertEqual(scopes["P4"]["data"]["failure_rate"], 0.5)
+        api.jobs[9][2]["jobs"] = []
+        scopes = inventory.collect(api, "dotnet/skills", NOW)["scopes"]
+        self.assertEqual(scopes["P1"]["status"], "unavailable")
+        self.assertEqual(scopes["P2"]["status"], "complete")
+        self.assertEqual(scopes["P4"]["status"], "complete")
+
+    def test_job_api_failure_preserves_run_level_signal(self):
+        def api(endpoint):
+            if "/attempts/" in endpoint:
+                raise inventory.Unavailable("job API failure")
+            return fixture(endpoint)
+
+        fixture = FixtureApi(evaluation=[run(9, 2, "failure")])
+        p5 = inventory.collect(api, "dotnet/skills", NOW)["scopes"]["P5"]
+        self.assertEqual(p5["status"], "complete")
+        self.assertEqual(p5["data"]["bucket"], "critical")
+        self.assertIsNone(p5["data"]["common_failed_jobs"])
+
+    @patch.object(inventory, "PAGE_SIZE", 1)
+    def test_duplicate_run_page_never_publishes_partial_p5(self):
+        fixture = FixtureApi(evaluation=[run(9, 2, "failure"), run(8, 3)])
+
+        def api(endpoint):
+            if "/workflows/" in endpoint:
+                endpoint = endpoint.replace("page=2", "page=1")
+            return fixture(endpoint)
+
+        p5 = inventory.collect(api, "dotnet/skills", NOW)["scopes"]["P5"]
+        self.assertEqual(p5["status"], "unavailable")
+        self.assertNotIn("data", p5)
+
+
+if __name__ == "__main__":
+    unittest.main()

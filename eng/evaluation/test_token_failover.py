@@ -13,6 +13,12 @@ import unittest
 from datetime import date, timedelta
 from pathlib import Path
 
+# The evaluation workflow runs this file directly rather than discovering tests.
+if __package__:
+    from .test_health_actions_inventory import HealthActionsInventoryTests
+else:
+    from test_health_actions_inventory import HealthActionsInventoryTests
+
 try:
     import yaml
 except ImportError:  # pragma: no cover
@@ -1469,44 +1475,10 @@ class TokenFailoverTests(unittest.TestCase):
             "Never mark a scope unavailable only because page 1 contains 100 entries",
             " ".join(shared_health.split()),
         )
-        self.assertIn(
-            "Deterministic Actions pagination contract",
-            health_check,
-        )
-        self.assertIn("`page` values\nstarting at `1`", health_check)
-        self.assertIn(
-            "`method: list_workflow_runs`, `perPage: 100`",
-            " ".join(health_check.split()),
-        )
-        self.assertIn(
-            "Do not send `workflow_runs_filter`",
-            " ".join(health_check.split()),
-        )
-        self.assertIn(
-            "Filter locally to `branch=main`, `conclusion=failure`",
-            " ".join(health_check.split()),
-        )
-        self.assertIn(
-            "`conclusion` in `cancelled` or `timed_out`",
-            " ".join(health_check.split()),
-        )
-        self.assertIn(
-            "use the literal `workflow` as `job_name`",
-            " ".join(health_check.split()),
-        )
-        self.assertIn(
-            "every matched run's job inventory are complete",
-            " ".join(health_check.split()),
-        )
-        self.assertIn(
-            "does not expose the REST `created` filter",
-            " ".join(health_check.split()),
-        )
-        self.assertIn("Stop after 100 total pages", health_check)
-        self.assertIn(
-            "A full first page is not evidence that pagination is unavailable",
-            " ".join(health_check.split()),
-        )
+        self.assertIn("health_actions_inventory.py /tmp/gh-aw/data/health-actions.json", health_check)
+        self.assertIn("use `data` only if `status` is `complete`", normalized_health)
+        self.assertIn("If P5 is unavailable, carry the previous P5 finding forward unchanged", normalized_health)
+        self.assertIn("Resolve an old P5 fingerprint if its bucket is no longer present", normalized_health)
         self.assertIn(
             "a retired evaluation lane or old severity bucket becomes RESOLVED",
             " ".join(health_check.split()),
@@ -1528,11 +1500,11 @@ class TokenFailoverTests(unittest.TestCase):
             " ".join(health_check.split()),
         )
         self.assertIn(
-            "newest failed run in the observation window",
+            "first `failed_urls` entry (the newest failure)",
             " ".join(health_check.split()),
         )
         self.assertIn(
-            "newest cancelled scheduled run in the observation window",
+            "Use `cancelled_url` as the canonical",
             " ".join(health_check.split()),
         )
         self.assertNotIn("resource_id=pages-build-deployment", health_check)
