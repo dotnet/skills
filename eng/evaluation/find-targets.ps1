@@ -524,7 +524,10 @@ if ($evt -eq 'workflow_dispatch') {
   # input, a PR-gate auto-dispatch, or a whole-repo sweep) falls through
   # to the DEFAULT cross-family models set above.
   $mp = "$env:MATRIX_PROFILE_INPUT"
-  if ($mp -and $mp -in @('default','mid','sol','full','newer','fusion','fusion-remaining','haiku-judge-trial')) {
+  if ($mp -eq 'neon-pilot') {
+    if ($env:GATE_PR_NUMBER -or $env:INPUT_PLUGIN -ne 'dotnet') { throw 'Neon pilot requires a non-PR dotnet dispatch' }
+    $matrixProfile = 'neon-pilot'
+  } elseif ($mp -and $mp -in @('default','mid','sol','full','newer','fusion','fusion-remaining','haiku-judge-trial')) {
     $matrixProfile = $mp
   }
 } elseif ($evalBody) {
@@ -589,7 +592,7 @@ if ($matrixProfile -in @('fusion', 'fusion-remaining')) {
   $plugins = @($entries | ForEach-Object { $_.plugin } | Sort-Object -Unique)
 }
 
-if ($matrixProfile -in @('default','mid','sol','full','newer','fusion')) {
+if ($matrixProfile -in @('default','mid','sol','full','newer','fusion','neon-pilot')) {
   # §10.2 model tiers. Cost-optimized cadence: the DEFAULT models
   # ({claude-sonnet-5.5, gpt-6-luna}) carry every PR and every scheduled day that
   # no heavier tier occupies. The cheap MID models run at a lower cadence
@@ -603,6 +606,7 @@ if ($matrixProfile -in @('default','mid','sol','full','newer','fusion')) {
     'sol'     = @('gpt-6.1-sol')
     'full'    = @('claude-sonnet-5.5', 'gpt-6-luna', 'claude-haiku-4.5', 'mai-code-2-flash', 'gpt-5.3-codex')
     'newer'   = @('claude-opus-5.5')
+    'neon-pilot' = @('gemini-4-neon')
     'fusion'  = @('auto')
   }
   # §10.5 judge routing. Primary = cross-family (never the same model, and
@@ -612,6 +616,7 @@ if ($matrixProfile -in @('default','mid','sol','full','newer','fusion')) {
   #   - auto (Fusion High) routes to GPT and Claude models, including
   #     gpt-6.1-terra but not claude-haiku-4.5, so Haiku judges it.
   $judgeRoutes = @{
+    'gemini-4-neon'           = @{ judge = 'gpt-6.1-terra' }
     'auto'                    = @{ judge = 'claude-haiku-4.5' }
     'gpt-6-luna'              = @{ judge = 'claude-haiku-4.5' }
     'claude-haiku-4.5'        = @{ judge = 'gpt-6.1-terra' }
