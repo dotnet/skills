@@ -40,6 +40,14 @@ function mock(options = {}) {
     repos: { listCommits: async input => {
       reads.push(input);
       return { data: [{ sha: options.sha ?? dataSha }] };
+    },
+    get: async input => {
+      reads.push(input);
+      return { data: { default_branch: options.defaultBranch ?? 'main' } };
+    },
+    getCommit: async input => {
+      reads.push(input);
+      return { data: { sha: options.defaultBranchSha ?? 'c'.repeat(40) } };
     } },
     issues: {
       listForRepo: async input => {
@@ -200,13 +208,25 @@ test('invalid input fails the whole batch before any issue writes', async () => 
     assert.throws(() => findings(input), /Invalid official dashboard/);
   }
   assert.throws(() => findings(dashboard({ skill: '../escape' })), /Invalid finding identity/);
-  assert.throws(() => findingsFromDashboard(dashboard(), windowEnd, () => false), /no skill or agent source/);
   for (const args of [
     { reportUrl: 'https://evil.example/issues/17#issuecomment-123' },
     { dataSha: '--bad' }, { weekKey: 'invalid' },
   ]) {
     await assert.rejects(file(findings(), {}, args), /Invalid follow-up publication context/);
   }
+});
+
+test('skips high findings whose current source is unavailable', () => {
+  const missing = [];
+  const input = findingsFromDashboard(
+    dashboard(), windowEnd, () => false,
+    (identity, file) => missing.push({ identity, file }),
+  );
+  assert.deepEqual(input, []);
+  assert.deepEqual(missing, [{
+    identity: 'example/skill-0',
+    file: 'plugins/example/skills/skill-0/SKILL.md',
+  }]);
 });
 
 test('agent findings resolve agent source and deduplicate evaluation-only fixes', async () => {
@@ -264,16 +284,24 @@ test('production path uses the published report snapshot without agent fields', 
     github: state.github, context, reportUrl, dataSha, windowEnd, exists: () => true,
     runGit: (command, args) => {
       commands.push([command, args]);
-      return args[0] === 'show' ? JSON.stringify(dashboard()) : '';
+      if (args[0] === 'show') return JSON.stringify(dashboard());
+      if (args[0] === 'ls-tree') return `${args.at(-1)}\n`;
+      return '';
     },
   });
   assert.equal(result.created, 1);
+  assert.equal(result.sourceUnavailable, 0);
   assert.ok(state.reads.every(input => input.sha !== 'dashboard-eval-data'));
   assert.match(state.created[0].body, new RegExp(`blob/${dataSha}/data/skill-value\\.json`));
   assert.match(state.created[0].body, /Reporting week: 2026-W45/);
   assert.deepEqual(commands, [
     ['git', ['fetch', '--no-tags', '--depth=1', 'origin', dataSha]],
     ['git', ['show', `${dataSha}:data/skill-value.json`]],
+    ['git', ['fetch', '--no-tags', '--depth=1', 'origin', 'c'.repeat(40)]],
+    ['git', [
+      'ls-tree', '--name-only', 'c'.repeat(40), '--',
+      'plugins/example/skills/skill-0/SKILL.md',
+    ]],
   ]);
   for (const [args, error] of [
     [{ dataSha: 'invalid', windowEnd }, /snapshot unavailable/],
@@ -285,4 +313,64 @@ test('production path uses the published report snapshot without agent fields', 
       runGit: () => assert.fail('must not fetch unverified refs'),
     }), error);
   }
+});
+
+test('production path reports unavailable sources and continues valid follow-ups', async () => {
+  const state = mock();
+  const commands = [];
+  const result = await publishFollowups({
+    github: state.github, context, reportUrl, dataSha, windowEnd,
+    exists: path => path.endsWith('skill-1/SKILL.md'),
+    runGit: (command, args) => {
+      commands.push([command, args]);
+      if (args[0] === 'show') return JSON.stringify(dashboard({}, 2));
+      if (args[0] === 'ls-tree' && args.at(-1).endsWith('skill-1/SKILL.md')) {
+        return `${args.at(-1)}\n`;
+      }
+      return '';
+    },
+  });
+  assert.deepEqual(result, {
+    created: 1, tracked: 0, deferred: 0, sourceUnavailable: 1,
+  });
+  assert.match(state.created[0].title, /example\/skill-1/);
+  assert.deepEqual(commands.slice(2), [
+    ['git', ['fetch', '--no-tags', '--depth=1', 'origin', 'c'.repeat(40)]],
+    ['git', [
+      'ls-tree', '--name-only', 'c'.repeat(40), '--',
+      'plugins/example/skills/skill-0/SKILL.md',
+    ]],
+    ['git', [
+      'ls-tree', '--name-only', 'c'.repeat(40), '--',
+      'plugins/example/skills/skill-1/SKILL.md',
+    ]],
+  ]);
+});
+
+test('production path skips a source present only in the stale workflow checkout', async () => {
+  const state = mock();
+  const result = await publishFollowups({
+    github: state.github, context, reportUrl, dataSha, windowEnd,
+    exists: () => true,
+    runGit: (_command, args) => args[0] === 'show' ? JSON.stringify(dashboard()) : '',
+  });
+  assert.deepEqual(result, {
+    created: 0, tracked: 0, deferred: 0, sourceUnavailable: 1,
+  });
+  assert.deepEqual(state.created, []);
+});
+
+test('production path fails before writes when a source is active on the pinned default branch',
+  async () => {
+    const state = mock();
+    await assert.rejects(publishFollowups({
+      github: state.github, context, reportUrl, dataSha, windowEnd,
+      exists: () => false,
+      runGit: (_command, args) => {
+        if (args[0] === 'show') return JSON.stringify(dashboard());
+        if (args[0] === 'ls-tree') return `${args.at(-1)}\n`;
+        return '';
+      },
+    }), /unavailable in the workflow checkout but active on the pinned default branch/);
+    assert.deepEqual(state.created, []);
 });
