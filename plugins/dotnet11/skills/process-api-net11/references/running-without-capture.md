@@ -40,7 +40,7 @@ ProcessStartInfo startInfo = new("dotnet", ["build"])
 ProcessExitStatus status = Process.Run(startInfo);
 ```
 
-In asynchronous code, use `await Process.RunAsync(startInfo)` instead. The child receives its own copy of the handle during process creation. Because `Run[Async]` does not expose a separate start-completed boundary, keep the `using` scope around the call, as shown. You can redirect only selected standard handles to the null device and leave the others inherited; do not enable the corresponding `RedirectStandardInput`, `RedirectStandardOutput`, or `RedirectStandardError` flags.
+In asynchronous code, use `await Process.RunAsync(startInfo)` instead. The child receives its own copy of the handle during process creation. Because `Run[Async]` does not expose a separate start-completed boundary, keep the `using` scope around the call, as shown. You can redirect only selected standard handles to the null device and leave the others inherited; do not enable the corresponding `RedirectStandardInput`, `RedirectStandardOutput`, or `RedirectStandardError` flags. For selective standard-handle redirection, such as discarding stdout while capturing stderr, see [Redirecting Standard Handles](redirecting-standard-handles.md).
 
 **Never redirect output to pipes merely to suppress it.** This common anti-pattern creates stdout and stderr pipes without consuming them:
 

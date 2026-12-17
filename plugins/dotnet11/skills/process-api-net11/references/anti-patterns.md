@@ -17,7 +17,7 @@ Do not write these patterns in new code, and fix every occurrence in existing co
 ## Waiting and Termination
 
 - Ignoring the `bool` returned by `WaitForExit(milliseconds)` and then reading `ExitCode` or output: throws or reports a process that is still running. Use `TryWaitForExitStatus` and handle `false`.
-- `WaitForExit()` or `WaitForExitAsync()` followed by `process.ExitCode`: use `WaitForExitStatus[Async]` and the returned `status.ExitCode`.
+- `WaitForExit()` or `WaitForExitAsync()` followed by `process.ExitCode` when only termination matters: use `WaitForExitStatus[Async]`. Keep the parameterless wait when retained event readers must finish; status waits alone do not wait for reader EOF.
 - Polling `HasExited` or `WaitForExit(0)` with `Thread.Sleep` or `Task.Delay`: adds latency and races with exit. Use a status wait.
 - `EnableRaisingEvents` with an `Exited` handler and a `TaskCompletionSource`, `Task.Delay`, or `token.Register` to implement exit, timeout, or cancellation: use `WaitForExitStatusAsync` or `WaitForExitOrKillOnCancellationAsync`.
 - An `Exited` handler that reads `ExitCode` into a field or disposes the `Process`: it runs on another thread, can misreport the exit code, and can dispose a process still in use. Wait for exit and read the status in the owning method.
@@ -47,7 +47,7 @@ Do not write these patterns in new code, and fix every occurrence in existing co
 
 - `Environment.SetEnvironmentVariable` in the parent to configure a child: changes the parent and races with other children. Set `ProcessStartInfo.Environment`.
 - Copying the parent environment into `ProcessStartInfo.Environment`, or assuming it starts empty: it is already initialized from the parent. Apply only the child-specific changes and explicitly remove variables that must not be inherited.
-- No `InheritedHandles`: the child inherits every inheritable parent handle. Set `InheritedHandles`.
+- Omitting `InheritedHandles` for direct launches with `UseShellExecute` false and an empty `UserName`: the child inherits every inheritable parent handle. Set `InheritedHandles`.
 - A custom `CreateProcess` P/Invoke used only to block inheritance or null the standard handles: use `InheritedHandles` and `File.OpenNullHandle()`.
 - Concatenated, interpolated, or hand-escaped `Arguments` strings: use argument collections.
 - Explicit `UseShellExecute = false`: leave the property unset.

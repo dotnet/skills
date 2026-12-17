@@ -44,7 +44,7 @@ Inspect the project's actual `TargetFramework` or `TargetFrameworks` before intr
 
 - When redirecting standard output and standard error, drain both concurrently while the process runs. Never wait for exit before reading, and never read them sequentially; a full pipe blocks the child. See [output capture](references/output-capture.md).
 - Never redirect output to pipes merely to suppress it; use `silent: true` or null handles instead. See [running without capture](references/running-without-capture.md).
-- Never capture output merely to write it unchanged to the parent's console; use `Run[Async]` without redirection so the child writes to the inherited streams directly.
+- Never capture output merely to write it unchanged to the parent's console; use `Run[Async]` without redirection so the child writes directly to the inherited streams. See [running without capture](references/running-without-capture.md).
 - Output EOF is not process termination, and termination is not EOF. Status waits do not drain pipes, and a descendant holding a pipe's write end prevents EOF.
 - Canceling a wait or disposing a `Process` or `SafeProcessHandle` does not terminate the child. Choose deliberately between wait-only and kill-and-wait behavior.
 - Always dispose `Process` to prevent resource leaks.
