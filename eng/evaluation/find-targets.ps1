@@ -461,9 +461,6 @@ if ("$env:GATE_PR_NUMBER" -ne "") {
   # Schedule covers everything; workflow_dispatch can optionally
   # narrow to a single plugin via the `plugin` input for ad-hoc
   # smoke tests without committing to main.
-  # Exclude experimental plugins from scheduled runs — they are
-  # evaluated only on-demand via /evaluate on PRs.
-  $excludeFromSchedule = @('dotnet-experimental')
   $dispatchPlugin = "$env:INPUT_PLUGIN"
   if ("$env:EVAL_EVENT_NAME" -eq "workflow_dispatch" -and $dispatchPlugin) {
     # Restrict to a simple directory-name shape before any path
@@ -482,8 +479,7 @@ if ("$env:GATE_PR_NUMBER" -ne "") {
     $plugins = @(Get-ChildItem -Path "plugins" -Directory |
       Where-Object {
         (Test-Path (Join-Path $_.FullName "plugin.json")) -and
-        (Test-Path (Join-Path "tests" $_.Name)) -and
-        ($_.Name -notin $excludeFromSchedule)
+        (Test-Path (Join-Path "tests" $_.Name))
       } |
       Select-Object -ExpandProperty Name)
   }
