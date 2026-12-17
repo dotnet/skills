@@ -602,7 +602,7 @@ if ($matrixProfile -in @('default','mid','focus','full','newer','fusion')) {
     'mid'     = @('claude-haiku-4.5', 'mai-code-2-flash', 'gpt-5.3-codex')
     'focus'   = @('gpt-6.1-sol', 'gpt-6.1-terra')
     'full'    = @('claude-sonnet-5.5', 'gpt-6-luna', 'claude-haiku-4.5', 'mai-code-2-flash', 'gpt-5.3-codex')
-    'newer'   = @('claude-opus-5.5')
+    'newer'   = @('claude-opus-5.5', 'gemini-4-neon')
     'fusion'  = @('auto')
   }
   # §10.5 judge routing. Primary = cross-family (never the same model, and
@@ -621,6 +621,7 @@ if ($matrixProfile -in @('default','mid','focus','full','newer','fusion')) {
     'gpt-6.1-terra'           = @{ judge = 'claude-haiku-4.5' }
     'claude-sonnet-5.5'       = @{ judge = 'gpt-6.1-terra' }
     'claude-opus-5.5'         = @{ judge = 'gpt-6.1-terra' }
+    'gemini-4-neon'           = @{ judge = 'gpt-6.1-terra' }
   }
   $models = $profileModels[$matrixProfile]
   # Fusion High (auto) joins only scheduled default-profile runs. PR gates,

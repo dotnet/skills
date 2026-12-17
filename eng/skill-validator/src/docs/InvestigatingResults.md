@@ -188,6 +188,8 @@ behavior against the corrected executor.
 > Explicit profiles and the scheduled cadence can select other models.
 > Thursday's `focus` profile runs `gpt-6.1-sol` and `gpt-6.1-terra` with
 > `claude-haiku-4.5` as judge for both.
+> Sunday's `newer` profile runs `claude-opus-5.5` and `gemini-4-neon`;
+> `gpt-6.1-terra` judges both.
 > These defaults do not change the model fields in historical results or the
 > legacy schema below. Health and issue-triage workflow models are separate.
 

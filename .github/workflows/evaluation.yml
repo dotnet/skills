@@ -145,7 +145,7 @@ on:
   #   Mon/Wed/Fri -> default (claude-sonnet-5.5 + gpt-6-luna; scheduled runs also add auto/Fusion High)
   #   Tue/Sat     -> mid     (claude-haiku-4.5, mai-code-2-flash, gpt-5.3-codex)
   #   Thu         -> focus   (gpt-6.1-sol, gpt-6.1-terra)
-  #   Sun         -> newer    (claude-opus-5.5)
+  #   Sun         -> newer    (claude-opus-5.5, gemini-4-neon)
   schedule:
     - cron: '0 7 * * 1,3,5'  # default models (Mon/Wed/Fri)
     - cron: '0 7 * * 2,6'    # cheap/mid models (Tue/Sat)
