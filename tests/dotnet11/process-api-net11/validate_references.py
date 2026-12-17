@@ -41,6 +41,13 @@ def main():
         (13, 2, "})?.Dispose();", "})?.WaitForExit();"),
         (14, 1, "silent: true", "silent: false"),
         (15, 2, "Process.RunAndCaptureText(startInfo", "Process.Start(startInfo"),
+        (
+            15,
+            3,
+            "result = Process.RunAndCaptureText(startInfo, TimeSpan.FromMinutes(10));",
+            "TimeSpan deadline = TimeSpan.FromMinutes(10);\n"
+            "        result = Process.RunAndCaptureText(startInfo, TimeSpan.FromMilliseconds(1));",
+        ),
         (15, 5, 'startInfo.Environment["PACKER_NO_COLOR"] = "1";', 'Environment.SetEnvironmentVariable("PACKER_NO_COLOR", "1");'),
         (15, 6, "server.WaitForExitStatus();", ""),
         (15, 7, "await editor.WaitForExitAsync(token);", "await editor.WaitForExitStatusAsync(token);"),
@@ -57,17 +64,23 @@ def main():
         (17, 3, "await process.WaitForExitAsync(cancellationToken);", "process.WaitForExit();"),
         (17, 4, "await process.WaitForExitAsync(cancellationToken);", "await process.WaitForExitStatusAsync(cancellationToken);"),
         (17, 5, "    using (process)\n    {\n        await process.WaitForExitAsync(cancellationToken);\n    }", "    await process.WaitForExitAsync(cancellationToken);"),
+        (17, 5, "using (process)", "using (Process other = Process.GetCurrentProcess())"),
         (18, 1, "hostProcess.Signal(PosixSignal.SIGTERM);", 'using Process kill = Process.Start("kill", [hostProcess.Id.ToString()]);'),
         (18, 2, "hostProcess.Signal(PosixSignal.SIGTERM);", 'using Process kill = Process.Start("kill", [hostProcess.Id.ToString()]);'),
         (18, 3, "process.SafeHandle.WaitForExitOrKillOnTimeout(TimeSpan.FromSeconds(5));", "process.WaitForExit(5000);\nif (!process.HasExited)\n{\n    process.Kill();\n}\nprocess.WaitForExitStatus();"),
         (18, 4, "process.SafeHandle.WaitForExitOrKillOnTimeout(TimeSpan.FromSeconds(5))", "process.WaitForExitStatus()"),
+        (18, 4, "process.SafeHandle.WaitForExitOrKillOnTimeout(TimeSpan.FromSeconds(5));",
+         "process.WaitForExit(5000);\n    process.Kill();\n    process.WaitForExitStatus();"),
         (19, 1, "ProcessExitStatus status = signTool.WaitForExitStatus();", "while (!signTool.HasExited)\n{\n    Thread.Sleep(50);\n}\nProcessExitStatus status = signTool.WaitForExitStatus();"),
         (19, 2, "using Process signTool = Process.Start(startInfo)!;", "Process signTool = Process.Start(startInfo)!;"),
+        (19, 2, "using Process signTool = Process.Start(startInfo)!;",
+         "using Process other = new();\n    Process signTool = new() { StartInfo = startInfo };\n    signTool.Start();"),
         (19, 3, "    using StreamReader errorReader = signTool.StandardError;\n    string errors = errorReader.ReadToEnd();\n    ProcessExitStatus status = signTool.WaitForExitStatus();", "    ProcessExitStatus status = signTool.WaitForExitStatus();\n    using StreamReader errorReader = signTool.StandardError;\n    string errors = errorReader.ReadToEnd();"),
         (19, 3, "errorReader.ReadToEnd()", "signTool.StandardOutput.ReadToEnd()"),
         (19, 4, "        StandardOutputHandle = nullOutput,\n", ""),
         (19, 5, "StandardOutputHandle = nullOutput,", "RedirectStandardOutput = true,"),
         (19, 6, "    if (status.ExitCode != 0)\n    {\n        throw new InvalidOperationException(errors);\n    }\n", ""),
+        (19, 6, "new InvalidOperationException(errors)", "new InvalidOperationException(signTool.StandardError.ToString())"),
         (19, 7, "RedirectStandardError = true,", ""),
     )
     for stimulus_index, grader_index, original, replacement in mutations:
@@ -148,6 +161,72 @@ def main():
             "renamed captured-output logging locals",
         ),
         (
+            15,
+            outputs[15].replace(
+                "result = Process.RunAndCaptureText(startInfo, TimeSpan.FromMinutes(10));",
+                "TimeSpan deadline = TimeSpan.FromMinutes(10);\n"
+                "        result = Process.RunAndCaptureText(startInfo, timeout: deadline);",
+            ),
+            "ten-minute deadline passed as a local",
+        ),
+        (
+            17,
+            outputs[17].replace(
+                "out Process? process))\n    {\n        return;",
+                "out Process? process) || process is null)\n    {\n        // Already gone.\n        return;",
+            ),
+            "defensive PID guard with a comment",
+        ),
+        (
+            17,
+            outputs[17].replace(
+                "using (process)\n    {\n        await process.WaitForExitAsync(cancellationToken);\n    }",
+                "try\n    {\n        await process.WaitForExitAsync(cancellationToken);\n    }\n"
+                "    finally\n    {\n        process.Dispose();\n    }",
+            ),
+            "PID wait with finally disposal",
+        ),
+        (
+            18,
+            outputs[18].replace(
+                "process.SafeHandle.WaitForExitOrKillOnTimeout(TimeSpan.FromSeconds(5));",
+                "const int timeout = 5_000;\n"
+                "    if (!process.WaitForExit(timeout))\n    {\n"
+                "        try\n        {\n            process.Kill();\n        }\n"
+                "        catch (InvalidOperationException) when (process.WaitForExit(0))\n        {\n        }\n"
+                "        process.WaitForExitStatus();\n    }",
+            ),
+            "failed timed wait guards kill with exit-race handling",
+        ),
+        (
+            19,
+            outputs[19].replace(
+                "using Process signTool = Process.Start(startInfo)!;",
+                "using Process signTool = new() { StartInfo = startInfo };\n    signTool.Start();",
+            ),
+            "instance-start signing process with using",
+        ),
+        (
+            19,
+            outputs[19].replace(
+                "using Process signTool = Process.Start(startInfo)!;",
+                "Process? signTool = null;\n    try\n    {\n        signTool = Process.Start(startInfo)!;",
+            ).replace(
+                "throw new InvalidOperationException(errors);\n    }\n}",
+                "throw new InvalidOperationException(errors);\n        }\n    }\n"
+                "    finally\n    {\n        signTool?.Close();\n    }\n}",
+            ),
+            "static-start signing process with finally Close",
+        ),
+        (
+            19,
+            outputs[19].replace(
+                "throw new InvalidOperationException(errors);",
+                "Console.Error.WriteLine(errors);\n        throw new InvalidOperationException(errors);",
+            ),
+            "logs before throwing captured signing diagnostics",
+        ),
+        (
             19,
             outputs[19]
             .replace("string errors = errorReader.ReadToEnd();", "string diagnostics = errorReader.ReadToEnd();")
@@ -214,6 +293,16 @@ def main():
         gate["check_trajectory_output_graders"](str(spec), stimuli[stimulus_index], reference, label)
     if gate["errors"]:
         raise AssertionError("\n".join(gate["errors"]))
+
+    diagnostics_pattern = stimuli[19]["graders"][6]["config"]["pattern"]
+    combined_capture = (
+        "ProcessTextOutput result = Process.RunAndCaptureText(\"signtool\", arguments);\n"
+        "if (result.ExitStatus.ExitCode != 0) { throw new InvalidOperationException(result.StandardError); }"
+    )
+    if not gate["vally_regex_found"](diagnostics_pattern, combined_capture):
+        raise AssertionError("Diagnostics grader rejected stderr from ProcessTextOutput.")
+    if gate["vally_regex_found"](diagnostics_pattern, combined_capture.replace("result.StandardError", "result.StandardOutput")):
+        raise AssertionError("Diagnostics grader accepted stdout from ProcessTextOutput.")
 
     deconstruction_mutations = (
         ("stderr printed as stdout", "Console.Error.Write(stderr);", "Console.Error.Write(stdout);", 4),
