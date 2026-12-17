@@ -62,6 +62,9 @@ def main():
         (15, 12, 'startInfo.Environment["PACKER_NO_COLOR"] = "1";',
          'System.Environment.SetEnvironmentVariable("PACKER_NO_COLOR", "1");\n'
          '    startInfo.Environment["PACKER_NO_COLOR"] = "1";'),
+        (15, 12, 'startInfo.Environment["PACKER_NO_COLOR"] = "1";',
+         'System.Environment /* parent */ . SetEnvironmentVariable("PACKER_NO_COLOR", "1");\n'
+         '    startInfo.Environment["PACKER_NO_COLOR"] = "1";'),
         (16, 2, "Process.Run(startInfo, TimeSpan.FromMinutes(10))", "Process.Start(startInfo)"),
         (16, 3, "InheritedHandles = []", "RedirectStandardOutput = true"),
         (16, 3, "ProcessExitStatus status = Process.Run(startInfo, TimeSpan.FromMinutes(10));", "ProcessTextOutput output = Process.RunAndCaptureText(startInfo, TimeSpan.FromMinutes(10)); ProcessExitStatus status = output.ExitStatus;"),
@@ -98,6 +101,15 @@ def main():
         (19, 8, "InheritedHandles = []", "InheritedHandles = null"),
         (19, 9, "using StreamReader errorReader = signTool.StandardError;",
          "signTool.WaitForExit();\n    using StreamReader errorReader = signTool.StandardError;"),
+        (
+            19,
+            10,
+            "string errors = errorReader.ReadToEnd();",
+            "ProcessExitStatus status = signTool.WaitForExitStatus();\n"
+            "                  string errors = errorReader.ReadToEnd();\n"
+            "                  return;\n"
+            "                  errorReader.ReadToEnd();",
+        ),
     )
     for stimulus_index, grader_index, original, replacement in mutations:
         output = outputs[stimulus_index]
@@ -261,6 +273,16 @@ def main():
                 "    errors = errorReader.ReadToEnd();\n}",
             ),
             "using-block signing error reader",
+        ),
+        (
+            16,
+            re.sub(
+                r"\n[ \t]*\{\n[ \t]*InheritedHandles = \[\]\n[ \t]*\};",
+                " { InheritedHandles = [] };",
+                outputs[16],
+                count=1,
+            ),
+            "inline inherited-handles initializer",
         ),
         (
             0,

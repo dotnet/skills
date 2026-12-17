@@ -1070,10 +1070,10 @@ stimuli:
           pattern: '\bif\s*\(\s*\w+(?:\.\w+)*\.Canceled\s*\)'
       - type: output-matches
         config:
-          pattern: &restricted-direct-launch '(?s)```(?:csharp|cs|c#)[ \t]*\r?\n(?:(?!```).)*?[\r\n][ \t]*(?:\w+\.)?InheritedHandles\s*=\s*\[\s*\]'
+          pattern: &restricted-direct-launch '(?s)```(?:csharp|cs|c#)[ \t]*\r?\n(?:(?!```).)*?\b(?:\w+\.)?InheritedHandles\s*=\s*\[\s*\]'
       - type: output-not-matches
         config:
-          pattern: &no-parent-environment '(?s)```(?:csharp|cs|c#)[ \t]*\r?\n(?:(?!```).)*?[\r\n][ \t]*(?:System\.)?Environment\.SetEnvironmentVariable\s*\('
+          pattern: &no-parent-environment '(?s)```(?:csharp|cs|c#)[ \t]*\r?\n(?:(?!```).)*?\b(?:System(?:\s|/\*[\s\S]*?\*/|//[^\r\n]*(?:\r?\n|$))*\.(?:\s|/\*[\s\S]*?\*/|//[^\r\n]*(?:\r?\n|$))*)?Environment(?:\s|/\*[\s\S]*?\*/|//[^\r\n]*(?:\r?\n|$))*\.(?:\s|/\*[\s\S]*?\*/|//[^\r\n]*(?:\r?\n|$))*SetEnvironmentVariable\s*\('
       - type: prompt
     rubric:
       - Identifies that waiting for exit before reading, and reading stdout to the end before stderr, can deadlock on a full pipe, and fixes it by draining both streams concurrently
@@ -1455,6 +1455,12 @@ stimuli:
       - type: output-not-matches
         config:
           pattern: '(?s)```(?:csharp|cs|c#)[ \t]*\r?\n(?:(?!```).)*?\b\w+\.(?:WaitForExitStatus|WaitForExit)\s*\([^)]*\)\s*;(?:(?!```).)*?(?:\busing\s+(?:StreamReader\s+|var\s+)?\w+\s*=\s*\w+\.StandardError\s*;|\b\w+\.StandardError\s*\.\s*(?:ReadToEnd|ReadAllText|ReadAllLines)(?:Async)?\s*\()'
+      - type: output-not-matches
+        config:
+          pattern: '(?s)```(?:csharp|cs|c#)[ \t]*\r?\n(?:(?!```).)*?\busing\s+(?:StreamReader\s+|var\s+)?(\w+)\s*=\s*\w+\.StandardError\s*;(?:(?!```).)*?\b\w+\.(?:WaitForExitStatus|WaitForExit)\s*\([^)]*\)\s*;(?:(?!```).)*?\b\1\s*\.\s*ReadToEnd(?:Async)?\s*\('
+      - type: output-not-matches
+        config:
+          pattern: '(?s)```(?:csharp|cs|c#)[ \t]*\r?\n(?:(?!```).)*?\busing\s*\(\s*(?:StreamReader\s+|var\s+)?(\w+)\s*=\s*\w+\.StandardError\s*\)(?:(?!```).)*?\b\w+\.(?:WaitForExitStatus|WaitForExit)\s*\([^)]*\)\s*;(?:(?!```).)*?\b\1\s*\.\s*ReadToEnd(?:Async)?\s*\('
       - type: prompt
     rubric:
       - Identifies that the unread standard output pipe can fill and hang signtool, and discards that output without leaving an unread pipe
