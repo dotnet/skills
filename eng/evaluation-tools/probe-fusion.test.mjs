@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fusionClientOptions, probeFusion } from "./probe-fusion.mjs";
+import { fusionClientOptions, fusionProbeExitCode, probeFusion } from "./probe-fusion.mjs";
 
 test("Fusion probe passes only the selected token and disables stored-account fallback", () => {
   assert.deepEqual(fusionClientOptions("fixture-token"), {
@@ -31,4 +31,10 @@ test("Fusion probe requires the confirmed High route and a completed reply", asy
   await probeFusion(clientFor({ modelId: "auto", autoTier: "hydrafusion" }), "fixture-token");
   await assert.rejects(probeFusion(clientFor({ modelId: "auto" }), "fixture-token"), /did not retain/);
   await assert.rejects(probeFusion(clientFor({ modelId: "auto", autoTier: "hydrafusion" }, ""), "fixture-token"), /did not return OK/);
+});
+
+test("Only the SDK reply deadline is retryable during the Fusion probe", () => {
+  assert.equal(fusionProbeExitCode(new Error("Timeout after 45000ms waiting for session.idle")), 124);
+  assert.equal(fusionProbeExitCode(new Error("Timeout after 45000ms waiting for transport")), 1);
+  assert.equal(fusionProbeExitCode(new Error("Session is disconnected")), 1);
 });

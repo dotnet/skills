@@ -175,9 +175,10 @@ The `full` profile includes the PR defaults. Explicit profile selections still
 apply, and scheduled runs use their configured profile.
 Thursday's `focus` profile runs `gpt-6.1-sol` and `gpt-6.1-terra`, both judged
 by `claude-haiku-4.5`. Select `focus` for manual runs or use `/evaluate --focus`
-on a PR.
+on a PR. The `sol` profile and `/evaluate --sol` still run `gpt-6.1-sol` alone.
 Sunday's `newer` profile runs `claude-opus-5.5` and `gemini-4-neon`;
-`gpt-6.1-terra` judges both.
+`gpt-6.1-terra` judges both. Manual `newer` and `/evaluate --newer` still run
+`gpt-6-astra` and `claude-opus-5.5`.
 Read the model and judge fields in each result, rather than assuming that an
 older run used the current defaults. The separate health and issue-triage
 workflows default to `gpt-5.6-sol`; they do not choose the PR evaluation models.

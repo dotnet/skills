@@ -1,6 +1,8 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const REPLY_TIMEOUT_MS = 45_000;
+
 export function fusionClientOptions(token) {
   if (!token) {
     throw new Error("Fusion probe requires the selected COPILOT_GITHUB_TOKEN");
@@ -20,7 +22,7 @@ export async function probeFusion(client, token) {
     systemMessage: { mode: "replace", content: "Reply with exactly OK." },
     onPermissionRequest: async () => ({ kind: "denied-no-approval-rule-and-could-not-request-from-user" }),
   });
-  const reply = await session.sendAndWait({ prompt: "Reply with exactly OK." }, 45_000);
+  const reply = await session.sendAndWait({ prompt: "Reply with exactly OK." }, REPLY_TIMEOUT_MS);
   const current = await session.rpc.model.getCurrent();
   if (current.modelId !== "auto" || current.autoTier !== "hydrafusion") {
     throw new Error("Fusion probe did not retain model auto with tier hydrafusion");
@@ -28,6 +30,13 @@ export async function probeFusion(client, token) {
   if (reply?.data?.content?.trim() !== "OK") {
     throw new Error("Fusion probe did not return OK");
   }
+}
+
+export function fusionProbeExitCode(error) {
+  // Match the SDK deadline so the token selector treats it like GNU timeout.
+  return error instanceof Error && error.message === `Timeout after ${REPLY_TIMEOUT_MS}ms waiting for session.idle`
+    ? 124
+    : 1;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -39,7 +48,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.log("OK (Fusion High: auto/hydrafusion)");
   } catch (error) {
     console.error(String(error?.message ?? error));
-    status = 1;
+    status = fusionProbeExitCode(error);
   } finally {
     await client.stop();
   }

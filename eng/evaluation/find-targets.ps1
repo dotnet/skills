@@ -524,14 +524,14 @@ if ($evt -eq 'workflow_dispatch') {
   # input, a PR-gate auto-dispatch, or a whole-repo sweep) falls through
   # to the DEFAULT cross-family models set above.
   $mp = "$env:MATRIX_PROFILE_INPUT"
-  if ($mp -and $mp -in @('default','mid','focus','full','newer','fusion','fusion-remaining','haiku-judge-trial')) {
+  if ($mp -and $mp -in @('default','mid','sol','focus','full','newer','fusion','fusion-remaining','haiku-judge-trial')) {
     $matrixProfile = $mp
   }
 } elseif ($evalBody) {
   # PR gate: the DEFAULT models run on every authorized /evaluate. Flags
-  # opt into heavier coverage: --mid (cheap models), --focus (Sol and Terra),
-  # --newer (frontier), --full (the expensive super-set). --full is
-  # intentionally under-advertised; warn when it is used so it stays rare.
+  # opt into heavier coverage: --mid (cheap models), --sol (Sol alone),
+  # --focus (Sol and Terra), --newer (frontier), or --full (the expensive
+  # super-set). Warn when --full is used so it stays rare.
   # Anchor each flag on token boundaries ((?:^|\s) before, (?=\s|$)
   # after) so a malformed near-miss like --fuller, --focused, or
   # --midnight does NOT silently select an expensive profile — it falls
@@ -543,6 +543,7 @@ if ($evt -eq 'workflow_dispatch') {
   }
   elseif ($evalBody -match '(?:^|\s)--newer(?=\s|$)') { $matrixProfile = 'newer' }
   elseif ($evalBody -match '(?:^|\s)--focus(?=\s|$)') { $matrixProfile = 'focus' }
+  elseif ($evalBody -match '(?:^|\s)--sol(?=\s|$)') { $matrixProfile = 'sol' }
   elseif ($evalBody -match '(?:^|\s)--mid(?=\s|$)') { $matrixProfile = 'mid' }
   else { $matrixProfile = 'default' }
 } elseif ($evt -in @('pull_request','pull_request_target')) {
@@ -589,7 +590,7 @@ if ($matrixProfile -in @('fusion', 'fusion-remaining')) {
   $plugins = @($entries | ForEach-Object { $_.plugin } | Sort-Object -Unique)
 }
 
-if ($matrixProfile -in @('default','mid','focus','full','newer','fusion')) {
+if ($matrixProfile -in @('default','mid','sol','focus','full','newer','fusion')) {
   # §10.2 model tiers. Cost-optimized cadence: the DEFAULT models
   # ({claude-sonnet-5.5, gpt-6-luna}) carry every PR and every scheduled day that
   # no heavier tier occupies. The cheap MID models run at a lower cadence
@@ -600,9 +601,10 @@ if ($matrixProfile -in @('default','mid','focus','full','newer','fusion')) {
   $profileModels = @{
     'default' = @('claude-sonnet-5.5', 'gpt-6-luna')
     'mid'     = @('claude-haiku-4.5', 'mai-code-2-flash', 'gpt-5.3-codex')
+    'sol'     = @('gpt-6.1-sol')
     'focus'   = @('gpt-6.1-sol', 'gpt-6.1-terra')
     'full'    = @('claude-sonnet-5.5', 'gpt-6-luna', 'claude-haiku-4.5', 'mai-code-2-flash', 'gpt-5.3-codex')
-    'newer'   = @('claude-opus-5.5', 'gemini-4-neon')
+    'newer'   = @('gpt-6-astra', 'claude-opus-5.5')
     'fusion'  = @('auto')
   }
   # §10.5 judge routing. Primary = cross-family (never the same model, and
@@ -619,15 +621,17 @@ if ($matrixProfile -in @('default','mid','focus','full','newer','fusion')) {
     'gpt-5.3-codex'           = @{ judge = 'claude-haiku-4.5' }
     'gpt-6.1-sol'             = @{ judge = 'claude-haiku-4.5' }
     'gpt-6.1-terra'           = @{ judge = 'claude-haiku-4.5' }
+    'gpt-6-astra'             = @{ judge = 'claude-haiku-4.5' }
     'claude-sonnet-5.5'       = @{ judge = 'gpt-6.1-terra' }
     'claude-opus-5.5'         = @{ judge = 'gpt-6.1-terra' }
     'gemini-4-neon'           = @{ judge = 'gpt-6.1-terra' }
   }
   $models = $profileModels[$matrixProfile]
-  # Fusion High (auto) joins only scheduled default-profile runs. PR gates,
-  # /evaluate flags, and manual dispatches keep the PR models unchanged.
+  # The scheduled model changes leave existing explicit PR and manual profiles intact.
   if ($evt -eq 'schedule' -and $matrixProfile -eq 'default') {
     $models = @($models) + @('auto')
+  } elseif ($evt -eq 'schedule' -and $matrixProfile -eq 'newer') {
+    $models = @('claude-opus-5.5', 'gemini-4-neon')
   }
   $expanded = @()
   $skippedFusion = @()
