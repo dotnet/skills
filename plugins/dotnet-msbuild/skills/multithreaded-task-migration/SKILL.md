@@ -144,19 +144,19 @@ When the migration ripples into shared helpers:
 
 ---
 
-# Compatibility Red-Team Playbook
+## Compatibility Red-Team Playbook
 
 After migration, review for behavioral compatibility. **Every observable difference is a bug until proven otherwise.**
 
 Observable behavior = `Execute()` return value, `[Output]` property values, error/warning message content, exception types, files written, and which code path runs.
 
-## The 8 Deadly Compatibility Sins
+### The 8 Deadly Compatibility Sins
 
 Real bugs found during MSBuild task migrations. Every one shipped in initial "passing" code with green tests.
 
 **Edge-case discipline:** For every migrated code path, verify behavior when inputs are `null`, empty string (`""`), or whitespace-only. `GetAbsolutePath` throws `ArgumentException` on null/empty — if the pre-migration code handled these differently (e.g., returned early, used a default, or threw a different exception type), the migration must preserve that behavior. Even if a scenario seems unlikely, treat it as a relevant finding if it is theoretically possible.
 
-### Sin 1: Output Property Contamination
+#### Sin 1: Output Property Contamination
 
 Absolutized values leak into `[Output]` properties that users/other tasks consume.
 
@@ -174,7 +174,7 @@ document.Save((string)outputPath);    // file I/O: absolute path
 
 **Detect**: For every `[Output]` property, trace backward — is it ever assigned from an `AbsolutePath`?
 
-### Sin 2: Error/Log Message Path Inflation
+#### Sin 2: Error/Log Message Path Inflation
 
 Error messages and exception messages show absolutized paths instead of the user's original input.
 
@@ -203,7 +203,7 @@ catch (Exception ex)              { Log.LogError(ex.Message.Replace(abs.Value, a
 
 **Detect**: Search every `Log.LogError`/`LogWarning`/`LogMessage` — is any argument an `AbsolutePath`? Also check every `Log.LogError(ex.Message …)` / `ex.FileName` downstream of a `GetAbsolutePath` — did the exception originate from a helper that received the absolutized path?
 
-### Sin 3: Null Coalescing That Changes Control Flow
+#### Sin 3: Null Coalescing That Changes Control Flow
 
 Adding `?? ""` silently swallows an exception the old code relied on for error handling.
 
@@ -218,7 +218,7 @@ string dir = Path.GetDirectoryName(fileName) ?? string.Empty;
 
 **Detect**: For every `??` you added, ask: "What happened when this was null before?" If it threw and was caught → your `??` is a bug.
 
-### Sin 4: Try-Catch Scope Mismatch
+#### Sin 4: Try-Catch Scope Mismatch
 
 `GetAbsolutePath()` inside a try block leaves the absolutized value out of scope in the catch block. Helper methods in the catch (like `LockCheck`) then use the original non-absolute path.
 
@@ -235,7 +235,7 @@ try {
 
 **Detect**: For every `GetAbsolutePath` inside a try, check if the catch block needs the absolutized value.
 
-### Sin 5: Canonicalization Mismatch
+#### Sin 5: Canonicalization Mismatch
 
 `GetAbsolutePath` does NOT canonicalize. `Path.GetFullPath` does TWO things: absolutize AND canonicalize (`..` resolution, separator normalization). If the old code used `Path.GetFullPath` for dictionary keys, comparisons, or display, you must add `.GetCanonicalForm()`:
 
@@ -254,19 +254,19 @@ var map = items.ToDictionary(
 
 **Detect**: Find every `Dictionary`/`HashSet`/`ToDictionary` using path keys, and every place the old code called `Path.GetFullPath`. If canonicalization mattered, add `.GetCanonicalForm()`.
 
-### Sin 6: Exception Type Change
+#### Sin 6: Exception Type Change
 
 Old code threw `FileNotFoundException` for missing files; new code throws `ArgumentException` from `GetAbsolutePath("")` before reaching the file check. Custom catch blocks filtering by exception type may be bypassed. (`ExceptionHandling.IsIoRelatedException` catches `ArgumentException`, but task-specific handlers might not.)
 
 **Detect**: For every `GetAbsolutePath`, check what the old code threw for null/empty and whether the calling code has type-specific catch blocks.
 
-### Sin 7: `Path.IsPathRooted` as an Absolutize Gate
+#### Sin 7: `Path.IsPathRooted` as an Absolutize Gate
 
 `Path.IsPathRooted` returns `true` for **drive-relative** (`C:foo\bar`) and **root-relative** (`\foo\bar`) Windows paths — both still depend on process current-directory / current-drive state. "Absolutize only if not rooted" silently leaves those paths process-dependent.
 
 `GetAbsolutePath` correctly handles all path forms — including the Windows edge cases (`C:foo`, `\foo`) that `Path.IsPathRooted` considers "rooted" but that are still CWD/drive-dependent. Call it unconditionally; remove any `IsPathRooted` short-circuit.
 
-### Sin 8: Swallowed Exceptions Hiding an Unresolved Path
+#### Sin 8: Swallowed Exceptions Hiding an Unresolved Path
 
 The usual mental model is "unresolved path → `FileNotFoundException` → loud failure". That model is wrong wherever a `catch` treats an exception as a *semantic answer*. There, an unresolved path does not fail the build — it silently returns the wrong answer.
 
@@ -292,11 +292,11 @@ This sin is especially dangerous because it defeats the usual verification strat
 
 ---
 
-## Call-Chain Hazards Beyond the Task
+### Call-Chain Hazards Beyond the Task
 
 The 7 sins above are *local* to the task body. The other half of MT migration is auditing the **transitive call chain** — helpers and shared utility classes the task reaches into.
 
-### Helpers That Capture Process State
+#### Helpers That Capture Process State
 
 Helpers reached from `Execute()` can quietly depend on process state in any of these ways:
 
@@ -313,7 +313,7 @@ Helpers reached from `Execute()` can quietly depend on process state in any of t
 3. Replace process-state-seeded static caches with `ConcurrentDictionary<TKey, TValue>` keyed on the inputs that determine uniqueness — never on process state.
 4. For cross-repo helpers (foundation types used by many tasks), migrate the foundation in a dedicated PR before the tasks that consume it; the hydration step is usually where `Path.GetFullPath` is hiding.
 
-### Unsafe Code in an Unannotated Base Class
+#### Unsafe Code in an Unannotated Base Class
 
 `[MSBuildMultiThreadableTask]` is `Inherited = false`, so it goes on each concrete task. The consequence people miss is the mirror image: **the base class runs multithreaded too, but nothing marks it as such** — and with `msbuild_task_analyzer.scope = multithreadable_only` (the recommended setting for incremental migration) the analyzer does not look inside it at all.
 
@@ -338,7 +338,7 @@ public abstract class AkaMSLinksBase : Task, IMultiThreadableTask
 
 Note that implementing `IMultiThreadableTask` on the base is safe and does not change routing — routing keys off the attribute, which stays on the concrete classes.
 
-### Engine-Owned Shared State: `RegisterTaskObject`
+#### Engine-Owned Shared State: `RegisterTaskObject`
 
 The guidance about `static` fields has a less obvious sibling: `IBuildEngine4.GetRegisteredTaskObject` / `RegisterTaskObject`. Under MT, in-process thread nodes share this engine-owned state. Tasks in different worker or TaskHost processes do not.
 
@@ -354,7 +354,7 @@ The get/register sequence is not atomic. Two tasks can both miss and create an o
 
 Real examples from dotnet/arcade: `LocateDotNet` was safe because its computation was pure. `SingleError` was not safe because its purpose was to emit exactly one error per build, so its annotation was removed.
 
-### Tasks Instantiated Directly by Other Tasks
+#### Tasks Instantiated Directly by Other Tasks
 
 `[MSBuildMultiThreadableTask]` is only honored when the TaskFactory creates the task (i.e., a target invokes it as `<MyTask … />`). A task created via `new MyTask()` inside another task's body bypasses the factory and **never gets `TaskEnvironment` injected** — it silently defaults to `TaskEnvironment.Fallback` (= process CWD).
 
@@ -362,7 +362,7 @@ Migrating a nested task in isolation is therefore meaningless. Either migrate th
 
 **Detect:** grep for `new …Task()` followed by `.Execute()` — every direct instantiation is a hole.
 
-### ToolTask Override Hot Spots
+#### ToolTask Override Hot Spots
 
 `ToolTask` subclasses inherit virtual methods that run *before or after* `Execute()` and frequently touch the file system. Audit every override:
 
@@ -376,7 +376,7 @@ Migrating a nested task in isolation is therefore meaningless. Either migrate th
 
 **Key contract:** `ProcessStartInfo.FileName` is resolved by the OS **before** `WorkingDirectory` takes effect, so the executable path must be absolute. Tool arguments are interpreted by the child process in its working directory, so they should stay relative.
 
-### Engine-Owned Environment Variables Are Immutable in MT Mode
+#### Engine-Owned Environment Variables Are Immutable in MT Mode
 
 Env vars consumed by the engine *before* tasks run (e.g., `MSBUILD*`-prefixed flags and the framework/SDK discovery variables) are snapshotted into engine caches at startup. Tasks that mutate them later have no observable effect on the engine — but the mutation appears to succeed locally, masking bugs.
 
@@ -384,11 +384,11 @@ If a migrated task previously mutated such a variable to influence a downstream 
 
 ---
 
-## Test Patterns for MT Migrations
+### Test Patterns for MT Migrations
 
 A migration test must **fail when the migration is undone**. Tests that pass identically against pre- and post-migration code are theater. The two patterns below are the ones that reliably exercise MT-specific behavior.
 
-### Pattern A: Decoy-CWD Test (for tasks that touch the file system)
+#### Pattern A: Decoy-CWD Test (for tasks that touch the file system)
 
 Set the process working directory to a **decoy** dir with no relevant files; set `TaskEnvironment.ProjectDirectory` to a different dir with the inputs/expected outputs. The task must read/write against the project directory, not the decoy.
 
@@ -410,22 +410,22 @@ task.Execute().ShouldBeTrue();
 
 **CRITICAL:** `Directory.SetCurrentDirectory` is **process-global**. xUnit parallelizes tests within a class by default — a CWD-mutating test will flake unless pinned to a non-parallel collection (`[Collection]` + `[CollectionDefinition(DisableParallelization = true)]`). The `IDisposable` restore protects sequential safety but not concurrent siblings.
 
-### Pattern B: Cross-Instance Independence (for tasks doing relative-path resolution)
+#### Pattern B: Cross-Instance Independence (for tasks doing relative-path resolution)
 
 Two task instances, two `TaskEnvironment.ProjectDirectory` values, same relative input. Assert each task's output is rooted to its own project directory — proving resolution is per-instance, not shared.
 
-### When NOT to Write a "Migration Test"
+#### When NOT to Write a "Migration Test"
 
 Attribute-only migrations (just `[MSBuildMultiThreadableTask]`, no `IMultiThreadableTask`) on tasks whose `Execute()` body contains no file/env/process/static-state interactions have nothing to test — a decoy-CWD test would pass whether the attribute is present or not. **Don't write the test.** Document the call-chain audit conclusion in the PR description instead.
 
-### Test Hygiene
+#### Test Hygiene
 
 - Use `TestEnvironment` / `TransientTestFolder` for temp dirs; never `Path.GetTempPath() + Guid.NewGuid()` with manual `try/finally`.
 - Hard-code expected assertion values; don't recompute them from `Path.Combine(...)` in the assertion — when the test fails you want to know what was actually wrong.
 
 ---
 
-## Verification: A Clean Analyzer Run Is Not a Migration
+### Verification: A Clean Analyzer Run Is Not a Migration
 
 `Microsoft.Build.TaskAuthoring.Analyzer` is the right first line of defense, and it should be enabled. It is not sufficient on its own, and it is worth being concrete about why so you know what work it leaves you.
 
@@ -451,7 +451,7 @@ The last row is the important one: those are dataflow and lifetime problems, not
 
 If your host supports agents, the `msbuild-mt-migration-review` agent automates most of this.
 
-## Migrating Is Not Always the Right Answer
+### Migrating Is Not Always the Right Answer
 
 Adding the attribute is a claim that the task is safe to run concurrently in a shared process. When that claim cannot be made honestly, **leaving the task unannotated is a correct, supported outcome** — it simply keeps routing to the TaskHost sidecar, which is exactly the behavior it has today. A slower task is better than a wrong one.
 
@@ -471,13 +471,13 @@ When you do this, leave a comment saying *why*, so the next person does not "fix
 
 ---
 
-## Red-Team Audit Protocol
+### Red-Team Audit Protocol
 
-### Phase 1: Trace Every Changed Line
+#### Phase 1: Trace Every Changed Line
 
 For each modified line: What was the exact runtime value before? After? Where does it flow (outputs, logs, file paths, dictionary keys)? Does each destination produce identical observable behavior?
 
-### Phase 2: Null/Empty/Edge Input Analysis
+#### Phase 2: Null/Empty/Edge Input Analysis
 
 | Input | `GetAbsolutePath` | Old behavior | Match? |
 |---|---|---|---|
@@ -497,14 +497,14 @@ For each modified line: What was the exact runtime value before? After? Where do
 
 Verify behavior on **both** .NET Framework and .NET TFMs.
 
-### Phase 3: Downstream Impact
+#### Phase 3: Downstream Impact
 
 1. **Output properties**: What consumes this task's `[Output]`? Does it compare, display, or use as a path?
 2. **Written files**: Does file content change? (e.g., XML with embedded paths)
 3. **Helper methods**: Do `LockCheck`, `ManifestWriter`, etc. internally resolve relative paths?
 4. **Error codes**: MSBuild error codes (MSBxxxx) must be identical.
 
-### Phase 4: Concurrency
+#### Phase 4: Concurrency
 
 1. Two tasks with different `ProjectDirectory` values don't interfere
 2. No writes to static fields (shared across threads)
@@ -512,7 +512,7 @@ Verify behavior on **both** .NET Framework and .NET TFMs.
 4. No cached *failures* — a failure computed under one task's environment must not be served to another
 5. All file operations use absolutized paths
 
-## Compatibility Test Matrix
+### Compatibility Test Matrix
 
 ```
 [Task] × [Input Type] × [Assertion]
@@ -524,7 +524,7 @@ Assertions: Execute() return value, [Output] exact string, error message content
             exception type, file location, file content
 ```
 
-## Sign-Off Checklist
+### Sign-Off Checklist
 
 - [ ] `[MSBuildMultiThreadableTask]` on every concrete class (not just base — `Inherited=false`)
 - [ ] **Base chain audited** up to `Task`/`ToolTask` — unannotated bases still run multithreaded and are *not* analyzed

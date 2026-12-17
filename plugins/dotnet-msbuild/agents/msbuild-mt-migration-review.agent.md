@@ -92,7 +92,7 @@ Example inline comment anchored to `src/Tasks/SignFile.cs:65`:
 **If substantive**: the PR **must** include at least one test that would fail if the `TaskEnvironment` plumbing were reverted to `TaskEnvironment.Fallback`. If no such test exists, flag as MAJOR:
 
 > **MAJOR — Missing MT-specific test coverage**
-> The migration is substantive (TaskEnvironment flows through CWD-sensitive paths: <name the chain>), but no test in this PR would fail if `TaskEnvironment` were reverted to `Fallback`. Add a test using Pattern A (decoy-CWD) or Pattern B (cross-instance ProjectDirectory divergence) from the migration skill.
+> The migration is substantive (TaskEnvironment flows through CWD-sensitive paths: {name the chain}), but no test in this PR would fail if `TaskEnvironment` were reverted to `Fallback`. Add a test using Pattern A (decoy-CWD) or Pattern B (cross-instance ProjectDirectory divergence) from the migration skill.
 
 **For every test that IS present** in the PR (added or modified):
 

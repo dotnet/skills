@@ -34,8 +34,8 @@ Focused evaluation scenarios live in `tests/dotnet-msbuild/troubleshoot-binlog-m
 The on-demand [multithreaded-task-migration](skills/multithreaded-task-migration/SKILL.md) skill
 guides migrations of MSBuild tasks to the multithreaded execution model. It replaces use of
 process-wide state (the current directory, environment variables, and process start) with
-`TaskEnvironment`, and follows the whole call chain: helpers, base classes. It also helps decide 
-when a task should not bemarked as multithreadable, and how to write tests that fail if the 
+`TaskEnvironment`, and follows the whole call chain: helpers, base classes. It also helps decide
+when a task should not be marked as multithreadable, and how to write tests that fail if the
 migration is reverted.
 
 The [msbuild-mt-migration-review](agents/msbuild-mt-migration-review.agent.md) agent reviews
