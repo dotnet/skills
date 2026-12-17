@@ -190,6 +190,10 @@ class WorkflowTargetsTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual({entry["plugin"] for entry in self.entries()}, {"demo"})
         self.assertTrue(all(entry["model"] == "auto" for entry in self.entries()))
+        lines = self.output.read_text(encoding="utf-8").splitlines()
+        plugins = json.loads(next(line.removeprefix("plugins=") for line in lines
+                                  if line.startswith("plugins=")))
+        self.assertEqual(plugins, ["demo"])
 
     def test_fusion_remaining_rejects_an_ambiguous_plugin_selection(self):
         self.create_plugin_fixture()

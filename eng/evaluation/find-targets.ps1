@@ -586,6 +586,7 @@ if ($matrixProfile -in @('fusion', 'fusion-remaining')) {
     Write-Host "::warning::Fusion supports the Vally skill lane only; excluding $($unsupported.Count) native agent/workflow entries: $($unsupported.name -join ', ')"
   }
   $entries = @($entries | Where-Object { $_.target_kind -eq 'skill' })
+  $plugins = @($entries | ForEach-Object { $_.plugin } | Sort-Object -Unique)
 }
 
 if ($matrixProfile -in @('default','mid','sol','full','newer','fusion')) {

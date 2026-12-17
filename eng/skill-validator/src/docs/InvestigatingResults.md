@@ -2,8 +2,9 @@
 
 The `evaluation.yml` profile `fusion` runs Vally skill evaluations with
 `model: auto`, executor `autoTier: hydrafusion` (Fusion High), default reasoning
-effort, and `claude-haiku-4.5` as judge. The `default` and `full` profiles also
-include `auto`.
+effort, and `claude-haiku-4.5` as judge. Scheduled `default`-profile runs
+(Monday, Wednesday, Friday) also include `auto`; PR gates, `/evaluate` flags, and
+manual `default` or `full` dispatches do not.
 Artifact names end in `--auto`; confirm `autoTier: hydrafusion` in the generated
 experiment and native session logs before identifying these results as Fusion.
 Native custom-agent and workflow-package evaluations are excluded with a
