@@ -96,6 +96,8 @@ def main():
         (19, 6, "new InvalidOperationException(errors)", "new InvalidOperationException(signTool.StandardError.ToString())"),
         (19, 7, "RedirectStandardError = true,", ""),
         (19, 8, "InheritedHandles = []", "InheritedHandles = null"),
+        (19, 9, "using StreamReader errorReader = signTool.StandardError;",
+         "signTool.WaitForExit();\n    using StreamReader errorReader = signTool.StandardError;"),
     )
     for stimulus_index, grader_index, original, replacement in mutations:
         output = outputs[stimulus_index]

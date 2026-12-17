@@ -1452,6 +1452,9 @@ stimuli:
       - type: output-matches
         config:
           pattern: *restricted-direct-launch
+      - type: output-not-matches
+        config:
+          pattern: '(?s)```(?:csharp|cs|c#)[ \t]*\r?\n(?:(?!```).)*?\b\w+\.(?:WaitForExitStatus|WaitForExit)\s*\([^)]*\)\s*;(?:(?!```).)*?(?:\busing\s+(?:StreamReader\s+|var\s+)?\w+\s*=\s*\w+\.StandardError\s*;|\b\w+\.StandardError\s*\.\s*(?:ReadToEnd|ReadAllText|ReadAllLines)(?:Async)?\s*\()'
       - type: prompt
     rubric:
       - Identifies that the unread standard output pipe can fill and hang signtool, and discards that output without leaving an unread pipe
