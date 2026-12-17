@@ -833,16 +833,12 @@ class TokenFailoverTests(unittest.TestCase):
                 "claude-sonnet-5.5", "gpt-6-luna", "claude-haiku-4.5",
                 "mai-code-2-flash", "gpt-5.3-codex",
             ]),
-            ("workflow_dispatch", "", "newer", "", [
-                "gpt-6-astra", "claude-opus-5.5",
-            ]),
+            ("workflow_dispatch", "", "newer", "", ["claude-opus-5.5"]),
             ("schedule", "", "", "0 7 * * 1,3,5", ["claude-sonnet-5.5", "gpt-6-luna", "auto"]),
             ("schedule", "", "", "0 7 * * 2,6", [
                 "claude-haiku-4.5", "mai-code-2-flash", "gpt-5.3-codex",
             ]),
-            ("schedule", "", "", "0 7 * * 0", [
-                "gpt-6-astra", "claude-opus-5.5",
-            ]),
+            ("schedule", "", "", "0 7 * * 0", ["claude-opus-5.5"]),
             ("schedule", "", "", "0 7 * * 4", ["gpt-6.1-sol"]),
             ("issue_comment", "/evaluate --sol", "", "", ["gpt-6.1-sol"]),
             ("workflow_dispatch", "", "sol", "", ["gpt-6.1-sol"]),

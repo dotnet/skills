@@ -601,7 +601,7 @@ if ($matrixProfile -in @('default','mid','sol','full','newer','fusion')) {
     'mid'     = @('claude-haiku-4.5', 'mai-code-2-flash', 'gpt-5.3-codex')
     'sol'     = @('gpt-6.1-sol')
     'full'    = @('claude-sonnet-5.5', 'gpt-6-luna', 'claude-haiku-4.5', 'mai-code-2-flash', 'gpt-5.3-codex')
-    'newer'   = @('gpt-6-astra', 'claude-opus-5.5')
+    'newer'   = @('claude-opus-5.5')
     'fusion'  = @('auto')
   }
   # §10.5 judge routing. Primary = cross-family (never the same model, and
@@ -617,7 +617,6 @@ if ($matrixProfile -in @('default','mid','sol','full','newer','fusion')) {
     'mai-code-2-flash'        = @{ judge = 'gpt-6.1-terra' }
     'gpt-5.3-codex'           = @{ judge = 'claude-haiku-4.5' }
     'gpt-6.1-sol'             = @{ judge = 'claude-haiku-4.5' }
-    'gpt-6-astra'             = @{ judge = 'claude-haiku-4.5' }
     'claude-sonnet-5.5'       = @{ judge = 'gpt-6.1-terra' }
     'claude-opus-5.5'         = @{ judge = 'gpt-6.1-terra' }
   }
