@@ -48,17 +48,30 @@ def main():
             "TimeSpan deadline = TimeSpan.FromMinutes(10);\n"
             "        result = Process.RunAndCaptureText(startInfo, TimeSpan.FromMilliseconds(1));",
         ),
+        (15, 4, "catch (TimeoutException)", "catch (OperationCanceledException)"),
         (15, 5, 'startInfo.Environment["PACKER_NO_COLOR"] = "1";', 'Environment.SetEnvironmentVariable("PACKER_NO_COLOR", "1");'),
         (15, 6, "server.WaitForExitStatus();", ""),
         (15, 7, "await editor.WaitForExitAsync(token);", "await editor.WaitForExitStatusAsync(token);"),
         (15, 8, 'logger.LogInformation("packer output: {Output}", result.StandardOutput);', ""),
         (15, 9, 'logger.LogWarning("packer errors: {Errors}", result.StandardError);', 'logger.LogWarning("packer errors: {Errors}", result.StandardOutput);'),
+        (15, 10, "if (result.ExitStatus.Canceled)", "if (result.ExitStatus.ExitCode != 0)"),
+        (15, 11, "InheritedHandles = []", "InheritedHandles = null"),
+        (15, 12, 'startInfo.Environment["PACKER_NO_COLOR"] = "1";',
+         'Environment.SetEnvironmentVariable("PACKER_NO_COLOR", "1");\n'
+         '    startInfo.Environment["PACKER_NO_COLOR"] = "1";'),
+        (15, 12, 'startInfo.Environment["PACKER_NO_COLOR"] = "1";',
+         'System.Environment.SetEnvironmentVariable("PACKER_NO_COLOR", "1");\n'
+         '    startInfo.Environment["PACKER_NO_COLOR"] = "1";'),
         (16, 2, "Process.Run(startInfo, TimeSpan.FromMinutes(10))", "Process.Start(startInfo)"),
-        (16, 3, 'new("packer", ["pack", inputDir]);', 'new("packer", ["pack", inputDir]) { RedirectStandardOutput = true };'),
+        (16, 3, "InheritedHandles = []", "RedirectStandardOutput = true"),
         (16, 3, "ProcessExitStatus status = Process.Run(startInfo, TimeSpan.FromMinutes(10));", "ProcessTextOutput output = Process.RunAndCaptureText(startInfo, TimeSpan.FromMinutes(10)); ProcessExitStatus status = output.ExitStatus;"),
         (16, 2, "Process.Run(startInfo, TimeSpan.FromMinutes(10))", "Process.Run(startInfo)"),
         (16, 4, 'startInfo.Environment["PACKER_NO_COLOR"] = "1";', 'Environment.SetEnvironmentVariable("PACKER_NO_COLOR", "1");'),
         (16, 5, '    if (status.Canceled)\n    {\n        Console.Error.WriteLine("packer timed out after 10 minutes.");\n        return -1;\n    }\n\n', ""),
+        (16, 6, "InheritedHandles = []", "InheritedHandles = null"),
+        (16, 7, 'startInfo.Environment["PACKER_NO_COLOR"] = "1";',
+         'Environment.SetEnvironmentVariable("PACKER_NO_COLOR", "1");\n'
+         '    startInfo.Environment["PACKER_NO_COLOR"] = "1";'),
         (17, 1, "if (!Process.TryGetProcessById(pid, out Process? process))", "Process process = Process.GetProcessById(pid);\nif (process is null)"),
         (17, 2, "    using (process)\n    {\n        await process.WaitForExitAsync(cancellationToken);\n    }", "    try\n    {\n        await process.WaitForExitAsync(cancellationToken);\n    }\n    catch (InvalidOperationException)\n    {\n    }"),
         (17, 3, "await process.WaitForExitAsync(cancellationToken);", "process.WaitForExit();"),
@@ -82,6 +95,7 @@ def main():
         (19, 6, "    if (status.ExitCode != 0)\n    {\n        throw new InvalidOperationException(errors);\n    }\n", ""),
         (19, 6, "new InvalidOperationException(errors)", "new InvalidOperationException(signTool.StandardError.ToString())"),
         (19, 7, "RedirectStandardError = true,", ""),
+        (19, 8, "InheritedHandles = []", "InheritedHandles = null"),
     )
     for stimulus_index, grader_index, original, replacement in mutations:
         output = outputs[stimulus_index]

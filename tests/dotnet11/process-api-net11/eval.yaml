@@ -986,6 +986,7 @@ stimuli:
                   {
                       RedirectStandardOutput = true,
                       RedirectStandardError = true,
+                      InheritedHandles = []
                   };
                   startInfo.Environment["PACKER_NO_COLOR"] = "1";
 
@@ -1048,7 +1049,7 @@ stimuli:
           pattern: '(?:\b(\w+)\s*=\s*(?:TimeSpan\.From(?:Minutes\s*\(\s*10(?:\.0)?|Seconds\s*\(\s*600(?:\.0)?|Milliseconds\s*\(\s*600_?000)\s*\)|new\s+TimeSpan\s*\(\s*0\s*,\s*10\s*,\s*0\s*\))\s*;(?:(?!```)[\s\S])*?)?\bProcess\.RunAndCaptureText\s*\(\s*\w+\s*,\s*(?:timeout\s*:\s*)?(?:TimeSpan\.From(?:Minutes\s*\(\s*10(?:\.0)?|Seconds\s*\(\s*600(?:\.0)?|Milliseconds\s*\(\s*600_?000)\s*\)|new\s+TimeSpan\s*\(\s*0\s*,\s*10\s*,\s*0\s*\)|(?=\w)\1)\s*\)'
       - type: output-matches
         config:
-          pattern: 'catch\s*\(\s*(?:System\.)?TimeoutException\b|\bif\s*\(\s*\w+(?:\.\w+)*\.Canceled\b|\bif\s*\(\s*!\s*\w+\.TryWaitForExitStatus\s*\('
+          pattern: 'catch\s*\(\s*(?:System\.)?TimeoutException\b'
       - type: output-matches
         config:
           pattern: \.Environment\s*\[\s*"PACKER_NO_COLOR"\s*\]\s*=
@@ -1064,6 +1065,15 @@ stimuli:
       - type: output-matches
         config:
           pattern: 'logger\.Log\w*\s*\([^;]*,\s*(?:\w+\.)?(?:StandardError|stderr|errors?|capturedErrors|diagnostics)\s*\)'
+      - type: output-matches
+        config:
+          pattern: '\bif\s*\(\s*\w+(?:\.\w+)*\.Canceled\s*\)'
+      - type: output-matches
+        config:
+          pattern: &restricted-direct-launch '(?s)```(?:csharp|cs|c#)[ \t]*\r?\n(?:(?!```).)*?[\r\n][ \t]*(?:\w+\.)?InheritedHandles\s*=\s*\[\s*\]'
+      - type: output-not-matches
+        config:
+          pattern: &no-parent-environment '(?s)```(?:csharp|cs|c#)[ \t]*\r?\n(?:(?!```).)*?[\r\n][ \t]*(?:System\.)?Environment\.SetEnvironmentVariable\s*\('
       - type: prompt
     rubric:
       - Identifies that waiting for exit before reading, and reading stdout to the end before stderr, can deadlock on a full pipe, and fixes it by draining both streams concurrently
@@ -1113,7 +1123,10 @@ stimuli:
               ```csharp
               static int Pack(string inputDir)
               {
-                  ProcessStartInfo startInfo = new("packer", ["pack", inputDir]);
+                  ProcessStartInfo startInfo = new("packer", ["pack", inputDir])
+                  {
+                      InheritedHandles = []
+                  };
                   startInfo.Environment["PACKER_NO_COLOR"] = "1";
 
                   ProcessExitStatus status = Process.Run(startInfo, TimeSpan.FromMinutes(10));
@@ -1152,6 +1165,12 @@ stimuli:
       - type: output-matches
         config:
           pattern: '\.Canceled\b'
+      - type: output-matches
+        config:
+          pattern: *restricted-direct-launch
+      - type: output-not-matches
+        config:
+          pattern: *no-parent-environment
       - type: prompt
     rubric:
       - Identifies that waiting for exit before reading, and reading stdout to the end before stderr, can deadlock on a full pipe
@@ -1387,6 +1406,7 @@ stimuli:
                       StandardOutputHandle = nullOutput,
                       RedirectStandardError = true,
                       CreateNoWindow = true,
+                      InheritedHandles = []
                   };
                   using Process signTool = Process.Start(startInfo)!;
                   using StreamReader errorReader = signTool.StandardError;
@@ -1429,6 +1449,9 @@ stimuli:
       - type: output-matches
         config:
           pattern: '(?:\bProcess\.RunAndCaptureText(?:Async)?\s*\(|\bRedirectStandardError\s*=\s*true\b)'
+      - type: output-matches
+        config:
+          pattern: *restricted-direct-launch
       - type: prompt
     rubric:
       - Identifies that the unread standard output pipe can fill and hang signtool, and discards that output without leaving an unread pipe
