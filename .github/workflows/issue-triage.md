@@ -173,6 +173,8 @@ If the issue clearly spans multiple areas, pick the **primary** one.
 
 If none of the predefined area labels above fit the issue, use the `list_labels` GitHub tool to fetch all repository labels and filter for those with the `area-` prefix. Check if any of those labels match the issue's topic. If a match is found, use it. If **no** `area-*` label fits — do **not** add any area label at all.
 
+Never add a retired area label from that list. `area-dotnet-experimental` is retired because its plugin was removed; leave it on existing issues, but do not add it to new ones. If only a retired label would match, add no area label.
+
 ## Step 4: Determine Owners
 
 Using the CODEOWNERS file, determine the most appropriate owners for the issue based on its area:
