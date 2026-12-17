@@ -295,4 +295,4 @@ Replace the generated `Program.cs` with the app content and run with `dotnet run
 
 ## More info
 
-See https://learn.microsoft.com/en-us/dotnet/core/sdk/file-based-apps for a full reference on file-based apps.
+See https://learn.microsoft.com/dotnet/core/sdk/file-based-apps for a full reference on file-based apps.

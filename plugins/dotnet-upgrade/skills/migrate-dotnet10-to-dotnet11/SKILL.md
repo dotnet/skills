@@ -157,7 +157,7 @@ These changes compile successfully but alter runtime behavior. Review each one a
 
 2. **CI/CD pipelines**: Update SDK version references, such as the SDK a setup step installs, to match the `global.json` updated in Step 2.
 
-3. **Shared libraries also used by .NET Framework apps**: When multi-targeted libraries move their `Microsoft.Extensions.*` or `System.*` package references to 11.0.x, .NET Framework apps that maintain `bindingRedirect` entries by hand must redirect to the new assembly versions. Prefer automatic binding redirects; a build with no MSB3276 or MSB3277 warnings is a useful check. See https://learn.microsoft.com/en-us/dotnet/framework/configure-apps/redirect-assembly-versions
+3. **Shared libraries also used by .NET Framework apps**: When multi-targeted libraries move their `Microsoft.Extensions.*` or `System.*` package references to 11.0.x, .NET Framework apps that maintain `bindingRedirect` entries by hand must redirect to the new assembly versions. Prefer automatic binding redirects; a build with no MSB3276 or MSB3277 warnings is a useful check. See https://learn.microsoft.com/dotnet/framework/configure-apps/redirect-assembly-versions
 
 ### Step 6: Verify
 

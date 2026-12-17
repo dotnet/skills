@@ -1,6 +1,6 @@
 # Core .NET Libraries Breaking Changes (.NET 11)
 
-These breaking changes affect all .NET 11 projects regardless of application type. Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/11
+These breaking changes affect all .NET 11 projects regardless of application type. Source: https://learn.microsoft.com/dotnet/core/compatibility/11
 
 ## Obsoleted APIs
 
@@ -28,7 +28,7 @@ Source: https://github.com/dotnet/runtime/pull/120328
 - **SYSLIB0064:** `RSACryptoServiceProvider.Encrypt(byte[], bool)` and `Decrypt(byte[], bool)`. Use the overloads that take `RSAEncryptionPadding`.
 - **SYSLIB0066:** `IStartupValidator`. Use `IAsyncStartupValidator`, and don't register one implementation under both interfaces.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/obsolete-apis
+Source: https://learn.microsoft.com/dotnet/core/compatibility/core-libraries/11/obsolete-apis
 
 ## Behavioral Changes
 
@@ -65,7 +65,7 @@ When such a conversion is a compile-time constant, a compiler from the .NET 11 S
   Do not use `"G15"` for a `float` source: `14.1f` was `14.1` in .NET 10, but `14.1f.ToString("G15")` is `14.1000003814697`.
 - Update tests and serialized expected values that encoded the old result only when adopting the new result is intentional. For business-sensitive values (amounts, rates, stored or exchanged data), the old result may be the contract: confirm with the user, and preserve it with the conversion above instead of changing the expected values. There is no compatibility switch.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/decimal-biginteger-floating-point-conversions
+Source: https://learn.microsoft.com/dotnet/core/compatibility/core-libraries/11/decimal-biginteger-floating-point-conversions
 
 ### Math.Round and MathF.Round return correctly rounded results
 
@@ -73,7 +73,7 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-librari
 
 **Fix:** Review this together with the decimal conversion change. Use `decimal` (and `decimal.Round`) for currency. Update tests that expected the old results only when the new result is the intended one. There is no compatibility switch.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/math-round-digits
+Source: https://learn.microsoft.com/dotnet/core/compatibility/core-libraries/11/math-round-digits
 
 ### DateOnly and TimeOnly TryParse methods throw for invalid input
 
@@ -81,7 +81,7 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-librari
 
 **Fix:** Pass valid styles and formats, or catch `ArgumentException` where the arguments come from untrusted input.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/dateonly-timeonly-tryparse-argumentexception
+Source: https://learn.microsoft.com/dotnet/core/compatibility/core-libraries/11/dateonly-timeonly-tryparse-argumentexception
 
 ### Nullable.GetUnderlyingType throws for custom Type subclasses
 
@@ -89,7 +89,7 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-librari
 
 **Fix:** Custom `Type` subclasses (for example, in reflection or metadata libraries) must override `GetNullableUnderlyingType()`.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/nullable-getunderlyingtype-throws
+Source: https://learn.microsoft.com/dotnet/core/compatibility/core-libraries/11/nullable-getunderlyingtype-throws
 
 ### Environment.GetCommandLineArgs()[0] preserves the apphost invocation name
 
@@ -97,7 +97,7 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-librari
 
 **Fix:** Use `Environment.ProcessPath` when you need the path of the executable. `Assembly.GetEntryAssembly()?.Location` is not a substitute: it returns the location of the managed entry assembly, and is an empty string for bundled assemblies in single-file apps. Keep `Environment.GetCommandLineArgs()[0]` when you need the invocation name.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/environment-getcommandlineargs-apphost-invocation-name
+Source: https://learn.microsoft.com/dotnet/core/compatibility/core-libraries/11/environment-getcommandlineargs-apphost-invocation-name
 
 ### CborReader and CborWriter enforce a default maximum nesting depth
 
@@ -105,7 +105,7 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-librari
 
 **Fix:** Set `CborReaderOptions.MaxDepth` or `CborWriterOptions.MaxDepth` if deeper nesting is legitimate.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/cbor-max-depth
+Source: https://learn.microsoft.com/dotnet/core/compatibility/core-libraries/11/cbor-max-depth
 
 ### Named mutexes default to user scope on Unix (RC 2)
 
@@ -113,7 +113,7 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-librari
 
 **Fix:** Keep the default user scope unless processes running as different users must share the mutex. On .NET 10 or later, pass `new NamedWaitHandleOptions { CurrentUserOnly = false, CurrentSessionOnly = false }` to a `Mutex` constructor that accepts these options to opt this mutex into global scope. Alternatively, set the runtimeconfig option `System.Threading.Mutex.UnsafeDefaultMutexScopeGlobal` to `true`. In containers without a user database entry, set `XDG_RUNTIME_DIR`.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/named-mutexes-unix-default-scope
+Source: https://learn.microsoft.com/dotnet/core/compatibility/core-libraries/11/named-mutexes-unix-default-scope
 
 ### DeflateStream and GZipStream write headers and footers for empty payloads
 
@@ -134,7 +134,7 @@ using (var gz = new GZipStream(ms, CompressionMode.Compress, leaveOpen: true))
 
 **Fix:** If your code checks for empty output to detect "no data was compressed," check the uncompressed byte count instead, or adjust the length check to account for headers/footers.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/deflatestream-gzipstream-empty-payload
+Source: https://learn.microsoft.com/dotnet/core/compatibility/core-libraries/11/deflatestream-gzipstream-empty-payload
 
 ### TAR-reading APIs verify header checksums when reading
 
@@ -148,25 +148,25 @@ var entry = reader.GetNextEntry(); // may throw for corrupted files
 
 **Fix:** Ensure TAR files have valid checksums. If processing hand-crafted or legacy TAR files, add error handling for checksum validation failures.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/tar-checksum-validation
+Source: https://learn.microsoft.com/dotnet/core/compatibility/core-libraries/11/tar-checksum-validation
 
 ### ZipArchive.CreateAsync eagerly loads ZIP archive entries
 
 **Impact: Low.** `ZipArchive.CreateAsync` now eagerly loads ZIP archive entries instead of lazy loading. This may affect memory usage for very large archives.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/ziparchive-createasync-eager-load
+Source: https://learn.microsoft.com/dotnet/core/compatibility/core-libraries/11/ziparchive-createasync-eager-load
 
 ### Environment.TickCount made consistent with Windows timeout behavior
 
 **Impact: Low.** `Environment.TickCount` behavior has been made consistent with Windows timeout behavior. Code that relies on specific tick count wrapping or comparison patterns may need adjustment.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/environment-tickcount-windows-behavior
+Source: https://learn.microsoft.com/dotnet/core/compatibility/core-libraries/11/environment-tickcount-windows-behavior
 
 ### Globalization: Japanese Calendar minimum supported date corrected
 
 **Impact: Low.** The minimum supported date for the Japanese Calendar has been corrected. Code using very early dates in the Japanese Calendar may be affected.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/globalization/11/japanese-calendar-min-date
+Source: https://learn.microsoft.com/dotnet/core/compatibility/globalization/11/japanese-calendar-min-date
 
 ### ZipArchive now validates CRC32 when reading entries
 
@@ -200,7 +200,7 @@ Source: https://github.com/dotnet/runtime/pull/114545
 
 **Fix:** Remove the `PackageReference` for `net11.0`-only projects, or condition it on the older target frameworks. Libraries compiled against older versions of these packages may need to be recompiled against .NET 11 to avoid `MissingMethodException` or `TypeLoadException`.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/11/extensions-in-shared-framework
+Source: https://learn.microsoft.com/dotnet/core/compatibility/extensions/11/extensions-in-shared-framework
 
 ### IHost.RunAsync and IHost.StopAsync throw when a BackgroundService fails
 
@@ -210,7 +210,7 @@ Stopping the host when `ExecuteAsync()` throws is not new: `StopHost` has been t
 
 **Fix:** Usually none, because a failed application should exit with a failure code. Update scripts, health checks, and orchestrator restart policies that treated exit code 0 as the outcome of a failed service. If the process must still exit with code 0, wrap `await host.RunAsync()` in try/catch. Don't add a catch-all in `ExecuteAsync()` only to keep the host alive: it hides a background service that has stopped working.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/11/ihost-runasync-stopasync-throw-backgroundservice-failure
+Source: https://learn.microsoft.com/dotnet/core/compatibility/extensions/11/ihost-runasync-stopasync-throw-backgroundservice-failure
 
 ### Options validation generator reports SYSLIB1205 for explicit Validate implementations (RC 1)
 
@@ -218,7 +218,7 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/1
 
 **Fix:** Pick one owner: remove the explicit implementation and keep `[OptionsValidator]`, or remove `[OptionsValidator]` and implement validation by hand.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/11/options-validator-explicit-validate
+Source: https://learn.microsoft.com/dotnet/core/compatibility/extensions/11/options-validator-explicit-validate
 
 ### Empty strings in chained configuration override earlier providers (RC 1)
 
@@ -226,7 +226,7 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/1
 
 **Fix:** Remove the key from the chained configuration, or make it `null`, if the earlier value should win. Normalize empty values before binding to non-string types.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/11/chained-configuration-empty-string
+Source: https://learn.microsoft.com/dotnet/core/compatibility/extensions/11/chained-configuration-empty-string
 
 ### Dependency injection scope disposal aggregates exceptions
 
@@ -234,12 +234,12 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/1
 
 **Fix:** Handle both a single exception and `AggregateException` around scope disposal. Prefer `Dispose`/`DisposeAsync` implementations that don't throw.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/11/dependency-injection-disposal-exceptions
+Source: https://learn.microsoft.com/dotnet/core/compatibility/extensions/11/dependency-injection-disposal-exceptions
 
 ### Configuration reload behavior changes
 
 **Impact: Low.** Three related changes:
 
-- **`ChangeToken.OnChange` async overloads:** New `Func<Task>` overloads mean recompiled `async` lambdas are no longer `async void`. Re-registration waits for the returned task, and changes during the callback are coalesced. Cast to `Action` to keep the old binding. Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/11/changetoken-onchange-async-overloads-rebind-callbacks
-- **`FileConfigurationProvider` reload token:** After a load failure ignored through `OnLoadException` (`Ignore = true`), the reload token no longer fires. Run recovery code from the `OnLoadException` callback. Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/11/fileconfigurationprovider-reload-token-load-failure
-- **`FileConfigurationSource.OnLoadException` and IO errors:** IO errors now reach the callback, so `FileLoadExceptionContext.Exception` can be any exception type. Avoid unconditional casts to `InvalidDataException` or `FileNotFoundException`. Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/11/fileconfigurationsource-onloadexception-io-errors
+- **`ChangeToken.OnChange` async overloads:** New `Func<Task>` overloads mean recompiled `async` lambdas are no longer `async void`. Re-registration waits for the returned task, and changes during the callback are coalesced. Cast to `Action` to keep the old binding. Source: https://learn.microsoft.com/dotnet/core/compatibility/extensions/11/changetoken-onchange-async-overloads-rebind-callbacks
+- **`FileConfigurationProvider` reload token:** After a load failure ignored through `OnLoadException` (`Ignore = true`), the reload token no longer fires. Run recovery code from the `OnLoadException` callback. Source: https://learn.microsoft.com/dotnet/core/compatibility/extensions/11/fileconfigurationprovider-reload-token-load-failure
+- **`FileConfigurationSource.OnLoadException` and IO errors:** IO errors now reach the callback, so `FileLoadExceptionContext.Exception` can be any exception type. Avoid unconditional casts to `InvalidDataException` or `FileNotFoundException`. Source: https://learn.microsoft.com/dotnet/core/compatibility/extensions/11/fileconfigurationsource-onloadexception-io-errors

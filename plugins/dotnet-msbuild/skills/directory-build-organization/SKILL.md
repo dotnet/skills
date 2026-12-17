@@ -94,7 +94,7 @@ Good candidates: custom build targets, late-bound property overrides (values dep
 
 ## Directory.Packages.props (Central Package Management)
 
-Central Package Management (CPM) provides a single source of truth for all NuGet package versions. See [https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management](https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management) for details.
+Central Package Management (CPM) provides a single source of truth for all NuGet package versions. See [https://learn.microsoft.com/nuget/consume-packages/central-package-management](https://learn.microsoft.com/nuget/consume-packages/central-package-management) for details.
 
 **Enable CPM in `Directory.Packages.props` at the repo root:**
 

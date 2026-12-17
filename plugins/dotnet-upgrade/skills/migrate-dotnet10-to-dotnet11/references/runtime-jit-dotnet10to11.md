@@ -1,6 +1,6 @@
 # Runtime and JIT Compiler Breaking Changes (.NET 11)
 
-These breaking changes affect the .NET runtime and JIT compiler. Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/11
+These breaking changes affect the .NET runtime and JIT compiler. Source: https://learn.microsoft.com/dotnet/core/compatibility/11
 
 ## Behavioral Changes
 
@@ -48,7 +48,7 @@ For ReadyToRun-capable assemblies, there may be additional startup overhead on s
 
 **Fix:** Verify x86/x64 deployment targets support `x86-64-v2`; any CPU from ~2013 or later should be fine. No action is required for Arm64.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/jit/11/minimum-hardware-requirements
+Source: https://learn.microsoft.com/dotnet/core/compatibility/jit/11/minimum-hardware-requirements
 
 ### NativeAOT native-library outputs use `lib` prefix on Unix
 
@@ -70,4 +70,4 @@ ushort u = (ushort)negative; // .NET 10: 65494   .NET 11: 0
 
 **Fix:** Clamp or validate values explicitly where out-of-range input is possible, such as indexes, offsets, and pixel or audio sample math. `unchecked((ushort)(int)x)` matches the previous two-step conversion, and `double.ConvertToIntegerNative<T>` gives platform-native behavior; neither is guaranteed to reproduce every old result. There is no compatibility switch.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/jit/11/fp-to-small-integer
+Source: https://learn.microsoft.com/dotnet/core/compatibility/jit/11/fp-to-small-integer

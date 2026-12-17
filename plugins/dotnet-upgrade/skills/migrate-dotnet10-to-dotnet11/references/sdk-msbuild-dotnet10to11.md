@@ -1,6 +1,6 @@
 # SDK and MSBuild Breaking Changes (.NET 11)
 
-These changes affect the .NET SDK, CLI tooling, NuGet, and MSBuild behavior. Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/11
+These changes affect the .NET SDK, CLI tooling, NuGet, and MSBuild behavior. Source: https://learn.microsoft.com/dotnet/core/compatibility/11
 
 ## Behavioral Changes
 
@@ -8,7 +8,7 @@ These changes affect the .NET SDK, CLI tooling, NuGet, and MSBuild behavior. Sou
 
 **Impact: Low.** The mono launch target is no longer set automatically for .NET Framework apps. If you require Mono for execution on Linux, you need to specify it explicitly in the configuration.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/sdk/11/mono-launch-target-removed
+Source: https://learn.microsoft.com/dotnet/core/compatibility/sdk/11/mono-launch-target-removed
 
 ### NETSDK1235 warning for PackAsTool with custom .nuspec
 
@@ -32,7 +32,7 @@ Source: https://github.com/dotnet/sdk/pull/52333
 
 **Fix:** Reference package versions that exist on your configured package sources.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/sdk/11/restore-global-packages-folder-version-search
+Source: https://learn.microsoft.com/dotnet/core/compatibility/sdk/11/restore-global-packages-folder-version-search
 
 ### VSTest removes its dependency on Newtonsoft.Json
 
@@ -40,7 +40,7 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/sdk/11/resto
 
 **Fix:** Add an explicit `PackageReference` to `Newtonsoft.Json` in test projects that use it, and remove any `ExcludeAssets="runtime"` restriction on it.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/sdk/11/vstest-removes-newtonsoft-json
+Source: https://learn.microsoft.com/dotnet/core/compatibility/sdk/11/vstest-removes-newtonsoft-json
 
 ### dnx scripts bypass global.json SDK selection
 
@@ -48,4 +48,4 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/sdk/11/vstes
 
 **Fix:** Run `dotnet dnx` explicitly where the `global.json` SDK selection must apply.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/sdk/11/dnx-scripts-bypass-global-json
+Source: https://learn.microsoft.com/dotnet/core/compatibility/sdk/11/dnx-scripts-bypass-global-json

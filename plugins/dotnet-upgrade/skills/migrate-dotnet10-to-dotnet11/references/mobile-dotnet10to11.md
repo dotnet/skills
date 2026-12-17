@@ -1,6 +1,6 @@
 # Mobile Platform Breaking Changes (.NET 11)
 
-These breaking changes affect projects that target Android, iOS, tvOS, or Mac Catalyst (`net11.0-android`, `net11.0-ios`, `net11.0-tvos`, `net11.0-maccatalyst`), including .NET MAUI apps and plain .NET for Android or Apple projects. They cover the platform and runtime changes; .NET MAUI UI and control changes are not included. Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/11 (.NET MAUI section)
+These breaking changes affect projects that target Android, iOS, tvOS, or Mac Catalyst (`net11.0-android`, `net11.0-ios`, `net11.0-tvos`, `net11.0-maccatalyst`), including .NET MAUI apps and plain .NET for Android or Apple projects. They cover the platform and runtime changes; .NET MAUI UI and control changes are not included. Source: https://learn.microsoft.com/dotnet/core/compatibility/11 (.NET MAUI section)
 
 The main change is that .NET 11 mobile workloads run on CoreCLR instead of Mono. Several settings that tuned Mono now fail the build or silently stop doing anything.
 
@@ -12,7 +12,7 @@ The main change is that .NET 11 mobile workloads run on CoreCLR instead of Mono.
 
 **Fix:** Remove `UseMonoRuntime` from projects that target .NET 11. Don't add code that checks whether the runtime is Mono or CoreCLR; check for the feature the app needs. `RuntimeInformation.FrameworkDescription` now reports ".NET" instead of "Mono", Android packages contain CoreCLR files instead of `libmonosgen-2.0`, and stack traces and diagnostic events name CoreCLR, so update tools or tests that look for Mono names.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/mobile-runtime-replacement
+Source: https://learn.microsoft.com/dotnet/core/compatibility/maui/11/mobile-runtime-replacement
 
 ### Minimum Android API level raised to 24
 
@@ -20,7 +20,7 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/mobi
 
 **Fix:** Set `<SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>`, and raise `android:minSdkVersion` in the Android manifest if it is set there. Raising the minimum stops existing users on Android 5.x and 6.x from receiving updates, so confirm the decision with the user before changing it, or keep the app on .NET 10 if those devices must stay supported.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/android-minimum-api-level
+Source: https://learn.microsoft.com/dotnet/core/compatibility/maui/11/android-minimum-api-level
 
 ### Android x86 (32-bit) is not supported
 
@@ -28,7 +28,7 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/andr
 
 **Fix:** Move emulator tests to x86-64 images and the `android-x64` RID. Keep any target that still needs 32-bit x86 on .NET 10.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/android-x86-unsupported
+Source: https://learn.microsoft.com/dotnet/core/compatibility/maui/11/android-x86-unsupported
 
 ### `MarshalManagedExceptionMode=UnwindNativeCode` is not supported on Apple targets
 
@@ -36,7 +36,7 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/andr
 
 **Fix:** Remove the setting. Catch managed exceptions before they cross into native code, return a status value or create an Objective-C exception, or use a supported abort policy.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/unwind-native-code-apple
+Source: https://learn.microsoft.com/dotnet/core/compatibility/maui/11/unwind-native-code-apple
 
 ### NU1703 for packages with MonoAndroid assets
 
@@ -44,7 +44,7 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/unwi
 
 **Fix:** Update to a package version with `net6.0-android` or later assets. If none exists, suppress `NU1703` for that package and plan to replace it.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/sdk/11/nu1703-deprecated-monoandroid-framework
+Source: https://learn.microsoft.com/dotnet/core/compatibility/sdk/11/nu1703-deprecated-monoandroid-framework
 
 ## Settings That No Longer Apply
 
@@ -58,7 +58,7 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/sdk/11/nu170
 
 **Fix:** Remove these properties from .NET 11 projects, or condition them to .NET 10 targets. Use the workload's ReadyToRun defaults rather than translating Mono AOT settings. `MauiEnableFullReadyToRun=true` applies ReadyToRun to the whole Android app; enable it only after measuring startup, memory, and app size. Retest performance after the upgrade.
 
-Sources: https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/mono-project-properties and https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/mobile-code-generation
+Sources: https://learn.microsoft.com/dotnet/core/compatibility/maui/11/mono-project-properties and https://learn.microsoft.com/dotnet/core/compatibility/maui/11/mobile-code-generation
 
 ### Mono runtime settings and environment variables
 
@@ -66,7 +66,7 @@ Sources: https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/mon
 
 **Fix:** Remove the Mono settings. Don't rename `MONO_*` to `DOTNET_*` and assume the same meaning.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/mono-runtime-settings
+Source: https://learn.microsoft.com/dotnet/core/compatibility/maui/11/mono-runtime-settings
 
 ## Diagnostics and Native Interop
 
@@ -76,4 +76,4 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/mono
 - **Debugging:** Apple mobile debugging moves from the Mono soft debugger to `ICorDebug`. Custom debugger integrations must be rewritten.
 - **Mono embedding API:** `mono_*` functions and linking against `libmonosgen-2.0` are not supported, with no direct replacement. Use `UnmanagedCallersOnlyAttribute` and function pointers for native-to-managed callbacks. Normal P/Invoke, `LibraryImport`, Java interop, and Objective-C interop are not affected.
 
-Sources: https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/runtime-trace-events, https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/mobile-crash-reporting, https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/mobile-debugger-interfaces, and https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/mono-embedding-apis
+Sources: https://learn.microsoft.com/dotnet/core/compatibility/maui/11/runtime-trace-events, https://learn.microsoft.com/dotnet/core/compatibility/maui/11/mobile-crash-reporting, https://learn.microsoft.com/dotnet/core/compatibility/maui/11/mobile-debugger-interfaces, and https://learn.microsoft.com/dotnet/core/compatibility/maui/11/mono-embedding-apis
