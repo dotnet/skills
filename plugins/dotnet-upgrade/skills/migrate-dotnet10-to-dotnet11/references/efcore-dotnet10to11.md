@@ -1,6 +1,6 @@
 # Entity Framework Core Breaking Changes (.NET 11)
 
-These breaking changes affect projects using Entity Framework Core 11. Source: https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-11.0/breaking-changes
+These breaking changes affect projects using Entity Framework Core 11. Source: https://learn.microsoft.com/ef/core/what-is-new/ef-core-11.0/breaking-changes
 
 Several of the highest-impact changes compile cleanly and only show against existing data. Check the provider-specific sections for every provider the project uses.
 
@@ -15,7 +15,7 @@ Several of the highest-impact changes compile cleanly and only show against exis
 - Map every property that must survive in the EF model, or read and write those documents through `CosmosClient` directly (`context.Database.GetCosmosClient()`).
 - Test a load-modify-save round trip against a copy of real data before deploying.
 
-Source: https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-11.0/breaking-changes
+Source: https://learn.microsoft.com/ef/core/what-is-new/ef-core-11.0/breaking-changes
 
 ### Illegal `id` characters are no longer escaped
 
@@ -29,7 +29,7 @@ AppContext.SetSwitch("Microsoft.EntityFrameworkCore.EscapeIllegalCosmosIdCharact
 
 The old scheme never escaped `^`, so a key containing the literal text `^2F` collides with a key containing `/`; the switch keeps that collision. For new databases, avoid these characters in key values.
 
-Source: https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-11.0/breaking-changes
+Source: https://learn.microsoft.com/ef/core/what-is-new/ef-core-11.0/breaking-changes
 
 ### Sync I/O has been fully removed
 
@@ -75,7 +75,7 @@ Tracking issue: https://github.com/dotnet/efcore/issues/37059
 optionsBuilder.UseSqlServer(connectionString, o => o.UseCompatibilityLevel(150));
 ```
 
-Source: https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-11.0/breaking-changes#sql-server-compatibility-level-now-defaults-to-160
+Source: https://learn.microsoft.com/ef/core/what-is-new/ef-core-11.0/breaking-changes#sql-server-compatibility-level-now-defaults-to-160
 
 ### Microsoft.Data.SqlClient updated to 7.0
 

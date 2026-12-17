@@ -161,6 +161,11 @@ of Codex's evolving server parser in `skill-validator`.
 
 > `--plugin` must be used alone. `--skills` and `--agents` can be combined.
 
+When reference scanning is enabled, `LEARN-LOCALE` flags Microsoft Learn URLs with a
+locale prefix, including in fenced code examples. Use locale-neutral links such as
+`https://learn.microsoft.com/dotnet/` so Learn can choose the reader's locale.
+This check does not send HTTP requests.
+
 ## `evaluate` flags
 
 | Flag | Default | Description |

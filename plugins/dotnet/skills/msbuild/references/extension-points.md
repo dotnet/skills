@@ -145,7 +145,7 @@ MyPackage\
 
 Package build files must not redefine restore inputs such as `TargetFramework`, `PackageReference`,
 or `PackageVersion`. See the
-[NuGet build-file conventions](https://learn.microsoft.com/en-us/nuget/concepts/msbuild-props-and-targets).
+[NuGet build-file conventions](https://learn.microsoft.com/nuget/concepts/msbuild-props-and-targets).
 
 ### Forwarding chain
 

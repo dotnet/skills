@@ -190,6 +190,12 @@ public static partial class ReferenceScanner
                 if (PlaceholderHostRegex().IsMatch(urlHost))
                     continue;
 
+                if (LearnLocaleUrlRegex().IsMatch(url))
+                {
+                    findings.Add(new RefFinding(filePath, lineNum, "LEARN-LOCALE",
+                        $"Remove the locale segment from this Microsoft Learn URL: {url}"));
+                }
+
                 if (inFencedBlock)
                 {
                     // Inside fenced code blocks: skip HTTP-not-HTTPS but still check external domains
@@ -284,8 +290,13 @@ public static partial class ReferenceScanner
 
     // --- Regex patterns ---
 
-    [GeneratedRegex(@"https?://[^\s\)\]""'<>;]+", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"https?://[^\s\)\]""'<>;|]+", RegexOptions.IgnoreCase)]
     private static partial Regex UrlRegex();
+
+    // URL extraction can leave prose punctuation inside closing Markdown emphasis.
+    [GeneratedRegex(@"^https?://learn\.microsoft\.com(?::[0-9]+)?/[a-z]{2,3}-(?:[a-z]{2}|[a-z]{4}(?:-[a-z]{2})?)(?=[/?#`]|[.,:]*[*_~]*$)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LearnLocaleUrlRegex();
 
     [GeneratedRegex(@"curl\s[^|]*\|\s*(ba)?sh\b|wget\s[^|]*\|\s*(ba)?sh\b", RegexOptions.IgnoreCase)]
     private static partial Regex PipeToShellRegex();

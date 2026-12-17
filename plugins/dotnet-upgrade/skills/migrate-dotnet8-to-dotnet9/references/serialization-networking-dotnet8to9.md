@@ -29,7 +29,7 @@ var obj = formatter.Deserialize(stream); // throws
 
 The choice depends on existing data format, backward compatibility requirements, and performance needs. Stored data may need a migration strategy.
 
-See the [BinaryFormatter migration guide](https://learn.microsoft.com/en-us/dotnet/standard/serialization/binaryformatter-migration-guide/) for detailed guidance.
+See the [BinaryFormatter migration guide](https://learn.microsoft.com/dotnet/standard/serialization/binaryformatter-migration-guide/) for detailed guidance.
 
 ### Nullable JsonDocument properties deserialize to JsonValueKind.Null
 

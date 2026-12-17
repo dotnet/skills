@@ -271,11 +271,11 @@ EF Core does not support overlapping operations on one `DbContext`, including th
 
 ## References
 
-- [Efficient querying — EF Core](https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying)
-- [Compiled queries — EF Core](https://learn.microsoft.com/en-us/ef/core/performance/advanced-performance-topics#compiled-queries)
-- [Force or prevent query parameterization — EF Core 9](https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-9.0/whatsnew#force-or-prevent-query-parameterization)
-- [Parameterization overrides inside compiled queries — EF Core 9](https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-9.0/breaking-changes)
-- [Efficient updating (ExecuteUpdate/ExecuteDelete) — EF Core](https://learn.microsoft.com/en-us/ef/core/performance/efficient-updating)
-- [Single vs. split queries](https://learn.microsoft.com/en-us/ef/core/querying/single-split-queries)
-- [Pagination](https://learn.microsoft.com/en-us/ef/core/querying/pagination)
-- [Indexes](https://learn.microsoft.com/en-us/ef/core/modeling/indexes)
+- [Efficient querying — EF Core](https://learn.microsoft.com/ef/core/performance/efficient-querying)
+- [Compiled queries — EF Core](https://learn.microsoft.com/ef/core/performance/advanced-performance-topics#compiled-queries)
+- [Force or prevent query parameterization — EF Core 9](https://learn.microsoft.com/ef/core/what-is-new/ef-core-9.0/whatsnew#force-or-prevent-query-parameterization)
+- [Parameterization overrides inside compiled queries — EF Core 9](https://learn.microsoft.com/ef/core/what-is-new/ef-core-9.0/breaking-changes)
+- [Efficient updating (ExecuteUpdate/ExecuteDelete) — EF Core](https://learn.microsoft.com/ef/core/performance/efficient-updating)
+- [Single vs. split queries](https://learn.microsoft.com/ef/core/querying/single-split-queries)
+- [Pagination](https://learn.microsoft.com/ef/core/querying/pagination)
+- [Indexes](https://learn.microsoft.com/ef/core/modeling/indexes)

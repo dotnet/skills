@@ -1,6 +1,6 @@
 # Cryptography Breaking Changes (.NET 11)
 
-These breaking changes affect projects using cryptography APIs. Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/11
+These breaking changes affect projects using cryptography APIs. Source: https://learn.microsoft.com/dotnet/core/compatibility/11
 
 ## Obsoleted APIs
 
@@ -10,7 +10,7 @@ These breaking changes affect projects using cryptography APIs. Source: https://
 
 **Fix:** Use the constructor of the appropriate type to decode the data, or use `AsnEncodedData.CopyFrom(AsnEncodedData)` for mutable scenarios.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/cryptography/11/obsolete-apis
+Source: https://learn.microsoft.com/dotnet/core/compatibility/cryptography/11/obsolete-apis
 
 ## Behavioral Changes
 
@@ -51,7 +51,7 @@ Source: https://github.com/dotnet/runtime/pull/125049
 
 **Fix:** Keep HKDF inputs at or below 2,048 bytes.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/cryptography/11/hkdf-windows-cng
+Source: https://learn.microsoft.com/dotnet/core/compatibility/cryptography/11/hkdf-windows-cng
 
 ### Linux AIA certificate fetching limited to two fetches per chain build
 
@@ -59,7 +59,7 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/cryptography
 
 **Fix:** Supply intermediate certificates through `X509ChainPolicy.ExtraStore`, or install them in the certificate store.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/cryptography/11/aia-fetch-limit-linux
+Source: https://learn.microsoft.com/dotnet/core/compatibility/cryptography/11/aia-fetch-limit-linux
 
 ## Networking
 
@@ -69,4 +69,4 @@ Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/cryptography
 
 **Fix:** Code that listens with a `MeterListener` directly must call `RecordObservableInstruments()` periodically to receive these measurements.
 
-Source: https://learn.microsoft.com/en-us/dotnet/core/compatibility/networking/11/http-metrics-observable-counters
+Source: https://learn.microsoft.com/dotnet/core/compatibility/networking/11/http-metrics-observable-counters

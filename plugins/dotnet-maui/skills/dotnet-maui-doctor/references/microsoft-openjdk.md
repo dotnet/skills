@@ -71,8 +71,8 @@ java -version 2>&1 | grep -i "Microsoft"
 
 For installation instructions, refer to the official Microsoft documentation:
 
-- [Microsoft OpenJDK Installation Guide](https://learn.microsoft.com/en-us/java/openjdk/install)
-- [Microsoft OpenJDK Download](https://learn.microsoft.com/en-us/java/openjdk/download)
+- [Microsoft OpenJDK Installation Guide](https://learn.microsoft.com/java/openjdk/install)
+- [Microsoft OpenJDK Download](https://learn.microsoft.com/java/openjdk/download)
 
 ---
 
@@ -108,6 +108,6 @@ Remove-Item Env:JAVA_HOME
 
 ## Official Resources
 
-- [Microsoft OpenJDK Installation Guide](https://learn.microsoft.com/en-us/java/openjdk/install)
-- [Microsoft OpenJDK Download](https://learn.microsoft.com/en-us/java/openjdk/download)
+- [Microsoft OpenJDK Installation Guide](https://learn.microsoft.com/java/openjdk/install)
+- [Microsoft OpenJDK Download](https://learn.microsoft.com/java/openjdk/download)
 - [Microsoft OpenJDK GitHub](https://github.com/microsoft/openjdk)

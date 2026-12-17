@@ -32,7 +32,7 @@ smallest, most targeted change; never disable SDK defaults as a first move.
 
 ## MSBuild Evaluation Phases
 
-For a comprehensive overview of MSBuild's evaluation and execution model, see [Build process overview](https://learn.microsoft.com/en-us/visualstudio/msbuild/build-process-overview).
+For a comprehensive overview of MSBuild's evaluation and execution model, see [Build process overview](https://learn.microsoft.com/visualstudio/msbuild/build-process-overview).
 
 1. **Initial properties**: environment variables, global properties, reserved properties
 2. **Imports and property evaluation**: process `<Import>`, evaluate `<PropertyGroup>` top-to-bottom

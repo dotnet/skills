@@ -17,7 +17,7 @@ Commands for installing and validating .NET MAUI development dependencies.
 
 For installation instructions, see the official docs: https://dotnet.microsoft.com/download
 
-For scripted/CI installs, use the [dotnet-install scripts](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-install-script).
+For scripted/CI installs, use the [dotnet-install scripts](https://learn.microsoft.com/dotnet/core/tools/dotnet-install-script).
 
 ---
 
@@ -71,7 +71,7 @@ dotnet workload list
 
 See `microsoft-openjdk.md` for detection paths, identification, and JAVA_HOME guidance.
 
-For installation instructions, see the official docs: https://learn.microsoft.com/en-us/java/openjdk/install
+For installation instructions, see the official docs: https://learn.microsoft.com/java/openjdk/install
 
 After installing, verify it is Microsoft OpenJDK:
 ```bash
