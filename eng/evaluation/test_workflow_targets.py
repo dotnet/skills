@@ -213,7 +213,7 @@ class WorkflowTargetsTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(
             {entry["model"] for entry in self.entries()},
-            {"gpt-6.1-sol"})
+            {"gpt-6.1-sol", "gpt-6.1-terra"})
 
     def test_manual_default_profile_excludes_fusion(self):
         self.create_plugin_fixture()

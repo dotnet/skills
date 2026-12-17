@@ -173,6 +173,9 @@ for native agent and workflow-package targets. Fusion artifact names end in
 `--auto`.
 The `full` profile includes the PR defaults. Explicit profile selections still
 apply, and scheduled runs use their configured profile.
+Thursday's `focus` profile runs `gpt-6.1-sol` and `gpt-6.1-terra`, both judged
+by `claude-haiku-4.5`. Select `focus` for manual runs or use `/evaluate --focus`
+on a PR.
 Read the model and judge fields in each result, rather than assuming that an
 older run used the current defaults. The separate health and issue-triage
 workflows default to `gpt-5.6-sol`; they do not choose the PR evaluation models.

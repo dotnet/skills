@@ -839,9 +839,9 @@ class TokenFailoverTests(unittest.TestCase):
                 "claude-haiku-4.5", "mai-code-2-flash", "gpt-5.3-codex",
             ]),
             ("schedule", "", "", "0 7 * * 0", ["claude-opus-5.5"]),
-            ("schedule", "", "", "0 7 * * 4", ["gpt-6.1-sol"]),
-            ("issue_comment", "/evaluate --sol", "", "", ["gpt-6.1-sol"]),
-            ("workflow_dispatch", "", "sol", "", ["gpt-6.1-sol"]),
+            ("schedule", "", "", "0 7 * * 4", ["gpt-6.1-sol", "gpt-6.1-terra"]),
+            ("issue_comment", "/evaluate --focus", "", "", ["gpt-6.1-sol", "gpt-6.1-terra"]),
+            ("workflow_dispatch", "", "focus", "", ["gpt-6.1-sol", "gpt-6.1-terra"]),
             ("workflow_dispatch", "", "default", "", ["claude-sonnet-5.5", "gpt-6-luna"]),
         ]
         for event, body, profile, schedule, models in cases:

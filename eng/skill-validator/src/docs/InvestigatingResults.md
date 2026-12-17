@@ -186,6 +186,8 @@ behavior against the corrected executor.
 > default-profile runs also add `auto` (Fusion High), judged by
 > `claude-haiku-4.5`. Fusion runs only skill evals.
 > Explicit profiles and the scheduled cadence can select other models.
+> Thursday's `focus` profile runs `gpt-6.1-sol` and `gpt-6.1-terra` with
+> `claude-haiku-4.5` as judge for both.
 > These defaults do not change the model fields in historical results or the
 > legacy schema below. Health and issue-triage workflow models are separate.
 
