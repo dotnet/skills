@@ -46,7 +46,7 @@ name: evaluation
 # Actions UI) can tell the per-day model profiles apart; each cron runs a
 # different profile and must not suppress the others. For all other events the
 # expression yields '' and GitHub uses the default name.
-run-name: "${{ inputs.pr_number != '' && format('Evaluate PR #{0} @ {1}', inputs.pr_number, inputs.head_sha) || (github.event.schedule == '0 7 * * 1,3,5' && 'schedule: default') || (github.event.schedule == '0 7 * * 2,6' && 'schedule: mid') || (github.event.schedule == '0 7 * * 4' && 'schedule: sol') || (github.event.schedule == '0 7 * * 0' && 'schedule: newer') || '' }}"
+run-name: "${{ inputs.pr_number != '' && format('Evaluate PR #{0} @ {1}', inputs.pr_number, inputs.head_sha) || (github.event.schedule == '0 7 * * 1,3,5' && 'schedule: default') || (github.event.schedule == '0 7 * * 2,6' && 'schedule: mid') || (github.event.schedule == '0 7 * * 4' && 'schedule: focus') || (github.event.schedule == '0 7 * * 0' && 'schedule: newer') || '' }}"
 
 on:
   # Manual trigger for one-off deploys (e.g., AGENTVIZ SPA update),
@@ -78,8 +78,11 @@ on:
           - default
           - mid
           - sol
+          - focus
           - full
           - newer
+          - fusion
+          - fusion-remaining
       publish_eval_data:
         description: "Publish generated evaluation data to the shared dashboard. Only allowed for manual runs on main without a PR number."
         type: boolean
@@ -140,14 +143,14 @@ on:
 
   # Weekly cadence — one profile per day, keyed off the exact cron string via
   # github.event.schedule (see the find-skills step). Deterministic on re-run.
-  #   Mon/Wed/Fri -> default (claude-sonnet-5.5 + gpt-6-luna)
+  #   Mon/Wed/Fri -> default (claude-sonnet-5.5 + gpt-6-luna; scheduled runs also add auto/Fusion High)
   #   Tue/Sat     -> mid     (claude-haiku-4.5, mai-code-2-flash, gpt-5.3-codex)
-  #   Thu         -> sol      (gpt-6.1-sol only)
-  #   Sun         -> newer    (gpt-6-astra, claude-opus-5.5)
+  #   Thu         -> focus   (gpt-6.1-sol, gpt-6.1-terra)
+  #   Sun         -> newer    (claude-opus-5.5, gemini-4-neon)
   schedule:
     - cron: '0 7 * * 1,3,5'  # default models (Mon/Wed/Fri)
     - cron: '0 7 * * 2,6'    # cheap/mid models (Tue/Sat)
-    - cron: '0 7 * * 4'      # gpt-6.1-sol (Thu)
+    - cron: '0 7 * * 4'      # focus models (Thu)
     - cron: '0 7 * * 0'      # frontier/newer models (Sun)
 
 concurrency:
@@ -859,7 +862,7 @@ jobs:
 
           # Determine whether a new evaluation is needed by inspecting the most
           # recent completed scheduled run OF THE SAME PROFILE. Each cron entry
-          # runs a different model profile (default/mid/sol/newer) and tags its
+          # runs a different model profile (default/mid/focus/newer) and tags its
           # run-name "schedule: <profile>". A scheduled run is only suppressed by
           # a prior SUCCESSFUL run of its OWN profile at the same commit —
           # otherwise the first profile to fire each week would skip-guard all the
@@ -868,7 +871,7 @@ jobs:
           case "${{ github.event.schedule }}" in
             "0 7 * * 1,3,5") PROFILE="default" ;;
             "0 7 * * 2,6")   PROFILE="mid" ;;
-            "0 7 * * 4")     PROFILE="sol" ;;
+            "0 7 * * 4")     PROFILE="focus" ;;
             "0 7 * * 0")     PROFILE="newer" ;;
             *)               PROFILE="default" ;;
           esac
@@ -1345,7 +1348,7 @@ jobs:
             }
 
             $parsed = @($resultFiles | ForEach-Object { Get-Content $_.FullName -Raw | ConvertFrom-Json })
-            # One group per executor model. For a one-model profile (e.g. sol)
+            # One group per executor model. For a one-model profile
             # every file shares one model, so this yields exactly one group.
             $modelGroups = @($parsed | Group-Object -Property { "$($_.model)" })
             foreach ($mg in $modelGroups) {

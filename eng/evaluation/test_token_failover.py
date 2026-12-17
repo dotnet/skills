@@ -812,6 +812,8 @@ class TokenFailoverTests(unittest.TestCase):
 
     def test_evaluation_model_profiles_and_judges(self) -> None:
         caller = yaml.safe_load(CALLER_WORKFLOW.read_text(encoding="utf-8"))
+        triggers = caller.get("on", caller.get(True))
+        dispatch_profiles = triggers["workflow_dispatch"]["inputs"]["matrix_profile"]["options"]
         discover_script = workflow_step_script(
             caller, "discover", "$profileModels = @{"
         )
@@ -833,22 +835,24 @@ class TokenFailoverTests(unittest.TestCase):
                 "claude-sonnet-5.5", "gpt-6-luna", "claude-haiku-4.5",
                 "mai-code-2-flash", "gpt-5.3-codex",
             ]),
-            ("workflow_dispatch", "", "newer", "", [
-                "gpt-6-astra", "claude-opus-5.5",
-            ]),
-            ("schedule", "", "", "0 7 * * 1,3,5", ["claude-sonnet-5.5", "gpt-6-luna"]),
+            ("workflow_dispatch", "", "newer", "", ["gpt-6-astra", "claude-opus-5.5"]),
+            ("issue_comment", "/evaluate --newer", "", "", ["gpt-6-astra", "claude-opus-5.5"]),
+            ("schedule", "", "", "0 7 * * 1,3,5", ["claude-sonnet-5.5", "gpt-6-luna", "auto"]),
             ("schedule", "", "", "0 7 * * 2,6", [
                 "claude-haiku-4.5", "mai-code-2-flash", "gpt-5.3-codex",
             ]),
-            ("schedule", "", "", "0 7 * * 0", [
-                "gpt-6-astra", "claude-opus-5.5",
-            ]),
-            ("schedule", "", "", "0 7 * * 4", ["gpt-6.1-sol"]),
+            ("schedule", "", "", "0 7 * * 0", ["claude-opus-5.5", "gemini-4-neon"]),
+            ("schedule", "", "", "0 7 * * 4", ["gpt-6.1-sol", "gpt-6.1-terra"]),
             ("issue_comment", "/evaluate --sol", "", "", ["gpt-6.1-sol"]),
             ("workflow_dispatch", "", "sol", "", ["gpt-6.1-sol"]),
+            ("issue_comment", "/evaluate --focus", "", "", ["gpt-6.1-sol", "gpt-6.1-terra"]),
+            ("workflow_dispatch", "", "focus", "", ["gpt-6.1-sol", "gpt-6.1-terra"]),
+            ("workflow_dispatch", "", "default", "", ["claude-sonnet-5.5", "gpt-6-luna"]),
         ]
         for event, body, profile, schedule, models in cases:
-            with self.subTest(event=event, profile=profile, schedule=schedule):
+            with self.subTest(event=event, body=body, profile=profile, schedule=schedule):
+                if event == "workflow_dispatch" and profile:
+                    self.assertIn(profile, dispatch_profiles)
                 env = dict(os.environ, EVAL_EVENT_NAME=event,
                            EVAL_COMMENT_BODY=body if event == "issue_comment" else "",
                            EVAL_REVIEW_BODY=body if event == "pull_request_review" else "",
@@ -861,8 +865,8 @@ class TokenFailoverTests(unittest.TestCase):
                 entries = json.loads(result.stdout.strip().splitlines()[-1])
                 self.assertEqual([entry["model"] for entry in entries], models)
                 for entry in entries:
-                    is_gpt = entry["model"].startswith("gpt-")
-                    expected_judge = "claude-haiku-4.5" if is_gpt else "gpt-6.1-terra"
+                    haiku_judged = entry["model"].startswith("gpt-") or entry["model"] == "auto"
+                    expected_judge = "claude-haiku-4.5" if haiku_judged else "gpt-6.1-terra"
                     self.assertEqual(entry["judge"], expected_judge)
                     self.assertNotIn("judge2", entry)
                     self.assertNotEqual(entry["judge"], entry["model"])
