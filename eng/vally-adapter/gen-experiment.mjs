@@ -151,8 +151,13 @@ if (opts["auto-tier"] !== undefined) {
     console.error("Error: base experiment already defines executor configuration");
     process.exit(1);
   }
-  injectedBase = injectedBase.replace(/^overrides:\s*$/m,
+  const withTier = injectedBase.replace(/^overrides:\s*$/m,
     "overrides:\n  executor:\n    name: copilot-sdk\n    config:\n      autoTier: hydrafusion");
+  if (withTier === injectedBase) {
+    console.error(`Error: base experiment ${opts.base} has no bare 'overrides:' line for the Fusion executor tier`);
+    process.exit(1);
+  }
+  injectedBase = withTier;
 }
 
 const out = resolve(
