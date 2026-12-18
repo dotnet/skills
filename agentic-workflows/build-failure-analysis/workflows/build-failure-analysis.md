@@ -125,11 +125,23 @@ steps:
       GH_AW_ADO_BUILD_URL_VALUE: ${{ needs.fetch-binlog.outputs.ado-build-url }}
       GH_AW_MISSING_LEGS_VALUE: ${{ needs.fetch-binlog.outputs.missing-legs }}
       GH_AW_GITHUB_WORKSPACE: ${{ github.workspace }}
+      GH_AW_REPO_URL_VALUE: ${{ github.server_url }}/${{ github.repository }}
+      GH_AW_RUN_URL_VALUE: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     run: |
+      # The agent reads these values from a file at a fixed path, not from
+      # environment variables: Copilot CLI's system prompt forbids inspecting
+      # the process environment, so an agent told to read env vars may give
+      # up with `report_incomplete`. The prompt is rendered in the activation
+      # job, before this step runs, so the values cannot be put in the prompt
+      # either. `/tmp/gh-aw` is mounted into the agent sandbox and is outside
+      # the workspace, so the file does not show up as a change in the repo.
+      #
       # The binlogs are mounted into the binlog-mcp container at
       # `/data/binlogs`. Build the list of in-container binlog paths (one per
       # build leg) that the agent should query. `GH_AW_BINLOG_PATH` is the
       # first entry for tools/prompts that expect a single path.
+      CONTEXT_FILE=/tmp/gh-aw/build-failure-analysis/context.txt
+      mkdir -p "$(dirname "$CONTEXT_FILE")"
       BINLOG_DIR="/data/binlogs"
       LIST=""
       if [ "${GH_AW_BINLOG_FOUND_VALUE:-false}" = "true" ] && [ -d /tmp/binlogs ]; then
@@ -149,10 +161,13 @@ steps:
         echo "GH_AW_PR_MERGE_SHA=${GH_AW_PR_MERGE_SHA_VALUE}"
         echo "GH_AW_MISSING_LEGS=${GH_AW_MISSING_LEGS_VALUE}"
         echo "GH_AW_WORKSPACE=${GH_AW_GITHUB_WORKSPACE}"
+        echo "GH_AW_REPO_URL=${GH_AW_REPO_URL_VALUE}"
+        echo "GH_AW_RUN_URL=${GH_AW_RUN_URL_VALUE}"
         echo "GH_AW_BINLOG_LIST<<GH_AW_EOF"
         printf '%s' "$LIST"
         echo "GH_AW_EOF"
-      } >> "$GITHUB_ENV"
+      } > "$CONTEXT_FILE"
+      cat "$CONTEXT_FILE"
 
 
 ---
