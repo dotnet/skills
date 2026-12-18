@@ -16,7 +16,8 @@ Complete the full baseline sequence for every target before editing any file. Co
 Run `dotnet --version` once from each target's command directory and select that target's package-list syntax by SDK version instead of probing with commands that may fail:
 
 - SDK 10 or later: use `dotnet package list --project <scope> --format json --include-transitive --no-restore`.
-- SDK 7.0.200 through 9.x: use `dotnet list <scope> package --format json --include-transitive --no-restore`.
+- SDK 7.0.200 through 9.x: use `dotnet list <scope> package --format json --include-transitive`.
+  Use an absolute project or solution path for `<scope>` when you supply the target.
 - SDK older than 7.0.200 cannot produce the required JSON snapshots; stop and report that SDK 7.0.200 or later is required for this workflow.
 - For a single project when the working directory contains exactly that project, the target may be omitted.
 - A `.slnx` scope requires SDK 9.0.201 or later so build, restore, and package-list operations all support the format. If it is unsupported, stop and report the prerequisite.
@@ -40,7 +41,7 @@ Then run exactly one package-list command for the active SDK:
 dotnet package list --project <scope> --format json --include-transitive --no-restore > <baseline-packages>
 
 # SDK 7.0.200 through 9.x
-dotnet list <scope> package --format json --include-transitive --no-restore > <baseline-packages>
+dotnet list <scope> package --format json --include-transitive > <baseline-packages>
 ```
 
 ### Post-conversion for each target (after all changes)
@@ -58,7 +59,7 @@ Then run exactly one package-list command for the active SDK:
 dotnet package list --project <scope> --format json --include-transitive --no-restore > <after-packages>
 
 # SDK 7.0.200 through 9.x
-dotnet list <scope> package --format json --include-transitive --no-restore > <after-packages>
+dotnet list <scope> package --format json --include-transitive > <after-packages>
 ```
 
 Do not try both package-list forms after the SDK version has been determined.
