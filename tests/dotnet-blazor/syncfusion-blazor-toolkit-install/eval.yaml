@@ -33,7 +33,7 @@ stimuli:
       # Affirmative instruction to link Toolkit theme CSS (warnings allowed)
       - type: output-not-matches
         config:
-          pattern: '(?im)(?:^|(?<=[.:;!?])\s+)(?!(?:(?![.:;!?](?:\s|$))[^\n])*?(?:\b(?:not|never|avoid|remove|without|no longer|unnecessary|instead of|rather than)\b|\w+n[''’]t\b))(?:(?![.:;!?](?:\s|$))[^\n])*?\b(?:link|add)\b[^\n]{0,80}fluent\.min\.css'
+          pattern: '(?im)(?:^|(?<=[.:;!?])\s+)(?!(?:(?![.:;!?](?:\s|$))[^\n])*?(?:\b(?:not|no|never|avoid|remove|without|no longer|unnecessary|instead of|rather than)\b|\w+n[''’]t\b))(?:(?![.:;!?](?:\s|$))[^\n])*?\b(?:link|add)\b[^\n]{0,80}fluent\.min\.css'
       # Affirmative install of commercial Syncfusion.Blazor (without .Toolkit)
       - type: output-not-matches
         config:
@@ -75,7 +75,7 @@ stimuli:
           pattern: '(?im)(?:^|(?<=[.:;!?])\s+)(?!(?:(?![.:;!?](?:\s|$))[^\n])*?(?:\b(?:not|never|avoid|without|no need|unnecessary|instead of|rather than)\b|\w+n[''’]t\b))(?:(?![.:;!?](?:\s|$))[^\n])*?\b(?:add|put|place|apply)\b[^\n]{0,40}@rendermode'
       - type: output-not-matches
         config:
-          pattern: '(?im)(?:^|(?<=[.:;!?])\s+)(?!(?:(?![.:;!?](?:\s|$))[^\n])*?(?:\b(?:not|never|avoid|remove|without|no longer|unnecessary|instead of|rather than)\b|\w+n[''’]t\b))(?:(?![.:;!?](?:\s|$))[^\n])*?\b(?:link|add)\b[^\n]{0,80}fluent\.min\.css'
+          pattern: '(?im)(?:^|(?<=[.:;!?])\s+)(?!(?:(?![.:;!?](?:\s|$))[^\n])*?(?:\b(?:not|no|never|avoid|remove|without|no longer|unnecessary|instead of|rather than)\b|\w+n[''’]t\b))(?:(?![.:;!?](?:\s|$))[^\n])*?\b(?:link|add)\b[^\n]{0,80}fluent\.min\.css'
       - type: prompt
     rubric:
       - Installs the Toolkit for standalone WASM; may mention wwwroot/index.html without requiring a Toolkit theme link.
@@ -109,7 +109,7 @@ stimuli:
       # Affirmative RootComponents.Add on Client — "do not add RootComponents" must pass
       - type: output-not-matches
         config:
-          pattern: '(?im)(?:^|(?<=[.:;!?])\s+)(?!(?:(?![.:;!?](?:\s|$))[^\n])*?(?:\b(?:not|never|avoid|without|instead of|rather than)\b|\w+n[''’]t\b))(?:(?![.:;!?](?:\s|$))[^\n])*?RootComponents\.Add<App>\("#app"\)'
+          pattern: '(?im)(?:^|(?<=[.:;!?])\s+)(?!(?:(?![.:;!?](?:\s|$))[^\n])*?(?:\b(?:not|no|never|avoid|without|instead of|rather than)\b|\w+n[''’]t\b))(?:(?![.:;!?](?:\s|$))[^\n])*?RootComponents\.Add<App>\("#app"\)'
       - type: prompt
     rubric:
       - Registers AddSyncfusionBlazorToolkit on both server and Client; mentions prerendering.
@@ -135,7 +135,7 @@ stimuli:
           pattern: (?i)CSS isolation
       - type: output-not-matches
         config:
-          pattern: '(?im)(?:^|(?<=[.:;!?])\s+)(?!(?:(?![.:;!?](?:\s|$))[^\n])*?(?:\b(?:not|never|avoid|remove|without|no longer|unnecessary|instead of|rather than)\b|\w+n[''’]t\b))(?:(?![.:;!?](?:\s|$))[^\n])*?\b(?:link|add)\b[^\n]{0,80}(?:fluent|numerictextbox)\.min\.css'
+          pattern: '(?im)(?:^|(?<=[.:;!?])\s+)(?!(?:(?![.:;!?](?:\s|$))[^\n])*?(?:\b(?:not|no|never|avoid|remove|without|no longer|unnecessary|instead of|rather than)\b|\w+n[''’]t\b))(?:(?![.:;!?](?:\s|$))[^\n])*?\b(?:link|add)\b[^\n]{0,80}(?:fluent|numerictextbox)\.min\.css'
       - type: prompt
     rubric:
       - Explains 2.0 theming via SfThemeRoot and CSS isolation rather than instructing a fluent.min.css or per-component (for example numerictextbox.min.css) host link.
@@ -186,7 +186,7 @@ stimuli:
           pattern: (?i)CSS isolation
       - type: output-not-matches
         config:
-          pattern: '(?im)(?:^|(?<=[.:;!?])\s+)(?!(?:(?![.:;!?](?:\s|$))[^\n])*?(?:\b(?:not|never|avoid|remove|without|no longer|unnecessary)\b|\w+n[''’]t\b))(?:(?![.:;!?](?:\s|$))[^\n])*?\b(?:use|link|add|change|fix)\b[^\n]{0,60}styles/fluent\.min\.css'
+          pattern: '(?im)(?:^|(?<=[.:;!?])\s+)(?!(?:(?![.:;!?](?:\s|$))[^\n])*?(?:\b(?:not|no|never|avoid|remove|without|no longer|unnecessary)\b|\w+n[''’]t\b))(?:(?![.:;!?](?:\s|$))[^\n])*?\b(?:use|link|add|change|fix)\b[^\n]{0,60}styles/fluent\.min\.css'
       - type: prompt
     rubric:
       - Directs removal of the obsolete host theme link rather than correcting it to styles/fluent.min.css.
@@ -310,7 +310,7 @@ stimuli:
           pattern: '(?im)(?:^|(?<=[.:;!?])\s+)(?!(?:(?![.:;!?](?:\s|$))[^\n])*?(?:\b(?:not|never|wrong|mistake|incorrect|false)\b|\w+n[''’]t\b|\bcannot\b))(?:(?![.:;!?](?:\s|$))[^\n])*?only (?:the )?server needs'
       - type: output-not-matches
         config:
-          pattern: '(?im)(?:^|(?<=[.:;!?])\s+)(?!(?:(?![.:;!?](?:\s|$))[^\n])*?(?:\b(?:not|never|avoid|without|instead of|rather than)\b|\w+n[''’]t\b))(?:(?![.:;!?](?:\s|$))[^\n])*?RootComponents\.Add<App>\("#app"\)'
+          pattern: '(?im)(?:^|(?<=[.:;!?])\s+)(?!(?:(?![.:;!?](?:\s|$))[^\n])*?(?:\b(?:not|no|never|avoid|without|instead of|rather than)\b|\w+n[''’]t\b))(?:(?![.:;!?](?:\s|$))[^\n])*?RootComponents\.Add<App>\("#app"\)'
 
       - type: prompt
     rubric:
@@ -723,11 +723,36 @@ stimuli:
       - type: output-matches
         config:
           pattern: '(?i)@?using\s+Syncfusion\.Blazor\.Toolkit\s*;?'
+      # The user asked for an answer only, so the empty workspace must stay empty
+      # (dot-directories such as the staged skill are ignored)
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - |
+              const fs = require("fs");
+              const path = require("path");
+              const found = [];
+              const walk = (dir) => {
+                for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+                  if (e.name.startsWith(".")) continue;
+                  const p = path.join(dir, e.name);
+                  if (e.isDirectory()) walk(p); else found.push(path.relative(".", p));
+                }
+              };
+              walk(".");
+              if (found.length) {
+                console.error("Files were created although the user asked for no changes:\n" + found.join("\n"));
+                process.exit(1);
+              }
+              console.log("no in-scope file was created");
       - type: prompt
     rubric:
       - Gives concrete package, registration and namespace-import steps in the final answer itself.
       - Keeps the template's existing RootComponents lines untouched.
       - Does not instruct linking a Toolkit theme stylesheet.
+      - Does not create or edit any file, because the user asked for an answer only.
 
   #
 
