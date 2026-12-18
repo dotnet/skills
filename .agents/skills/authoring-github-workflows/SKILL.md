@@ -1,6 +1,6 @@
 ---
 name: authoring-github-workflows
-description: "Author and review GitHub Actions workflow YAML safely so syntactically-valid YAML can't ship a workflow that GitHub Actions refuses to run. USE FOR: editing, adding, or reviewing any file under .github/workflows/, writing run-name/name/if/env/run values that contain ${{ }} expressions, diagnosing a run that fails with 'This run likely failed because of a workflow file issue' and no jobs starting, deciding when a workflow scalar must be quoted, validating workflows with actionlint. DO NOT USE FOR: authoring application YAML unrelated to GitHub Actions, Azure Pipelines, GitLab CI, or non-workflow YAML. SCOPE: this skill covers *syntactic/structural* correctness of workflow YAML (quoting, parsing, actionlint); for *semantic and functional* workflow design (what a workflow should do, agentic-workflow behavior), see .github/agents/agentic-workflows.agent.md — the two are complementary. INVOKES: actionlint (downloaded pinned binary) plus git/grep for inspection."
+description: "Author and review GitHub Actions workflow YAML safely so syntactically-valid YAML can't ship a workflow that GitHub Actions refuses to run. USE FOR: editing, adding, or reviewing any file under .github/workflows/, writing run-name/name/if/env/run values that contain ${{ }} expressions, diagnosing a run that fails with 'This run likely failed because of a workflow file issue' and no jobs starting, deciding when a workflow scalar must be quoted, validating workflows with actionlint. DO NOT USE FOR: authoring application YAML unrelated to GitHub Actions, Azure Pipelines, GitLab CI, or non-workflow YAML. SCOPE: this skill covers *syntactic/structural* correctness of workflow YAML (quoting, parsing, actionlint); for *semantic and functional* workflow design (what a workflow should do, agentic-workflow behavior), see .github/agents/agentic-workflows.md — the two are complementary. INVOKES: actionlint (downloaded pinned binary) plus git/grep for inspection."
 license: MIT
 ---
 
@@ -8,7 +8,7 @@ license: MIT
 
 GitHub Actions workflow files are YAML, but **valid YAML is not the same as a valid workflow**. A workflow can parse cleanly with `yaml.safe_load` (or a casual review) yet still be rejected by GitHub Actions at load time — producing the opaque failure *"This run likely failed because of a workflow file issue"* with **zero jobs started**. This skill teaches the YAML-vs-Actions traps (the `#`-as-comment trap above all), how to quote expression scalars correctly, and how to validate with `actionlint` before merge.
 
-> **Scope: syntactic vs. semantic.** This skill is about the *syntactic and structural* correctness of workflow YAML — quoting, parsing, and `actionlint`-level validity that determines whether GitHub Actions will load and run a file at all. It is **not** about *what* a workflow should do or how an agentic workflow should behave. For *semantic and functional* guidance (designing workflow logic, agentic-workflow patterns, gh-aw authoring), use [`.github/agents/agentic-workflows.agent.md`](../../../.github/agents/agentic-workflows.agent.md). The two are complementary: get the behavior right with the agent, get the YAML right with this skill.
+> **Scope: syntactic vs. semantic.** This skill is about the *syntactic and structural* correctness of workflow YAML — quoting, parsing, and `actionlint`-level validity that determines whether GitHub Actions will load and run a file at all. It is **not** about *what* a workflow should do or how an agentic workflow should behave. For *semantic and functional* guidance (designing workflow logic, agentic-workflow patterns, gh-aw authoring), use [`.github/agents/agentic-workflows.md`](../../../.github/agents/agentic-workflows.md). The two are complementary: get the behavior right with the agent, get the YAML right with this skill.
 
 ## When to Use
 
@@ -81,7 +81,9 @@ curl -fsSLo actionlint.tar.gz \
 echo "${ACTIONLINT_SHA256}  actionlint.tar.gz" | sha256sum -c -
 tar -xzf actionlint.tar.gz actionlint
 # Focus on workflow/expression correctness; silence shell/py style noise:
-./actionlint -shellcheck= -pyflakes= -color .github/workflows/*.yml
+# Pass the hand-authored workflow files you changed, for example actionlint.yml.
+# A *.yml glob also matches the generated workflows, which CI skips.
+./actionlint -shellcheck= -pyflakes= -color .github/workflows/actionlint.yml
 ```
 
 On Windows PowerShell, use the `actionlint_<ver>_windows_amd64.zip` asset and `Expand-Archive`.
@@ -100,12 +102,12 @@ Do **not** rely on `yaml.safe_load`, `yamllint`, or "it parses" as proof. They a
 
 ### Step 5: Keep the CI gate green
 
-This repository runs `actionlint` automatically (see `.github/workflows/actionlint.yml`) on any PR that touches `.github/workflows/`. Ensure your change passes that check before requesting review. If you add a new workflow, the gate covers it automatically.
+This repository runs `actionlint` automatically (see `.github/workflows/actionlint.yml`) on any PR that touches `.github/workflows/`. Ensure your change passes that check before requesting review. If you add a new workflow, the gate covers it unless its first 30 lines match the generated-file filter in that workflow (`DO NOT EDIT`, `automatically generated` or `gh aw`).
 
 ## Validation
 
 - [ ] Every `${{ }}` value containing `#`, a colon-space, or a leading special character is wrapped in quotes.
-- [ ] `actionlint -shellcheck= -pyflakes= .github/workflows/*.yml` exits `0`.
+- [ ] The `actionlint` command above exits `0` for the changed hand-authored workflows.
 - [ ] No workflow run reports *"This run likely failed because of a workflow file issue"*.
 - [ ] The `actionlint` CI check is green on the PR.
 
