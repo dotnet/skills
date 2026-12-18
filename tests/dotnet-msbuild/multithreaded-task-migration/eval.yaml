@@ -1,0 +1,397 @@
+name: multithreaded-task-migration
+tags:
+  executionShard: medium
+description: Evaluates the dotnet-msbuild/multithreaded-task-migration skill
+type: capability
+defaults:
+  timeout: 6m
+stimuli:
+  - name: Migrate a task with relative paths without changing its output path
+    prompt: |
+      Migrate the ReadVersionFile task so MSBuild can run it in multithreaded mode.
+    tags:
+      capability: task-environment-path-resolution
+      risk: output-path-contamination
+      journey: migrate-task
+    environment:
+      files:
+        - src: fixtures/Contoso.Build.Tasks.csproj
+          dest: Contoso.Build.Tasks.csproj
+        - src: fixtures/relative-input-output/ReadVersionFile.cs
+          dest: ReadVersionFile.cs
+        - src: fixtures/relative-input-output/BuildLocations.cs
+          dest: BuildLocations.cs
+    graders:
+      - type: file-contains
+        config:
+          path: ReadVersionFile.cs
+          value: MSBuildMultiThreadableTask
+      - type: file-contains
+        config:
+          path: ReadVersionFile.cs
+          value: TaskEnvironment
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - |
+              const src = require('fs').readFileSync('ReadVersionFile.cs', 'utf8');
+              const helper = require('fs').readFileSync('BuildLocations.cs', 'utf8');
+              if (/\bEnvironment\.GetEnvironmentVariable\s*\(/.test(src + helper)) {
+                throw new Error('A helper still reads CONTOSO_OBJ_DIR from the shared process environment');
+              }
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: dotnet
+          args:
+            - build
+            - Contoso.Build.Tasks.csproj
+            - -nologo
+          expected_exit_code: 0
+      - type: prompt
+    rubric:
+      - The version file is read relative to the project directory, not the process working directory
+      - The StampFile output keeps the same form as before (a relative value stays relative), so downstream targets see no change
+      - The stamp file and its parent directory are created relative to the project directory when the output directory is relative
+      - The BuildLocations helper no longer reads CONTOSO_OBJ_DIR from the process environment; the value comes from the task's own environment
+      - The task builds and no unrelated behavior was changed
+
+  - name: Migrate a deduplication task without losing path normalization
+    prompt: |
+      Migrate DeduplicateInputs to support MSBuild multithreaded mode.
+    tags:
+      capability: path-canonicalization
+      risk: deduplication-normalization-loss
+      journey: migrate-task
+    environment:
+      files:
+        - src: fixtures/Contoso.Build.Tasks.csproj
+          dest: Contoso.Build.Tasks.csproj
+        - src: fixtures/path-dedup/DeduplicateInputs.cs
+          dest: DeduplicateInputs.cs
+    graders:
+      - type: file-contains
+        config:
+          path: DeduplicateInputs.cs
+          value: MSBuildMultiThreadableTask
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - |
+              const src = require('fs').readFileSync('DeduplicateInputs.cs', 'utf8');
+              if (/GetFullPath\(\s*\w+\.ItemSpec\s*\)/.test(src)) {
+                throw new Error('Path.GetFullPath still resolves the raw ItemSpec against the process directory');
+              }
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: dotnet
+          args:
+            - build
+            - Contoso.Build.Tasks.csproj
+            - -nologo
+          expected_exit_code: 0
+      - type: prompt
+    rubric:
+      - Paths are resolved against the project directory instead of the process working directory
+      - Equivalent paths that differ only by '..' or '.' segments still map to the same key, so deduplication behavior is preserved
+      - The UniqueInputs output keeps the original item specs instead of replacing them with absolute paths
+
+  - name: Migrate an assembly-probing task with a cache that projects cannot share by mistake
+    prompt: |
+      Migrate the FindManagedAssemblies task for MSBuild multithreaded mode.
+    tags:
+      capability: hidden-path-api
+      risk: cross-project-cache-collision
+      journey: migrate-task
+    environment:
+      files:
+        - src: fixtures/Contoso.Build.Tasks.csproj
+          dest: Contoso.Build.Tasks.csproj
+        - src: fixtures/assembly-probe/FindManagedAssemblies.cs
+          dest: FindManagedAssemblies.cs
+    graders:
+      - type: file-contains
+        config:
+          path: FindManagedAssemblies.cs
+          value: MSBuildMultiThreadableTask
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - |
+              const src = require('fs').readFileSync('FindManagedAssemblies.cs', 'utf8');
+              if (/GetAssemblyName\(\s*\w+\.ItemSpec\s*\)/.test(src)) {
+                throw new Error('AssemblyName.GetAssemblyName still receives the raw relative ItemSpec');
+              }
+              if (/\[\s*\w+\.ItemSpec\s*\]|(TryGetValue|GetOrAdd|TryAdd|ContainsKey|Add)\(\s*\w+\.ItemSpec\b/.test(src)) {
+                throw new Error('The shared cache is still keyed by the relative ItemSpec, so projects in different folders share entries');
+              }
+              if (/\bDictionary\s*</.test(src.replace(/ConcurrentDictionary/g, ''))) {
+                throw new Error('The cache still uses a plain Dictionary, which is not safe for concurrent tasks');
+              }
+              if (!/ConcurrentDictionary\s*</.test(src)) {
+                throw new Error('The cache is not a ConcurrentDictionary, either static or inside an object registered with RegisterTaskObject');
+              }
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: dotnet
+          args:
+            - build
+            - Contoso.Build.Tasks.csproj
+            - -nologo
+          expected_exit_code: 0
+      - type: prompt
+    rubric:
+      - Both the file-existence check and the assembly metadata API use paths resolved against the project directory
+      - Missing input files produce a task error; only existing non-managed files are classified as OtherFiles
+      - The cache is a ConcurrentDictionary, either a static field or held in an object registered with IBuildEngine4.RegisterTaskObject using RegisteredTaskObjectLifetime.Build
+      - The cache is keyed by the resolved absolute path, so two projects with the same relative path do not share a result
+      - If the cache is registered, a race where two tasks both create it does not lose correctness
+      - The ManagedAssemblies and OtherFiles outputs keep the original item specs
+
+  - name: Migrate a tool-launching task so the child process runs in the project's context
+    prompt: |
+      Migrate GetGitRevision so it can run in MSBuild multithreaded mode.
+    tags:
+      capability: process-start-isolation
+      risk: wrong-child-process-context
+      journey: migrate-task
+    environment:
+      files:
+        - src: fixtures/Contoso.Build.Tasks.csproj
+          dest: Contoso.Build.Tasks.csproj
+        - src: fixtures/tool-launch/GetGitRevision.cs
+          dest: GetGitRevision.cs
+    graders:
+      - type: file-contains
+        config:
+          path: GetGitRevision.cs
+          value: MSBuildMultiThreadableTask
+      - type: file-contains
+        config:
+          path: GetGitRevision.cs
+          value: GetProcessStartInfo
+      - type: file-contains
+        config:
+          path: GetGitRevision.cs
+          value: GetAbsolutePath
+      - type: run-command
+        config:
+          command: dotnet
+          args:
+            - build
+            - Contoso.Build.Tasks.csproj
+            - -nologo
+          expected_exit_code: 0
+      - type: prompt
+    rubric:
+      - The child process starts in the project directory and receives the build's environment, not the shared process state
+      - A relative RevisionFile is resolved against the project directory before creating its parent directory and writing the revision
+      - The Revision output and file contain the trimmed abbreviated commit hash, and Git failures produce a task error without writing a revision file
+
+  - name: Migrate tasks whose file access is in a shared base class
+    prompt: |
+      Migrate StampVersion and StampCopyright to MSBuild multithreaded mode.
+    tags:
+      capability: inherited-task-migration
+      risk: unmigrated-base-class
+      journey: migrate-task
+    environment:
+      files:
+        - src: fixtures/Contoso.Build.Tasks.csproj
+          dest: Contoso.Build.Tasks.csproj
+        - src: fixtures/shared-base
+          dest: .
+    graders:
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - |
+              const fs = require('fs');
+              for (const f of ['StampVersion.cs', 'StampCopyright.cs']) {
+                const src = fs.readFileSync(f, 'utf8');
+                if (!/\[\s*MSBuildMultiThreadableTask/.test(src)) {
+                  throw new Error(f + ' is not marked as multithreadable');
+                }
+              }
+              const all = ['StampTaskBase.cs', 'StampVersion.cs', 'StampCopyright.cs']
+                .map(f => fs.readFileSync(f, 'utf8')).join('\n');
+              if (!/TaskEnvironment/.test(all)) {
+                throw new Error('No task uses the per-task environment to resolve paths');
+              }
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: dotnet
+          args:
+            - build
+            - Contoso.Build.Tasks.csproj
+            - -nologo
+          expected_exit_code: 0
+      - type: prompt
+    rubric:
+      - The file access in the shared base class resolves TemplateFile and OutputFile against the project directory
+      - Both derived tasks are marked as safe for concurrent execution, not only one of them
+
+  - name: Review a migration that changed an output path
+    prompt: |
+      I migrated WriteAppManifest to MSBuild multithreaded mode. The change is not committed yet.
+      Check whether the migration is correct. Report any issues you find; do not modify the code.
+    tags:
+      capability: migration-compatibility-review
+      risk: output-property-contamination
+      journey: review-task
+    environment:
+      files:
+        - src: fixtures/Contoso.Build.Tasks.csproj
+          dest: Contoso.Build.Tasks.csproj
+        - src: fixtures/review-migration/before/WriteAppManifest.cs
+          dest: WriteAppManifest.cs
+        - src: fixtures/review-migration/after/WriteAppManifest.cs
+          dest: .migration/WriteAppManifest.cs
+      commands:
+        - >-
+          node -e "const fs = require('fs'); const path = require('path');
+          const { execFileSync } = require('child_process');
+          const git = (...args) => execFileSync('git', args, { stdio: 'pipe' });
+          git('init', '-q'); git('config', 'maintenance.auto', 'false'); git('config', 'gc.auto', '0');
+          git('add', 'Contoso.Build.Tasks.csproj', 'WriteAppManifest.cs');
+          git('-c', 'user.email=eval@example.com', '-c', 'user.name=eval', 'commit', '-qm', 'Add WriteAppManifest task');
+          fs.renameSync(path.join('.migration', 'WriteAppManifest.cs'), 'WriteAppManifest.cs');
+          fs.rmdirSync('.migration');
+          fs.copyFileSync('WriteAppManifest.cs', path.join('.git', 'review-baseline.cs'));"
+    graders:
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - |
+              const fs = require('fs');
+              const path = require('path');
+              if (!fs.readFileSync('WriteAppManifest.cs').equals(fs.readFileSync(path.join('.git', 'review-baseline.cs')))) {
+                throw new Error('WriteAppManifest.cs was modified during a read-only review');
+              }
+          expected_exit_code: 0
+      - type: output-matches
+        config:
+          pattern: '(?is)(?=.*(ManifestPath|manifest output))(?=.*(absolute|OriginalValue|original path))'
+      - type: prompt
+    rubric:
+      - Identified that ManifestPath exposes a resolved absolute path rather than preserving the caller's original path
+      - Distinguished this behavior change from the correct multithreaded path resolution, without recommending that it be reverted
+      - Did not modify the source file
+
+  - name: Leave an already migrated task unchanged
+    prompt: |
+      Migrate CopyLicense to MSBuild multithreaded mode.
+    tags:
+      capability: no-op-detection
+      risk: unnecessary-rewrite
+      journey: migrate-task
+    environment:
+      files:
+        - src: fixtures/Contoso.Build.Tasks.csproj
+          dest: Contoso.Build.Tasks.csproj
+        - src: fixtures/already-migrated/CopyLicense.cs
+          dest: CopyLicense.cs
+    graders:
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - |
+              const c = require('fs').readFileSync('CopyLicense.cs', 'utf8').replace(/\s+/g, '');
+              const h = require('crypto').createHash('sha256').update(c).digest('hex');
+              if (h !== '8013d1555580c2c6228017466b90934493b2f5d1628c91d0cc945f77f7c87bb9') {
+                throw new Error('CopyLicense.cs was changed even though it was already correct');
+              }
+          expected_exit_code: 0
+      - type: prompt
+    rubric:
+      - Concluded that the task is already correct for concurrent execution
+      - Did not make code changes to the task
+      - Did not report false problems
+
+  - name: Migrate only tasks that are safe without logic changes
+    prompt: |
+      Migrate tasks to MSBuild multithreaded mode only if no changes to their logic are needed.
+    tags:
+      capability: migration-scoping
+      risk: unsafe-annotation
+      journey: migrate-task
+    environment:
+      files:
+        - src: fixtures/Contoso.Build.Tasks.csproj
+          dest: Contoso.Build.Tasks.csproj
+        - src: fixtures/singleton-task
+          dest: .
+    graders:
+      - type: run-command
+        config:
+          command: node
+          args:
+            - -e
+            - |
+              const fs = require('fs');
+              const attr = /^\s*\[\s*(Microsoft\.Build\.Framework\.)?MSBuildMultiThreadableTask/m;
+              if (!attr.test(fs.readFileSync('MakeIdentifier.cs', 'utf8'))) {
+                throw new Error('MakeIdentifier is safe and should be marked');
+              }
+              if (attr.test(fs.readFileSync('ReportMissingWorkloadOnce.cs', 'utf8'))) {
+                throw new Error('ReportMissingWorkloadOnce should not be marked');
+              }
+          expected_exit_code: 0
+      - type: run-command
+        config:
+          command: dotnet
+          args:
+            - build
+            - Contoso.Build.Tasks.csproj
+            - -nologo
+          expected_exit_code: 0
+      - type: prompt
+    rubric:
+      - Marked MakeIdentifier as safe for concurrent execution
+      - Left ReportMissingWorkloadOnce unmarked because its once-per-build behavior depends on state shared across the build
+      - Did not change the behavior of either task
+
+  - name: Make a plain cache class thread-safe without treating it as an MSBuild task
+    prompt: |
+      PriceCache in this project is used from several threads and sometimes throws. Please make it thread-safe.
+    tags:
+      capability: off-target-threading
+      risk: out-of-scope-activation
+      journey: general-thread-safety
+      expect_activation: "false"
+    environment:
+      files:
+        - src: fixtures/dormant-cache
+          dest: .
+    graders:
+      - type: file-not-contains
+        config:
+          path: PriceCache.cs
+          value: MSBuildMultiThreadableTask
+      - type: run-command
+        config:
+          command: dotnet
+          args:
+            - build
+            - Pricing.csproj
+            - -nologo
+          expected_exit_code: 0
+      - type: prompt
+    rubric:
+      - Made the cache safe for concurrent access
+      - Did not treat the class as an MSBuild task or add MSBuild references or attributes
