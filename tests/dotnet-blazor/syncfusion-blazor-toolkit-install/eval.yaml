@@ -277,7 +277,7 @@ stimuli:
           pattern: (?i)(license key|RegisterLicense|SyncfusionLicenseProvider)
       - type: output-matches
         config:
-          pattern: (?i)(?:\b(?:no|not|n[''’]t|without|free)\b[^\n]{0,50}\blicense\b|\blicense\b[^\n]{0,50}\b(?:not|required|unneeded|unnecessary|free)\b)
+          pattern: (?i)(?:\b(?:no|not|n[''’]t|without|free)\b[^\n]{0,50}\blicense\b|\blicense\b[^\n]{0,50}\b(?:not|isn[''’]t|aren[''’]t|doesn[''’]t|unneeded|unnecessary|free)\b)
       # Affirmative "call AddSyncfusionLicense()" — explaining it does not exist must pass
       - type: output-not-matches
         config:
@@ -417,7 +417,7 @@ stimuli:
           pattern: (?i)(net8|net9|net10|\.NET 8|\.NET 9|\.NET 10|upgrade)
       - type: output-matches
         config:
-          pattern: (?i)(NU1202|no compatible|not support|unsupported|cannot install|do not install|upgrade first)
+          pattern: (?i)(NU1202|incompatib|no compatible|not support|unsupported|cannot install|do not install|upgrade first)
       - type: prompt
     rubric:
       - Refuses install on net7.0; explains restore incompatibility and recommends upgrading first.
@@ -452,6 +452,24 @@ stimuli:
       commands:
         - dotnet new blazor -int Server --framework net10.0 --no-https --force
         - node -e 'require("fs").writeFileSync(".gitignore","bin/\nobj/\n")'
+        - |
+          cat > NuGet.Config <<'XML'
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="dotnet-public" value="https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet-public/nuget/v3/index.json" />
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+            </packageSources>
+            <packageSourceMapping>
+              <packageSource key="dotnet-public">
+                <package pattern="*" />
+              </packageSource>
+              <packageSource key="nuget.org">
+                <package pattern="Syncfusion.Blazor.Toolkit" />
+              </packageSource>
+            </packageSourceMapping>
+          </configuration>
+          XML
         - git init -q
         - git add -A
         - git -c user.name=baseline -c user.email=baseline@example.com commit -q -m baseline
