@@ -71,7 +71,7 @@ report tests; mark unassessed methods explicitly rather than silently narrowing
 the file to the area named in the request.
 
 Review and evidence workflows are polyglot. The runner's coverage and CRAP
-workflows, `dotnet-testability`, and `dotnet-experimental` skills are .NET-only.
+workflows and `dotnet-testability` skills are .NET-only.
 For non-.NET work, mention a native coverage tool only when coverage is relevant.
 
 For a polyglot workspace, audit only the languages inside the requested
@@ -135,9 +135,7 @@ them necessary:
 
 - the formal smell reference for a deeper taxonomy audit;
 - `test-evidence` when the user wants trait classification, using its
-  read-only report mode;
-- `exp-test-maintainability` or `exp-mock-usage-analysis` for relevant .NET
-  suites, clearly labeled experimental.
+  read-only report mode.
 
 ### 4. Synthesize, do not concatenate
 

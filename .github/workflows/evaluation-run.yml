@@ -686,8 +686,10 @@ jobs:
             "$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/package-lock.json" \
             "$RUNNER_TEMP/evaluation-tools/"
           cp "$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/sdk-startup.mjs" \
+            "$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/fusion-auth.mjs" \
             "$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/vally.mjs" \
             "$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/runtime-identity.mjs" \
+            "$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/probe-fusion.mjs" \
             "$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/select-canary-stimuli.mjs" \
             "$RUNNER_TEMP/evaluation-tools/"
           npm ci \
@@ -863,6 +865,10 @@ jobs:
                 set +e
                 (
                   cd "$RUNNER_TEMP"
+                  if [ "$probe_model" = auto ]; then
+                    COPILOT_HOME="$PROBE_HOME" COPILOT_GITHUB_TOKEN="$candidate_token" timeout 60s \
+                      node "$RUNNER_TEMP/evaluation-tools/probe-fusion.mjs" >"$PROBE_LOG" 2>&1
+                  else
                   COPILOT_HOME="$PROBE_HOME" COPILOT_GITHUB_TOKEN="$candidate_token" timeout 60s copilot \
                     --prompt "Reply with exactly OK." \
                     --available-tools="" \
@@ -873,6 +879,7 @@ jobs:
                     --output-format=json \
                     --silent \
                     "${effort_args[@]}" >"$PROBE_LOG" 2>&1
+                  fi
                 )
                 probe_status=$?
                 set -e
@@ -1218,15 +1225,24 @@ jobs:
           # $RESULTS_DIR would make `tests/*/.../eval.yaml` resolve to zero files
           # ("eval patterns matched zero files") and drop every eval silently.
           EXPERIMENT_FILE="dotnet-skills.experiment.yaml"
+          ROUTING_ARGS=()
+          if [ "$MODEL" = auto ]; then
+            ROUTING_ARGS=(--auto-tier hydrafusion)
+          fi
           if GEN=$(node "$RUNNER_TEMP/trusted-validator-src/eng/vally-adapter/gen-experiment.mjs" \
                 --plugin "$PLUGIN" \
                 --base dotnet-skills.experiment.yaml \
                 --model "$MODEL" \
                 --judge-model "$JUDGE_MODEL" \
+                "${ROUTING_ARGS[@]}" \
                 --out "$GITHUB_WORKSPACE/_experiment.$PLUGIN.plugin.yaml"); then
             EXPERIMENT_FILE="$GEN"
             echo "Using generated experiment with plugin variant: $EXPERIMENT_FILE"
           else
+            if [ "$MODEL" = auto ]; then
+              echo "::error::Fusion experiment generation failed; refusing generic Auto fallback"
+              exit 1
+            fi
             echo "::warning::Failed to generate plugin variant for $PLUGIN; running baseline+skilled only"
             if [ -n "$ENTRY_MODEL" ]; then
               # The cross-family leg fell back to the STATIC experiment file, so

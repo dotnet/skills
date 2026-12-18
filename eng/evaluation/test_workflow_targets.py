@@ -157,6 +157,95 @@ class WorkflowTargetsTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(len(self.entries()), 4)
 
+    def test_manual_fusion_selects_only_skills_with_haiku_judge(self):
+        self.create_plugin_fixture()
+        self.create_agent_fixture(
+            manifest_content='{"name":"demo","version":"1.0.0","skills":["./skills/"],"agents":["./agents/router.agent.md"]}')
+        result = self.run_script(
+            "& .\\eng\\evaluation\\find-targets.ps1",
+            EVAL_EVENT_NAME="workflow_dispatch", GATE_PR_NUMBER="",
+            INPUT_PLUGIN="demo", MATRIX_PROFILE_INPUT="fusion")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        entries = self.entries()
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["target_kind"], "skill")
+        self.assertEqual(entries[0]["model"], "auto")
+        self.assertEqual(entries[0]["judge"], "claude-haiku-4.5")
+        self.assertIn("excluding", result.stdout)
+
+    def test_fusion_probe_is_copied_into_the_trusted_tool_directory(self):
+        source = (REPO_ROOT / ".github" / "workflows" / "evaluation-run.yml").read_text(encoding="utf-8")
+        self.assertIn(
+            '"$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/probe-fusion.mjs" \\',
+            source)
+        self.assertTrue((REPO_ROOT / "eng" / "evaluation-tools" / "probe-fusion.mjs").is_file())
+
+    def test_fusion_remaining_excludes_priority_plugins(self):
+        for plugin in ("dotnet", "dotnet-msbuild", "dotnet-test", "demo"):
+            self.create_plugin_fixture(plugin=plugin)
+        result = self.run_script(
+            "& .\\eng\\evaluation\\find-targets.ps1",
+            EVAL_EVENT_NAME="workflow_dispatch", GATE_PR_NUMBER="",
+            INPUT_PLUGIN="", MATRIX_PROFILE_INPUT="fusion-remaining")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual({entry["plugin"] for entry in self.entries()}, {"demo"})
+        self.assertTrue(all(entry["model"] == "auto" for entry in self.entries()))
+        lines = self.output.read_text(encoding="utf-8").splitlines()
+        plugins = json.loads(next(line.removeprefix("plugins=") for line in lines
+                                  if line.startswith("plugins=")))
+        self.assertEqual(plugins, ["demo"])
+
+    def test_fusion_remaining_rejects_an_ambiguous_plugin_selection(self):
+        self.create_plugin_fixture()
+        result = self.run_script(
+            "& .\\eng\\evaluation\\find-targets.ps1",
+            EVAL_EVENT_NAME="workflow_dispatch", GATE_PR_NUMBER="",
+            INPUT_PLUGIN="demo", MATRIX_PROFILE_INPUT="fusion-remaining")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("requires an empty plugin input", result.stdout + result.stderr)
+
+    def test_fusion_profile_cannot_change_scheduled_models(self):
+        self.create_plugin_fixture()
+        result = self.run_script(
+            "& .\\eng\\evaluation\\find-targets.ps1",
+            EVAL_EVENT_NAME="schedule", EVAL_SCHEDULE="0 7 * * 4",
+            GATE_PR_NUMBER="", INPUT_PLUGIN="", MATRIX_PROFILE_INPUT="fusion")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            {entry["model"] for entry in self.entries()},
+            {"gpt-6.1-sol", "gpt-6.1-terra"})
+
+    def test_manual_default_profile_excludes_fusion(self):
+        self.create_plugin_fixture()
+        result = self.run_script(
+            "& .\\eng\\evaluation\\find-targets.ps1",
+            EVAL_EVENT_NAME="workflow_dispatch", GATE_PR_NUMBER="", INPUT_PLUGIN="demo")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            {entry["model"] for entry in self.entries()},
+            {"claude-sonnet-5.5", "gpt-6-luna"})
+
+    def test_scheduled_default_profile_adds_fusion_to_skills_only_with_haiku_judge(self):
+        self.create_plugin_fixture()
+        self.create_agent_fixture(
+            manifest_content='{"name":"demo","version":"1.0.0","skills":["./skills/"],"agents":["./agents/router.agent.md"]}')
+        result = self.run_script(
+            "& .\\eng\\evaluation\\find-targets.ps1",
+            EVAL_EVENT_NAME="schedule", EVAL_SCHEDULE="0 7 * * 1,3,5",
+            GATE_PR_NUMBER="", INPUT_PLUGIN="")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        pairs = {(entry["target_kind"], entry["model"], entry["judge"]) for entry in self.entries()}
+        self.assertEqual(pairs, {
+            ("skill", "claude-sonnet-5.5", "gpt-6.1-terra"),
+            ("skill", "gpt-6-luna", "claude-haiku-4.5"),
+            ("skill", "auto", "claude-haiku-4.5"),
+            ("agent", "claude-sonnet-5.5", "gpt-6.1-terra"),
+            ("agent", "gpt-6-luna", "claude-haiku-4.5"),
+            ("workflow", "claude-sonnet-5.5", "gpt-6.1-terra"),
+            ("workflow", "gpt-6-luna", "claude-haiku-4.5"),
+        })
+        self.assertIn("Fusion (auto) supports the Vally skill lane only", result.stdout)
+
     def test_pr_package_resource_change_selects_only_its_package_and_cleans_worktree(self):
         def git(*args):
             result = subprocess.run(["git", *args], cwd=self.root, text=True, capture_output=True, timeout=30)

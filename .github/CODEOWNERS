@@ -97,6 +97,10 @@
 /plugins/dotnet-blazor/ @dotnet/aspnet
 /tests/dotnet-blazor/ @dotnet/aspnet
 
+# Syncfusion Blazor Toolkit install skill
+/plugins/dotnet-blazor/skills/syncfusion-blazor-toolkit-install/ @dotnet/aspnetcore-syncfusion-vendors @dotnet/aspnet
+/tests/dotnet-blazor/syncfusion-blazor-toolkit-install/ @dotnet/aspnetcore-syncfusion-vendors @dotnet/aspnet
+
 # dotnet-winforms (Windows Forms development)
 /plugins/dotnet-winforms/ @KlausLoeffelmann @AbhitejJohn
 /tests/dotnet-winforms/ @KlausLoeffelmann @AbhitejJohn
@@ -115,17 +119,6 @@
 # dotnet-test-migration (test framework/platform migration)
 /plugins/dotnet-test-migration/ @dotnet/dotnet-testing
 /tests/dotnet-test-migration/ @dotnet/dotnet-testing
-
-# dotnet-experimental (skills under active evaluation)
-/plugins/dotnet-experimental/plugin.json @JanKrivanek @ViktorHofer @Evangelink @AbhitejJohn
-
-# dotnet-experimental-tests (everything experimental test related)
-
-/plugins/dotnet-experimental/skills/exp-test-maintainability/ @dotnet/dotnet-testing
-/tests/dotnet-experimental/exp-test-maintainability/ @dotnet/dotnet-testing
-
-/plugins/dotnet-experimental/skills/exp-mock-usage-analysis/ @dotnet/dotnet-testing
-/tests/dotnet-experimental/exp-mock-usage-analysis/ @dotnet/dotnet-testing
 
 # dotnet-maui
 /plugins/dotnet-maui/ @Redth @jfversluis @dotnet/skills-maui-reviewers

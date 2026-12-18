@@ -461,9 +461,6 @@ if ("$env:GATE_PR_NUMBER" -ne "") {
   # Schedule covers everything; workflow_dispatch can optionally
   # narrow to a single plugin via the `plugin` input for ad-hoc
   # smoke tests without committing to main.
-  # Exclude experimental plugins from scheduled runs — they are
-  # evaluated only on-demand via /evaluate on PRs.
-  $excludeFromSchedule = @('dotnet-experimental')
   $dispatchPlugin = "$env:INPUT_PLUGIN"
   if ("$env:EVAL_EVENT_NAME" -eq "workflow_dispatch" -and $dispatchPlugin) {
     # Restrict to a simple directory-name shape before any path
@@ -482,8 +479,7 @@ if ("$env:GATE_PR_NUMBER" -ne "") {
     $plugins = @(Get-ChildItem -Path "plugins" -Directory |
       Where-Object {
         (Test-Path (Join-Path $_.FullName "plugin.json")) -and
-        (Test-Path (Join-Path "tests" $_.Name)) -and
-        ($_.Name -notin $excludeFromSchedule)
+        (Test-Path (Join-Path "tests" $_.Name))
       } |
       Select-Object -ExpandProperty Name)
   }
@@ -508,7 +504,7 @@ $plugins = @($entries | ForEach-Object { $_.plugin } | Sort-Object -Unique)
 # the selected executor models, attaching a cross-family primary judge
 # (judge is never the same MODEL as the executor, and cross-family
 # where possible). Every trigger resolves to a
-# cross-family profile: the two DEFAULT models are the floor (every PR
+# cross-family profile: the DEFAULT models are the floor (every PR
 # gate and every scheduled day a heavier tier does not occupy), and
 # heavier profiles are opt-in via a workflow_dispatch matrix_profile,
 # a /evaluate flag on a PR, or a scheduled cadence day.
@@ -522,18 +518,18 @@ $evalBody = @("$env:EVAL_COMMENT_BODY", "$env:EVAL_REVIEW_BODY") |
 if ($evt -eq 'workflow_dispatch') {
   # Manual dispatch: an explicit profile wins; anything else (empty
   # input, a PR-gate auto-dispatch, or a whole-repo sweep) falls through
-  # to the two DEFAULT cross-family models set above.
+  # to the DEFAULT cross-family models set above.
   $mp = "$env:MATRIX_PROFILE_INPUT"
-  if ($mp -and $mp -in @('default','mid','sol','full','newer','haiku-judge-trial')) {
+  if ($mp -and $mp -in @('default','mid','sol','focus','full','newer','fusion','fusion-remaining','haiku-judge-trial')) {
     $matrixProfile = $mp
   }
 } elseif ($evalBody) {
   # PR gate: the DEFAULT models run on every authorized /evaluate. Flags
-  # opt into heavier coverage: --mid (cheap models), --sol (gpt-6.1-sol),
-  # --newer (frontier), --full (the expensive super-set). --full is
-  # intentionally under-advertised; warn when it is used so it stays rare.
+  # opt into heavier coverage: --mid (cheap models), --sol (Sol alone),
+  # --focus (Sol and Terra), --newer (frontier), or --full (the expensive
+  # super-set). Warn when --full is used so it stays rare.
   # Anchor each flag on token boundaries ((?:^|\s) before, (?=\s|$)
-  # after) so a malformed near-miss like --fuller, --solar, or
+  # after) so a malformed near-miss like --fuller, --focused, or
   # --midnight does NOT silently select an expensive profile — it falls
   # through to the default. \s boundaries also match newlines, so a flag
   # anywhere in a multi-line review body is still recognized.
@@ -542,13 +538,14 @@ if ($evt -eq 'workflow_dispatch') {
     Write-Host "::warning::/evaluate --full requested: runs defaults + haiku + mai + gpt-5.3-codex. This is expensive — exercise sparingly."
   }
   elseif ($evalBody -match '(?:^|\s)--newer(?=\s|$)') { $matrixProfile = 'newer' }
+  elseif ($evalBody -match '(?:^|\s)--focus(?=\s|$)') { $matrixProfile = 'focus' }
   elseif ($evalBody -match '(?:^|\s)--sol(?=\s|$)') { $matrixProfile = 'sol' }
   elseif ($evalBody -match '(?:^|\s)--mid(?=\s|$)') { $matrixProfile = 'mid' }
   else { $matrixProfile = 'default' }
 } elseif ($evt -in @('pull_request','pull_request_target')) {
   # Same-repo / fork PR events. The heavy evaluation only runs once a
   # maintainer authorizes it through the gate, but when it does the PR
-  # gate defaults to the two DEFAULT models (cross-family).
+  # gate defaults to the DEFAULT models (cross-family).
   $matrixProfile = 'default'
 } elseif ($evt -eq 'schedule') {
   # Deterministic weekly cadence, keyed off the exact cron string that
@@ -559,26 +556,41 @@ if ($evt -eq 'workflow_dispatch') {
   #
   #   Mon/Wed/Fri -> default  (the 2 default models; the daily floor)
   #   Tue/Sat     -> mid      (cheap models, lower-cadence signal)
-  #   Thu         -> sol      (gpt-6.1-sol alone; no defaults that day)
+  #   Thu         -> focus    (gpt-6.1-sol and gpt-6.1-terra)
   #   Sun         -> newer    (frontier models alone; no defaults)
   #
-  # Heavy tiers (sol, newer) deliberately REPLACE the defaults on their
+  # Heavy tiers (focus, newer) deliberately REPLACE the defaults on their
   # day rather than co-run them, to cap spend on the expensive models.
   $sched = "$env:EVAL_SCHEDULE"
   switch ($sched) {
     '0 7 * * 1,3,5' { $matrixProfile = 'default' }
     '0 7 * * 2,6'   { $matrixProfile = 'mid' }
-    '0 7 * * 4'     { $matrixProfile = 'sol' }
+    '0 7 * * 4'     { $matrixProfile = 'focus' }
     '0 7 * * 0'     { $matrixProfile = 'newer' }
     default         { $matrixProfile = 'default' }
   }
 }
 
-if ($matrixProfile -in @('default','mid','sol','full','newer')) {
-  # §10.2 model tiers. Cost-optimized cadence: the two DEFAULT models
+if ($matrixProfile -in @('fusion', 'fusion-remaining')) {
+  if ($matrixProfile -eq 'fusion-remaining') {
+    if ("$env:INPUT_PLUGIN") { throw "fusion-remaining requires an empty plugin input" }
+    $entries = @($entries | Where-Object { $_.plugin -notin @('dotnet', 'dotnet-msbuild', 'dotnet-test') })
+    Write-Host "Fusion remaining scope excludes dotnet, dotnet-msbuild, and dotnet-test"
+  }
+  $matrixProfile = 'fusion'
+  $unsupported = @($entries | Where-Object { $_.target_kind -ne 'skill' })
+  if ($unsupported.Count -gt 0) {
+    Write-Host "::warning::Fusion supports the Vally skill lane only; excluding $($unsupported.Count) native agent/workflow entries: $($unsupported.name -join ', ')"
+  }
+  $entries = @($entries | Where-Object { $_.target_kind -eq 'skill' })
+  $plugins = @($entries | ForEach-Object { $_.plugin } | Sort-Object -Unique)
+}
+
+if ($matrixProfile -in @('default','mid','sol','focus','full','newer','fusion')) {
+  # §10.2 model tiers. Cost-optimized cadence: the DEFAULT models
   # ({claude-sonnet-5.5, gpt-6-luna}) carry every PR and every scheduled day that
   # no heavier tier occupies. The cheap MID models run at a lower cadence
-  # for periodic signal. The SOL and frontier NEWER tiers run
+  # for periodic signal. The FOCUS and frontier NEWER tiers run
   # once a week and DO NOT co-run the defaults (they replace them that
   # day). FULL is the opt-in PR super-set (defaults + mid); it is
   # expensive and deliberately under-advertised — use sparingly.
@@ -586,27 +598,46 @@ if ($matrixProfile -in @('default','mid','sol','full','newer')) {
     'default' = @('claude-sonnet-5.5', 'gpt-6-luna')
     'mid'     = @('claude-haiku-4.5', 'mai-code-2-flash', 'gpt-5.3-codex')
     'sol'     = @('gpt-6.1-sol')
+    'focus'   = @('gpt-6.1-sol', 'gpt-6.1-terra')
     'full'    = @('claude-sonnet-5.5', 'gpt-6-luna', 'claude-haiku-4.5', 'mai-code-2-flash', 'gpt-5.3-codex')
     'newer'   = @('gpt-6-astra', 'claude-opus-5.5')
+    'fusion'  = @('auto')
   }
   # §10.5 judge routing. Primary = cross-family (never the same model, and
   # a different family in every case here).
   #   - Non-GPT executor legs (Claude/MAI) are judged by gpt-6.1-terra.
   #   - GPT executor legs are judged by claude-haiku-4.5.
+  #   - auto (Fusion High) routes to GPT and Claude models, including
+  #     gpt-6.1-terra but not claude-haiku-4.5, so Haiku judges it.
   $judgeRoutes = @{
+    'auto'                    = @{ judge = 'claude-haiku-4.5' }
     'gpt-6-luna'              = @{ judge = 'claude-haiku-4.5' }
     'claude-haiku-4.5'        = @{ judge = 'gpt-6.1-terra' }
     'mai-code-2-flash'        = @{ judge = 'gpt-6.1-terra' }
     'gpt-5.3-codex'           = @{ judge = 'claude-haiku-4.5' }
     'gpt-6.1-sol'             = @{ judge = 'claude-haiku-4.5' }
+    'gpt-6.1-terra'           = @{ judge = 'claude-haiku-4.5' }
     'gpt-6-astra'             = @{ judge = 'claude-haiku-4.5' }
     'claude-sonnet-5.5'       = @{ judge = 'gpt-6.1-terra' }
     'claude-opus-5.5'         = @{ judge = 'gpt-6.1-terra' }
+    'gemini-4-neon'           = @{ judge = 'gpt-6.1-terra' }
   }
   $models = $profileModels[$matrixProfile]
+  # The scheduled model changes leave existing explicit PR and manual profiles intact.
+  if ($evt -eq 'schedule' -and $matrixProfile -eq 'default') {
+    $models = @($models) + @('auto')
+  } elseif ($evt -eq 'schedule' -and $matrixProfile -eq 'newer') {
+    $models = @('claude-opus-5.5', 'gemini-4-neon')
+  }
   $expanded = @()
+  $skippedFusion = @()
   foreach ($e in $entries) {
     foreach ($m in $models) {
+      # Fusion runs only through the Vally skill lane (SDK autoTier routing).
+      if ($m -eq 'auto' -and $e.target_kind -and $e.target_kind -ne 'skill') {
+        $skippedFusion += $e.name
+        continue
+      }
       $route = $judgeRoutes[$m]
       if (-not $route) { throw "No judge route defined for model '$m'" }
       $entry = @{
@@ -627,6 +658,9 @@ if ($matrixProfile -in @('default','mid','sol','full','newer')) {
     }
   }
   $entries = $expanded
+  if ($skippedFusion.Count -gt 0) {
+    Write-Host "Fusion (auto) supports the Vally skill lane only; skipped it for $($skippedFusion.Count) native agent/workflow entries: $($skippedFusion -join ', ')"
+  }
   Write-Host "Cross-family profile '$matrixProfile': expanded to $($entries.Count) entries across $($models.Count) model(s)"
 }
 
