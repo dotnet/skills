@@ -214,9 +214,15 @@ jobs:
           }
           # Keep deleted paths in change classification so deletions from
           # surviving targets still require evaluation.
-          $infraCandidateFiles = @(git diff --no-renames --name-only --diff-filter=ACMRD $mergeBase $head)
-          if ($LASTEXITCODE -ne 0) {
-            throw "Could not enumerate infrastructure changes for '$mergeBase..$head'."
+          $diffFile = [System.IO.Path]::GetTempFileName()
+          try {
+            git diff --no-renames --name-only -z --diff-filter=ACMRD "--output=$diffFile" $mergeBase $head
+            if ($LASTEXITCODE -ne 0) {
+              throw "Could not enumerate infrastructure changes for '$mergeBase..$head'."
+            }
+            $infraCandidateFiles = [System.IO.File]::ReadAllText($diffFile).Split([char]0, [StringSplitOptions]::RemoveEmptyEntries)
+          } finally {
+            [System.IO.File]::Delete($diffFile)
           }
           $changedManifestPlugins = @($infraCandidateFiles |
             ForEach-Object {
@@ -239,7 +245,7 @@ jobs:
           }
 
           $hasSkillChanges = $infraCandidateFiles |
-            Where-Object { $_ -match '^(?:plugins/[^/]+/skills/[^/]+/|plugins/[^/]+/(?:[^/]+/)*[^/]+\.agent\.md$|tests/[^/]+/[^/]+/|tests/agentic-workflows/|agentic-workflows/|\.github/graders/)' } |
+            Where-Object { $_ -match '^(?:plugins/[^/]+/skills/[^/]+/|plugins/[^/]+/(?:[^/]+/)*[^/]+\.agent\.md$|tests/[^/]+/[^/]+/|tests/[^/]+/isolated-dependencies\.json$|tests/agentic-workflows/|agentic-workflows/|\.github/graders/)' } |
             Select-Object -First 1
           if ($changedManifestPlugins.Count -gt 0) {
             $hasSkillChanges = $true
@@ -321,9 +327,15 @@ jobs:
           }
           # Keep deleted paths in change classification so deletions from
           # surviving targets still require evaluation.
-          $infraCandidateFiles = @(git diff --no-renames --name-only --diff-filter=ACMRD $mergeBase $head)
-          if ($LASTEXITCODE -ne 0) {
-            throw "Could not enumerate infrastructure changes for '$mergeBase..$head'."
+          $diffFile = [System.IO.Path]::GetTempFileName()
+          try {
+            git diff --no-renames --name-only -z --diff-filter=ACMRD "--output=$diffFile" $mergeBase $head
+            if ($LASTEXITCODE -ne 0) {
+              throw "Could not enumerate infrastructure changes for '$mergeBase..$head'."
+            }
+            $infraCandidateFiles = [System.IO.File]::ReadAllText($diffFile).Split([char]0, [StringSplitOptions]::RemoveEmptyEntries)
+          } finally {
+            [System.IO.File]::Delete($diffFile)
           }
           $changedManifestPlugins = @($infraCandidateFiles |
             ForEach-Object {
@@ -346,7 +358,7 @@ jobs:
           }
 
           $hasSkillChanges = $infraCandidateFiles |
-            Where-Object { $_ -match '^(?:plugins/[^/]+/skills/[^/]+/|plugins/[^/]+/(?:[^/]+/)*[^/]+\.agent\.md$|tests/[^/]+/[^/]+/|tests/agentic-workflows/|agentic-workflows/|\.github/graders/)' } |
+            Where-Object { $_ -match '^(?:plugins/[^/]+/skills/[^/]+/|plugins/[^/]+/(?:[^/]+/)*[^/]+\.agent\.md$|tests/[^/]+/[^/]+/|tests/[^/]+/isolated-dependencies\.json$|tests/agentic-workflows/|agentic-workflows/|\.github/graders/)' } |
             Select-Object -First 1
           if ($changedManifestPlugins.Count -gt 0) {
             $hasSkillChanges = $true

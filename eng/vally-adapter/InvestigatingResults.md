@@ -23,6 +23,16 @@ package-manifest/eval source links.
 
 Every target runs in up to three variants — **baseline** (no target), **isolated** (only the target plus declared dependencies), and **plugin** (the production plugin surface). Skill evals run through Vally (`@microsoft/vally-cli`). Agent evals run through `skill-validator evaluate`, which registers `CustomAgents` directly and retains target activation, nested delegation, invoked skills, tool calls, completion, tokens, and wall time. Both adapters write one `results.json` per expected target, including an explicit invalid result when required evidence is missing.
 
+For missing sibling reference files in an isolated skill trial, check
+`tests/<plugin>/isolated-dependencies.json` and the generated skilled setup
+commands. The baseline must not contain those bundles. A stimulus with
+`.vally-no-isolated-dependencies` deliberately tests the isolated fallback;
+the plugin arm still includes the production bundle. The static experiment does
+not stage bundles. CI stops before trials if generation fails for a selected
+bundle consumer. The static fallback warning applies only to legs that do not
+need bundles. See [file-only dependency staging](./README.md#file-only-dependencies-in-isolated-skill-trials)
+for supported layouts and trusted-main CI limits.
+
 For PRs, **Delta vs main** is a separate `evaluation-status` gate for skill
 results. It subtracts the newest eligible dashboard `SkillValue` net win
 from the PR `netWin` for the same skill, executor, and judge. A drop of

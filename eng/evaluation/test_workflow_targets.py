@@ -54,6 +54,8 @@ class WorkflowTargetsTests(unittest.TestCase):
                              if step.get("id") == "build")
         self.matrix_validation = next(step["run"] for step in workflow["jobs"]["vally-evaluate"]["steps"]
                                       if step.get("name") == "Validate matrix entry")
+        self.vally_run = next(step["run"] for step in workflow["jobs"]["vally-evaluate"]["steps"]
+                              if step.get("name") == "Run vally evaluations")
         self.output = self.root / "output.txt"
 
     def run_script(self, script, **environment):
@@ -462,6 +464,172 @@ class WorkflowTargetsTests(unittest.TestCase):
                         self.output.read_text(encoding="utf-8"),
                     )
                 base = head
+
+    def test_pr_isolated_dependency_changes_select_consumers_and_status_gates(self):
+        workflow = yaml.safe_load(
+            (REPO_ROOT / ".github" / "workflows" / "evaluation.yml").read_text(
+                encoding="utf-8"
+            )
+        )
+        status_scripts = [
+            next(
+                step["run"]
+                for step in workflow["jobs"][job]["steps"]
+                if step.get("id") == "discover"
+            )
+            for job in ("pr-status", "fork-pr-status")
+        ]
+        self.create_plugin_fixture(skill_name="first")
+        for skill in ("second", "unrelated", "bundle"):
+            path = self.root / "plugins" / "demo" / "skills" / skill / "SKILL.md"
+            path.parent.mkdir(parents=True)
+            path.write_text(f"---\nname: {skill}\ndescription: Sample.\n---\n", encoding="utf-8")
+            if skill != "bundle":
+                spec = self.root / "tests" / "demo" / skill / "eval.yaml"
+                spec.parent.mkdir(parents=True)
+                spec.write_text(f"name: {skill}\nstimuli: []\n", encoding="utf-8")
+        manifest = self.root / "tests" / "demo" / "isolated-dependencies.json"
+        manifest.write_text('{"first": ["bundle"], "second": ["bundle"]}\n', encoding="utf-8")
+        self.git("init", "--quiet")
+        base = self.commit_fixture("Fixture base")
+
+        def selected(base, head):
+            result = self.run_script(
+                "& .\\eng\\evaluation\\find-targets.ps1",
+                GATE_PR_NUMBER="1",
+                GATE_BASE_SHA=base,
+                GATE_HEAD_SHA=head,
+                EVAL_EVENT_NAME="workflow_dispatch",
+                INPUT_PLUGIN="",
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertNotIn("is_infra=true", self.output.read_text(encoding="utf-8"))
+            return {
+                path
+                for entry in self.entries()
+                if entry["target_kind"] == "skill"
+                for path in entry["skills_path"].split()
+            }
+
+        def verify_status(base, head):
+            for status_script in status_scripts:
+                script = (
+                    status_script.replace("${{ github.event.pull_request.base.sha }}", base)
+                    .replace("${{ github.event.pull_request.head.sha }}", head)
+                    .replace('"FETCH_HEAD"', f'"{head}"')
+                )
+                result = self.run_script(script)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("needs_eval=true", self.output.read_text(encoding="utf-8"))
+
+        both = {"plugins/demo/skills/first", "plugins/demo/skills/second"}
+        bundle_file = self.root / "plugins" / "demo" / "skills" / "bundle" / "caf\u00e9.md"
+        bundle_file.write_text("Bundle guidance\n", encoding="utf-8")
+        head = self.commit_fixture("Add a non-ASCII bundle file")
+        self.assertEqual(selected(base, head), both)
+        verify_status(base, head)
+        base = head
+        cases = (
+            ("Remove a mapping", lambda: manifest.write_text('{"first": ["bundle"]}\n', encoding="utf-8")),
+            ("Add a mapping", lambda: manifest.write_text(
+                '{"first": ["bundle"], "second": ["bundle"]}\n', encoding="utf-8")),
+            ("Edit the bundle", lambda: (
+                self.root / "plugins" / "demo" / "skills" / "bundle" / "extra.md"
+            ).write_text("Changed.\n", encoding="utf-8")),
+            ("Delete the manifest", manifest.unlink),
+        )
+        for message, change in cases:
+            with self.subTest(change=message):
+                change()
+                head = self.commit_fixture(message)
+                self.assertEqual(selected(base, head), both)
+                verify_status(base, head)
+                base = head
+
+        for value, error in (
+            ('{"first": ["bundle"]} // comment', "Invalid tests/demo/isolated-dependencies.json"),
+            ("{}", "expected a nonempty skill-to-dependency mapping"),
+            ('[{"first": ["bundle"]}]', "expected a nonempty skill-to-dependency mapping"),
+            ('{"typo": ["bundle"]}', "unknown consumer skill eval"),
+            ('{"bundle": ["first"]}', "unknown consumer skill eval"),
+            ('{"first": "bundle"}', "expected distinct sibling dependencies"),
+            ('{"first": ["first"]}', "expected distinct sibling dependencies"),
+            ('{"first": ["missing"]}', "unknown dependency skill"),
+            ('{"first": ["../escape"]}', "invalid skill name"),
+            ('{"../escape": ["bundle"]}', "invalid skill name"),
+        ):
+            with self.subTest(manifest=value):
+                manifest.write_text(value + "\n", encoding="utf-8")
+                head = self.commit_fixture("Write an invalid manifest")
+                result = self.run_script(
+                    "& .\\eng\\evaluation\\find-targets.ps1",
+                    GATE_PR_NUMBER="1",
+                    GATE_BASE_SHA=base,
+                    GATE_HEAD_SHA=head,
+                    EVAL_EVENT_NAME="workflow_dispatch",
+                    INPUT_PLUGIN="",
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(error, normalized_output(result))
+                if self.output.exists():
+                    self.assertNotIn("entries=", self.output.read_text(encoding="utf-8"))
+
+        manifest.write_text('{"first": ["bundle"], "second": ["bundle"]}\n', encoding="utf-8")
+        base = self.commit_fixture("Restore a valid manifest")
+        (self.root / "tests" / "demo" / "first" / "eval.yaml").unlink()
+        head = self.commit_fixture("Delete a declared consumer eval without updating the manifest")
+        result = self.run_script(
+            "& .\\eng\\evaluation\\find-targets.ps1",
+            GATE_PR_NUMBER="1",
+            GATE_BASE_SHA=base,
+            GATE_HEAD_SHA=head,
+            EVAL_EVENT_NAME="workflow_dispatch",
+            INPUT_PLUGIN="",
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unknown consumer skill eval 'first'", normalized_output(result))
+
+    def test_isolated_dependency_generation_fallback_in_workflow(self):
+        if not shutil.which(BASH):
+            self.skipTest("Bash is required for runner generation")
+        selected = ["tests/demo/first/eval.yaml", "tests/demo/second/eval.yaml"]
+        (self.root / "evaluation-expected-evals.txt").write_text(
+            "\n".join(selected) + "\n", encoding="utf-8")
+        start = self.vally_run.index("mapfile -t SELECTED_EVALS")
+        stop = self.vally_run.index("# Record the runtime", start)
+        script = self.root / "generate.sh"
+        script.write_text(
+            "set -e\n"
+            "node() { printf '%s\\n' \"$@\" > generator-args; echo generated.yaml; return \"$GEN_STATUS\"; }\n"
+            + self.vally_run[start:stop]
+            + 'printf "%s\\n" "$EXPERIMENT_FILE" "${FILTER_ARGS[@]}"\n',
+            encoding="utf-8",
+        )
+        for model, status, experiment in (
+            ("fixture", 0, "generated.yaml"),
+            ("fixture", 1, None),
+            ("fixture", 2, "dotnet-skills.experiment.yaml"),
+            ("auto", 0, "generated.yaml"),
+            ("auto", 2, None),
+        ):
+            with self.subTest(model=model, generator_status=status):
+                result = subprocess.run(
+                    [BASH, script.name], cwd=self.root, text=True, capture_output=True, timeout=30,
+                    env=dict(os.environ, RUNNER_TEMP=".", GITHUB_WORKSPACE=".", RESULTS_DIR="results",
+                             PLUGIN="demo", MODEL=model, JUDGE_MODEL="fixture", ENTRY_MODEL="",
+                             GEN_STATUS=str(status)),
+                )
+                args = (self.root / "generator-args").read_text(encoding="utf-8").splitlines()
+                self.assertEqual([args[i + 1] for i, arg in enumerate(args) if arg == "--eval-path"], selected)
+                self.assertEqual([args[i + 1] for i, arg in enumerate(args) if arg == "--auto-tier"],
+                                 ["hydrafusion"] if model == "auto" else [])
+                if experiment is None:
+                    self.assertEqual(result.returncode, 1, normalized_output(result))
+                    self.assertIn("static fallback is unsafe", result.stdout)
+                else:
+                    self.assertEqual(result.returncode, 0, normalized_output(result))
+                    self.assertEqual(result.stdout.splitlines()[-5:],
+                                     [experiment, "--eval-filter", selected[0], "--eval-filter", selected[1]])
 
     def test_pr_shared_workflow_inputs_select_all_packages(self):
         self.git("init", "--quiet")

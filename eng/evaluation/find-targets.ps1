@@ -105,6 +105,92 @@ function Get-PluginShardEntries {
   })
 }
 
+# tests/<plugin>/isolated-dependencies.json changes what the isolated (skilled)
+# arm stages for each consumer skill, so a manifest edit, or an edit to a
+# declared dependency bundle, affects those consumers. Read both sides of the
+# diff so removed mappings still select their consumer. Returns plugin/skill
+# pairs. Invalid manifests fail closed rather than silently selecting nothing.
+function Get-IsolatedDependencyConsumers {
+  param(
+    [string[]]$ChangedFiles,
+    [string]$BaseCommit,
+    [string]$HeadCommit
+  )
+  $namePattern = '^[A-Za-z0-9][A-Za-z0-9._-]*\z'
+  $changedManifestPlugins = @($ChangedFiles | ForEach-Object {
+    if ($_ -match '^tests/([^/]+)/isolated-dependencies\.json$') { $Matches[1] }
+  })
+  $changedEvalPlugins = @($ChangedFiles | ForEach-Object {
+    if ($_ -cmatch '^tests/([^/]+)/(?!agent\.)[^/]+/eval\.yaml$') { $Matches[1] }
+  })
+  $changedSkillsByPlugin = @{}
+  foreach ($file in $ChangedFiles) {
+    if ($file -match '^plugins/([^/]+)/skills/([^/]+)/') {
+      if (-not $changedSkillsByPlugin.ContainsKey($Matches[1])) {
+        $changedSkillsByPlugin[$Matches[1]] = @()
+      }
+      $changedSkillsByPlugin[$Matches[1]] += $Matches[2]
+    }
+  }
+  $plugins = @($changedManifestPlugins + $changedEvalPlugins + @($changedSkillsByPlugin.Keys) | Sort-Object -Unique)
+  $pairs = @()
+  foreach ($plugin in $plugins) {
+    $manifestPath = "tests/$plugin/isolated-dependencies.json"
+    foreach ($commit in @($BaseCommit, $HeadCommit)) {
+      git cat-file -e "${commit}:$manifestPath" 2>$null
+      if ($LASTEXITCODE -ne 0) { continue }
+      $raw = (git show "${commit}:$manifestPath") -join "`n"
+      if ($LASTEXITCODE -ne 0) {
+        throw "Could not read $manifestPath at $commit."
+      }
+      try {
+        [System.Text.Json.JsonDocument]::Parse([string]$raw).Dispose()
+        $manifest = $raw | ConvertFrom-Json -AsHashtable -NoEnumerate -ErrorAction Stop
+      } catch {
+        throw "Invalid $manifestPath at ${commit}: $($_.Exception.Message)"
+      }
+      if ($manifest -isnot [System.Collections.IDictionary] -or $manifest.Count -eq 0) {
+        throw "Invalid $manifestPath at ${commit}: expected a nonempty skill-to-dependency mapping."
+      }
+      foreach ($consumer in $manifest.Keys) {
+        $dependencies = @($manifest[$consumer])
+        $names = @($consumer) + $dependencies
+        foreach ($name in $names) {
+          if ($name -isnot [string] -or $name -notmatch $namePattern -or $name.Contains('..')) {
+            throw "Invalid $manifestPath at ${commit}: invalid skill name '$name'."
+          }
+        }
+        if ($consumer.StartsWith('agent.', [StringComparison]::Ordinal)) {
+          throw "Invalid $manifestPath at ${commit}: unknown consumer skill eval '$consumer'."
+        }
+        foreach ($path in @("plugins/$plugin/skills/$consumer/SKILL.md", "tests/$plugin/$consumer/eval.yaml")) {
+          git cat-file -e "${commit}:$path" 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            throw "Invalid $manifestPath at ${commit}: unknown consumer skill eval '$consumer' (missing $path)."
+          }
+        }
+        if ($manifest[$consumer] -isnot [array] -or $dependencies.Count -eq 0 -or
+            $consumer -cin $dependencies -or
+            $dependencies.Count -ne @($dependencies | Sort-Object -CaseSensitive -Unique).Count) {
+          throw "Invalid $manifestPath at ${commit}: expected distinct sibling dependencies for '$consumer'."
+        }
+        foreach ($dependency in $dependencies) {
+          git cat-file -e "${commit}:plugins/$plugin/skills/$dependency/SKILL.md" 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            throw "Invalid $manifestPath at ${commit}: unknown dependency skill '$dependency' for '$consumer'."
+          }
+        }
+        $dependencyChanged = $changedSkillsByPlugin.ContainsKey($plugin) -and
+          @($dependencies | Where-Object { $_ -in $changedSkillsByPlugin[$plugin] }).Count -gt 0
+        if (($plugin -in $changedManifestPlugins) -or $dependencyChanged) {
+          $pairs += "$plugin/$consumer"
+        }
+      }
+    }
+  }
+  return @($pairs | Sort-Object -Unique)
+}
+
 function Resolve-AgentEvalPath {
   param(
     [string]$plugin,
@@ -228,9 +314,15 @@ if ("$env:GATE_PR_NUMBER" -ne "") {
   if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace("$mergeBase")) {
     throw "Could not determine a merge base for '$base' and '$head'."
   }
-  $changedFiles = @(git diff --no-renames --name-only --diff-filter=ACMRD $mergeBase $head)
-  if ($LASTEXITCODE -ne 0) {
-    throw "Could not enumerate changed files for '$mergeBase..$head'."
+  $diffFile = [System.IO.Path]::GetTempFileName()
+  try {
+    git diff --no-renames --name-only -z --diff-filter=ACMRD "--output=$diffFile" $mergeBase $head
+    if ($LASTEXITCODE -ne 0) {
+      throw "Could not enumerate changed files for '$mergeBase..$head'."
+    }
+    $changedFiles = [System.IO.File]::ReadAllText($diffFile).Split([char]0, [StringSplitOptions]::RemoveEmptyEntries)
+  } finally {
+    [System.IO.File]::Delete($diffFile)
   }
   $manifestChanges = @(Get-PluginManifestChanges `
     -ChangedFiles $changedFiles -BaseCommit $mergeBase -HeadCommit $head)
@@ -273,7 +365,7 @@ if ("$env:GATE_PR_NUMBER" -ne "") {
 
   # Also check for skill, agent, and test changes so we don't lose them.
   $hasSkillChanges = $changedFiles |
-    Where-Object { $_ -match '^(?:plugins/[^/]+/skills/[^/]+/|plugins/[^/]+/(?:[^/]+/)*[^/]+\.agent\.md$|tests/[^/]+/[^/]+/|tests/agentic-workflows/|agentic-workflows/|\.github/graders/)' } |
+    Where-Object { $_ -match '^(?:plugins/[^/]+/skills/[^/]+/|plugins/[^/]+/(?:[^/]+/)*[^/]+\.agent\.md$|tests/[^/]+/[^/]+/|tests/[^/]+/isolated-dependencies\.json$|tests/agentic-workflows/|agentic-workflows/|\.github/graders/)' } |
     Select-Object -First 1
   if ($changedManifestPlugins.Count -gt 0) {
     $hasSkillChanges = $true
@@ -363,6 +455,12 @@ if ("$env:GATE_PR_NUMBER" -ne "") {
         }
       } |
       Sort-Object -Unique)
+    $isolatedConsumerPairs = @(Get-IsolatedDependencyConsumers `
+      -ChangedFiles $changedFiles -BaseCommit $mergeBase -HeadCommit $head)
+    if ($isolatedConsumerPairs.Count -gt 0) {
+      Write-Host "Isolated dependency changes select consumers: $($isolatedConsumerPairs -join ', ')."
+      $changedPairs = @($changedPairs + $isolatedConsumerPairs | Sort-Object -Unique)
+    }
 
     $changedAgentSourcePlugins = @($changedFiles |
       ForEach-Object {

@@ -330,12 +330,15 @@ async function execute({ root, env, plugin, skill, workers, session }) {
     const manifest = join(groupDir, "expected-evals.json");
     writeFileSync(manifest, JSON.stringify(expected.map(item => item.path), null, 2));
     const generated = join(root, `_experiment.${name}.${randomUUID()}.yaml`);
+    const commandTable = `${generated}.commands.json`;
     session.files.add(generated);
+    session.files.add(commandTable);
     let failure = 0;
     try {
       await requireSuccess("Plugin experiment generation", process.execPath, [
         join(adapterDir, "gen-experiment.mjs"), "--plugin", name,
         "--base", base, "--content-root", root, "--out", generated,
+        ...expected.flatMap(item => ["--eval-path", item.path]),
       ], context);
       // Resolve the generated file with the production loader before launching
       // any trials, including validation of the injected plugin surface.
@@ -406,6 +409,8 @@ async function execute({ root, env, plugin, skill, workers, session }) {
       exitCode ||= failure;
       rmSync(generated, { force: true });
       session.files.delete(generated);
+      rmSync(commandTable, { force: true });
+      session.files.delete(commandTable);
     }
   }
   session.check();
