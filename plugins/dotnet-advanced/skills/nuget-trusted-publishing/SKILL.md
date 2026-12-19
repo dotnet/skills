@@ -11,7 +11,7 @@ license: MIT
 
 # NuGet Trusted Publishing Setup
 
-Set up [NuGet trusted publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing) on a GitHub Actions repo. Replaces long-lived API keys with OIDC-based short-lived tokens — no secrets to rotate or leak.
+Set up [NuGet trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing) on a GitHub Actions repo. Replaces long-lived API keys with OIDC-based short-lived tokens — no secrets to rotate or leak.
 
 ## Prerequisites
 
@@ -162,4 +162,4 @@ Create or modify the publish workflow. **The workflow must always be created or 
 
 - **Package type details**: [references/package-types.md](references/package-types.md) — detection logic, required properties, minimal .csproj examples
 - **Publish workflow template**: [references/publish-workflow.md](references/publish-workflow.md) — complete tag-triggered workflow ready to adapt
-- **Microsoft docs**: [NuGet Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing)
+- **Microsoft docs**: [NuGet Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing)

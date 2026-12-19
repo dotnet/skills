@@ -31,13 +31,13 @@
 1. Reproduce under a debugger with native and managed debugging enabled
 2. On .NET 8+, set `DOTNET_EnableDiagnostics=1` and use dotnet-dump or dotnet-trace for post-mortem analysis
 3. Verify struct layout: `Marshal.SizeOf<T>()` must equal the native `sizeof` for every struct crossing the boundary
-4. (.NET Framework only) Enable [Managed Debugging Assistants](https://learn.microsoft.com/en-us/dotnet/framework/debug-trace-profile/diagnosing-errors-with-managed-debugging-assistants) (MDAs) for `pInvokeStackImbalance` and `invalidOverlappedToPinvoke`
+4. (.NET Framework only) Enable [Managed Debugging Assistants](https://learn.microsoft.com/dotnet/framework/debug-trace-profile/diagnosing-errors-with-managed-debugging-assistants) (MDAs) for `pInvokeStackImbalance` and `invalidOverlappedToPinvoke`
 
 ## Resources
 
-- [P/Invoke](https://learn.microsoft.com/en-us/dotnet/standard/native-interop/pinvoke)
-- [LibraryImport source generation](https://learn.microsoft.com/en-us/dotnet/standard/native-interop/pinvoke-source-generation)
-- [Type marshalling](https://learn.microsoft.com/en-us/dotnet/standard/native-interop/type-marshalling)
-- [SafeHandle](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.interopservices.safehandle)
-- [NativeLibrary](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.interopservices.nativelibrary)
-- [Best practices](https://learn.microsoft.com/en-us/dotnet/standard/native-interop/best-practices)
+- [P/Invoke](https://learn.microsoft.com/dotnet/standard/native-interop/pinvoke)
+- [LibraryImport source generation](https://learn.microsoft.com/dotnet/standard/native-interop/pinvoke-source-generation)
+- [Type marshalling](https://learn.microsoft.com/dotnet/standard/native-interop/type-marshalling)
+- [SafeHandle](https://learn.microsoft.com/dotnet/api/system.runtime.interopservices.safehandle)
+- [NativeLibrary](https://learn.microsoft.com/dotnet/api/system.runtime.interopservices.nativelibrary)
+- [Best practices](https://learn.microsoft.com/dotnet/standard/native-interop/best-practices)

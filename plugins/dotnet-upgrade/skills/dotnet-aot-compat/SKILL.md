@@ -254,9 +254,9 @@ Do **not** add the external type to your `JsonSerializerContext` — it won't so
 
 ## References
 
-[Limitations](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/?tabs=windows%2Cnet8#limitations-of-native-aot-deployment)
-[Conceptual: Understanding trimming](https://learn.microsoft.com/en-us/dotnet/core/deploying/trimming/trimming-concepts)
-[How-to: trim compat](https://learn.microsoft.com/en-us/dotnet/core/deploying/trimming/fixing-warnings)
+[Limitations](https://learn.microsoft.com/dotnet/core/deploying/native-aot/?tabs=windows%2Cnet8#limitations-of-native-aot-deployment)
+[Conceptual: Understanding trimming](https://learn.microsoft.com/dotnet/core/deploying/trimming/trimming-concepts)
+[How-to: trim compat](https://learn.microsoft.com/dotnet/core/deploying/trimming/fixing-warnings)
 
 ## Checklist
 

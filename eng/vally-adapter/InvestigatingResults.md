@@ -123,6 +123,19 @@ evidence merely because its rejection events survived.
 
 > Note: the linter (`skill-validator check`) is a **separate** workflow (`skill-check.yml`) and is unrelated to these eval results.
 
+Unresolved executor errors in either the baseline or isolated-skilled source
+records invalidate a target with `stateReason.code: executor_trial_error`.
+Check `errors[]` for the executor phase, variant, stimulus, trial index, and
+original message. Vally can omit a stimulus when both arms fail before yielding
+trajectories, so zero comparison errors and zero unmatched trajectories alone
+do not establish validity. `erroredCount` still counts comparison-judge errors;
+plugin-only executor errors remain report-only.
+
+CI installs a user-level NuGet source mapping. A fixture that selects a local
+feed must also map its generated package to that source. Clearing
+`packageSources` does not clear inherited `packageSourceMapping` entries;
+an exact local-package pattern takes precedence over the inherited wildcard.
+
 ## Local runs
 
 `eng/run-skill-evals.sh` delegates to `eng/evaluation-tools/run-skill-evals.mjs`
@@ -160,9 +173,22 @@ When an evaluation has a non-pass or warning, the PR comment includes a ready-to
 ## Quick start
 
 The default PR evaluation profile uses `claude-sonnet-5.5` and `gpt-6-luna`.
-Sonnet is judged by `gpt-6.1-terra`; Luna is judged by `claude-haiku-4.5`.
-The `full` profile includes those defaults. Explicit profile selections still
+Scheduled default-profile runs (Monday, Wednesday, Friday) also add `auto`
+(Fusion High, executor `autoTier: hydrafusion`); PR evaluations and manual
+dispatches do not, unless a manual run selects the `fusion` profile.
+Sonnet is judged by `gpt-6.1-terra`; Luna and Fusion are judged by
+`claude-haiku-4.5`. Fusion routes some calls to `gpt-6.1-terra`, so Terra is not
+an independent Fusion judge. Fusion runs only skill evals; discovery skips it
+for native agent and workflow-package targets. Fusion artifact names end in
+`--auto`.
+The `full` profile includes the PR defaults. Explicit profile selections still
 apply, and scheduled runs use their configured profile.
+Thursday's `focus` profile runs `gpt-6.1-sol` and `gpt-6.1-terra`, both judged
+by `claude-haiku-4.5`. Select `focus` for manual runs or use `/evaluate --focus`
+on a PR. The `sol` profile and `/evaluate --sol` still run `gpt-6.1-sol` alone.
+Sunday's `newer` profile runs `claude-opus-5.5` and `gemini-4-neon`;
+`gpt-6.1-terra` judges both. Manual `newer` and `/evaluate --newer` still run
+`gpt-6-astra` and `claude-opus-5.5`.
 Read the model and judge fields in each result, rather than assuming that an
 older run used the current defaults. The separate health and issue-triage
 workflows default to `gpt-5.6-sol`; they do not choose the PR evaluation models.

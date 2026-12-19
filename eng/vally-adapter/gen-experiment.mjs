@@ -25,7 +25,7 @@
  */
 
 import { readFileSync, writeFileSync, readdirSync, existsSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { injectIsolatedSetup, readIsolatedDependencies } from "./isolated-dependencies.mjs";
 
@@ -39,6 +39,7 @@ const { values: opts } = parseArgs({
     "variant-name": { type: "string", default: "plugin" },
     model: { type: "string" },
     "judge-model": { type: "string" },
+    "auto-tier": { type: "string" },
     help: { type: "boolean", default: false },
   },
   strict: true,
@@ -60,6 +61,7 @@ Options:
   --variant-name <name>   Name for the injected variant (default: plugin).
   --model <id>            Override overrides.model in the copied base (executor model).
   --judge-model <id>      Override overrides.judge_model in the copied base (compare judge).
+  --auto-tier <id>        Set the Auto executor routing tier (requires --model auto).
   --help                  Show this help`);
   process.exit(opts.help ? 0 : 1);
 }
@@ -132,6 +134,14 @@ function overrideOverride(text, key, flag, value) {
 }
 const dependencies = readIsolatedDependencies(contentRoot, opts.plugin, skillDirs);
 const evalPaths = opts["eval-path"];
+if (evalPaths?.some(path => !skillDirs.some(skill =>
+  path === `tests/${opts.plugin}/${skill}/eval.yaml` && !skill.startsWith("agent.")))) {
+  throw new Error("--eval-path must be a canonical repo-relative path to a plugin skill eval.");
+}
+if (opts["auto-tier"] !== undefined
+    && (opts.model !== "auto" || opts["auto-tier"] !== "hydrafusion")) {
+  throw new Error("--auto-tier supports only hydrafusion with --model auto");
+}
 const requiresBundle = Object.keys(dependencies).some(skill =>
   !evalPaths || evalPaths.includes(`tests/${opts.plugin}/${skill}/eval.yaml`));
 try {
@@ -145,13 +155,21 @@ try {
   let base = baseText.endsWith("\n") ? baseText : baseText + "\n";
   base = overrideOverride(base, "model", "--model", opts.model);
   base = overrideOverride(base, "judge_model", "--judge-model", opts["judge-model"]);
-  const injected = await injectIsolatedSetup(base, contentRoot, opts.plugin, skillDirs, dependencies, evalPaths);
+  if (opts["auto-tier"] !== undefined) {
+    if (/^\s+executor:/m.test(base)) {
+      throw new Error("Base experiment already defines executor configuration");
+    }
+    const withTier = base.replace(/^overrides:\s*$/m,
+      "overrides:\n  executor:\n    name: copilot-sdk\n    config:\n      autoTier: hydrafusion");
+    if (withTier === base) {
+      throw new Error(`Base experiment ${opts.base} has no bare 'overrides:' line for the Fusion executor tier`);
+    }
+    base = withTier;
+  }
   const out = resolve(
     opts.out ?? `${resolve(opts.base).replace(/\.ya?ml$/i, "")}.${opts.plugin}.plugin.yaml`,
   );
-  if (injected !== base && dirname(out) !== contentRoot) {
-    throw new Error("Generated dependency experiments must be written at --content-root, beside tests/ and plugins/.");
-  }
+  const injected = await injectIsolatedSetup(base, contentRoot, opts.plugin, skillDirs, dependencies, evalPaths, out);
   writeFileSync(out, injected + variantBlock);
   console.error(
     `Appended '${opts["variant-name"]}' variant with ${skillDirs.length} skill(s) for plugin '${opts.plugin}'`,
@@ -161,5 +179,5 @@ try {
   console.error(error);
   // CI may use the static experiment only when we proved no selected eval
   // requires a bundle. Unclassified failures (including manifest errors) are fatal.
-  process.exitCode = requiresBundle ? 1 : 2;
+  process.exitCode = requiresBundle || opts.model === "auto" ? 1 : 2;
 }

@@ -2,6 +2,7 @@ import importlib.util
 import hashlib
 import io
 import json
+import re
 import sqlite3
 import tempfile
 import unittest
@@ -51,6 +52,24 @@ def raw_vally_log(content_sha, workflow_sha, artifact_name, artifact_id):
 
 
 class JudgeReplayTests(unittest.TestCase):
+    def test_staged_vally_launchers_include_every_local_import(self):
+        root = SCRIPT.parents[2]
+        launcher = (root / "eng/evaluation-tools/vally.mjs").read_text(encoding="utf-8")
+        local_imports = re.findall(r"^import\s+(?:[^'\"]+\s+from\s+)?['\"]\./([^'\"]+)['\"]",
+                                   launcher, re.MULTILINE)
+        self.assertIn("fusion-auth.mjs", local_imports)
+        replay_source = (root / ".github/workflows/evaluation-judge-replay.yml").read_text(
+            encoding="utf-8")
+        staged = re.search(r"cp eng/evaluation-tools/\{([^}]+)\}", replay_source)
+        self.assertIsNotNone(staged)
+        run_source = (root / ".github/workflows/evaluation-run.yml").read_text(encoding="utf-8")
+        for name in local_imports:
+            with self.subTest(module=name):
+                self.assertIn(name, staged.group(1).split(","))
+                self.assertIn(
+                    f'"$RUNNER_TEMP/trusted-validator-src/eng/evaluation-tools/{name}"',
+                    run_source)
+
     def test_dispatch_is_isolated_from_executor_and_dashboard_jobs(self):
         root = SCRIPT.parents[2]
         caller = yaml.safe_load((root / ".github/workflows/evaluation.yml").read_text(encoding="utf-8"))

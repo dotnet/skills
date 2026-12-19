@@ -1,4 +1,4 @@
-import { cpSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { cpSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -143,7 +143,7 @@ export function readIsolatedDependencies(contentRoot, plugin, skillDirs) {
   return dependencies;
 }
 
-export async function injectIsolatedSetup(text, contentRoot, plugin, skillDirs, dependencies, evalPaths) {
+export async function injectIsolatedSetup(text, contentRoot, plugin, skillDirs, dependencies, evalPaths, out) {
   const keys = Object.keys(dependencies);
   if (keys.length === 0) return text;
   const pathFor = skill => `tests/${plugin}/${skill}/eval.yaml`;
@@ -169,6 +169,9 @@ export async function injectIsolatedSetup(text, contentRoot, plugin, skillDirs, 
   const selectedDependencies = Object.fromEntries(selected.filter(skill => Object.hasOwn(dependencies, skill))
     .map(skill => [skill, dependencies[skill]]));
   if (Object.keys(selectedDependencies).length === 0) return text;
+  if (dirname(out) !== contentRoot) {
+    throw new Error("Generated dependency experiments must be written at --content-root, beside tests/ and plugins/.");
+  }
   for (const names of Object.values(selectedDependencies)) dependencySources(skillsDir, names);
 
   const vally = await import(pathToFileURL(require.resolve("@microsoft/vally")).href);
@@ -209,17 +212,32 @@ export async function injectIsolatedSetup(text, contentRoot, plugin, skillDirs, 
     }
   `);
   const maxCommands = Math.max(0, ...Object.values(commands).map(list => list.length));
-  const dispatch = Array.from({ length: maxCommands }, (_, index) => setupCommand(`
-    import { spawnSync } from 'node:child_process';
-    const commands = ${JSON.stringify(commands)};
-    const command = commands[process.argv[1]]?.[${index}];
-    if (command !== undefined) {
-      const result = spawnSync(command, { shell: true, stdio: 'inherit', windowsHide: true });
-      if (result.error) throw result.error;
-      if (result.signal) throw new Error('Root setup command terminated by ' + result.signal);
-      process.exitCode = result.status;
+  const commandTable = `${out}.commands.json`;
+  const dispatch = Array.from({ length: maxCommands }, (_, index) => {
+    const lookup = `
+      import { readFileSync } from 'node:fs';
+      const commands = JSON.parse(readFileSync(${JSON.stringify(commandTable)}, 'utf8'));
+      const skill = process.argv[1];
+      if (!Object.hasOwn(commands, skill)) throw new Error('Unknown isolated eval: ' + skill);
+      const command = commands[skill][${index}];
+    `;
+    if (process.platform !== "win32") {
+      // Replace the wrapper with the same shell invocation Vally uses for
+      // an unwrapped command, so the timeout targets the same process.
+      const read = setupCommand(`${lookup} process.stdout.write(command ?? '');`);
+      return `setup_command=$(${read}) && exec /bin/sh -c "$setup_command"`;
     }
-  `));
+    return setupCommand(`
+      import { spawnSync } from 'node:child_process';
+      ${lookup}
+      if (command !== undefined) {
+        const result = spawnSync(command, { shell: true, stdio: 'inherit', windowsHide: true });
+        if (result.error) throw result.error;
+        if (result.signal) throw new Error('Root setup command terminated by ' + result.signal);
+        process.exitCode = result.status;
+      }
+    `);
+  });
   // The setup command interpolates eval.parent into a shell argument. Emit
   // only paths with validated directory names, never user-supplied globs.
   doc.set("evals", selected.map(pathFor));
@@ -234,5 +252,7 @@ export async function injectIsolatedSetup(text, contentRoot, plugin, skillDirs, 
   if (!vary.includes("/environment/commands")) vary.push("/environment/commands");
   doc.set("vary", vary);
   doc.setIn(["variants", "skilled", "environment", "commands"], [stage, ...dispatch]);
-  return doc.toString({ lineWidth: 0 });
+  const experiment = doc.toString({ lineWidth: 0 });
+  if (maxCommands > 0) writeFileSync(commandTable, JSON.stringify(commands));
+  return experiment;
 }

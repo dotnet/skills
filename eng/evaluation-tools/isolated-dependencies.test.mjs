@@ -5,6 +5,7 @@ import {
   symlinkSync, writeFileSync,
 } from "node:fs";
 import { rm } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -191,7 +192,9 @@ test("root setup timeout remains enforced after command dispatch", async t => {
   const spec = parse(readFileSync(path, "utf8"));
   spec.environment.commandTimeout = "1s";
   spec.environment.commands = [
-    nodeCommand("require('node:fs').writeFileSync('timeout-started.txt','started');setTimeout(() => {}, 1500)"),
+    (process.platform === "win32" ? "" : "exec ") + nodeCommand(
+      "require('node:fs').writeFileSync('timeout-started.txt','started');" +
+      "setTimeout(() => require('node:fs').writeFileSync('timeout-survived.txt','survived'), 1500)"),
   ];
   write(path, stringify(spec));
   for (const plan of (await plans(f)).filter(plan =>
@@ -201,6 +204,46 @@ test("root setup timeout remains enforced after command dispatch", async t => {
     await assert.rejects(applyEnvironment(effectiveEnvironment(plan), work, dirname(path)), /Command failed/);
     assert.equal(existsSync(join(work, "timeout-started.txt")), true);
     assert.equal(existsSync(join(work, "order.txt")), false);
+    if (process.platform !== "win32") {
+      await delay(1500);
+      assert.equal(existsSync(join(work, "timeout-survived.txt")), false);
+    }
+  }
+});
+
+test("noncanonical selected eval paths fail instead of skipping dependency setup", t => {
+  const f = fixture(t);
+  const result = generate(f, ["--eval-path", "./tests/demo/target/eval.yaml"]);
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /canonical repo-relative path/);
+  assert.equal(existsSync(f.out), false);
+});
+
+test("Fusion routing and isolated bundle setup coexist in the generated experiment", t => {
+  const f = fixture(t);
+  const result = generate(f, ["--model", "auto", "--auto-tier", "hydrafusion",
+    "--eval-path", "tests/demo/target/eval.yaml"]);
+  assert.equal(result.status, 0, result.stderr);
+  const doc = parse(readFileSync(f.out, "utf8"));
+  assert.equal(doc.overrides.executor.config.autoTier, "hydrafusion");
+  assert.ok(doc.variants.skilled.environment.commands.length > 0);
+});
+
+test("large root commands from sibling evals fit in a single generated experiment", async t => {
+  const f = fixture(t);
+  for (const skill of ["target", "other"]) {
+    const path = join(f.root, "tests", "demo", skill, "eval.yaml");
+    const spec = parse(readFileSync(path, "utf8"));
+    spec.environment.commands = [nodeCommand(
+      `require('node:fs').writeFileSync('selected.txt','${skill}');/*${"x".repeat(2300)}*/`)];
+    write(path, stringify(spec));
+  }
+  for (const plan of (await plans(f)).filter(plan => plan.variant === "skilled")) {
+    const work = join(f.root, `large-${plan.effectiveSpec.name}`);
+    mkdirSync(work);
+    await applyEnvironment(effectiveEnvironment(plan), work,
+      join(f.root, "tests", "demo", plan.effectiveSpec.name));
+    assert.equal(readFileSync(join(work, "selected.txt"), "utf8"), plan.effectiveSpec.name);
   }
 });
 

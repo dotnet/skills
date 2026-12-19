@@ -200,8 +200,8 @@ Only run the target frameworks relevant to the user's platform and intent. This 
 - `references/troubleshooting-{platform}.md` — Platform-specific troubleshooting
 
 Official docs:
-- [.NET MAUI Installation](https://learn.microsoft.com/en-us/dotnet/maui/get-started/installation)
+- [.NET MAUI Installation](https://learn.microsoft.com/dotnet/maui/get-started/installation)
 - [.NET SDK Downloads](https://dotnet.microsoft.com/download)
-- [Microsoft OpenJDK](https://learn.microsoft.com/en-us/java/openjdk/install)
+- [Microsoft OpenJDK](https://learn.microsoft.com/java/openjdk/install)
 - [Android SDK Command-Line Tools](https://developer.android.com/studio#command-line-tools-only)
 - [Xcode Downloads](https://developer.apple.com/xcode/)

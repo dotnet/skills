@@ -16,6 +16,10 @@ function sourcePath(plugin, skill) {
     : `plugins/${plugin}/skills/${skill}/`;
 }
 
+function sourceFile(directory) {
+  return directory.endsWith('/') ? `${directory}SKILL.md` : directory;
+}
+
 function mentionsPath(text, path) {
   const escaped = path.replace(/\/$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`(?:^|[^A-Za-z0-9_.-])${escaped}(?=$|[^A-Za-z0-9_.-])`).test(text);
@@ -32,7 +36,9 @@ async function boundedList(method, parameters, maxPages = MAX_PAGES) {
   throw new Error('Tracking scan limit reached; refusing incomplete deduplication');
 }
 
-function findingsFromDashboard(dashboard, windowEnd, exists = fs.existsSync) {
+function findingsFromDashboard(
+  dashboard, windowEnd, exists = fs.existsSync, onMissingSource = () => {},
+) {
   if (!dashboard || !Array.isArray(dashboard.entries) || dashboard.entries.length > 100000) {
     throw new Error('Invalid official dashboard');
   }
@@ -41,23 +47,24 @@ function findingsFromDashboard(dashboard, windowEnd, exists = fs.existsSync) {
     .filter(skill => HIGH.includes(skill.issue))
     .sort((a, b) => HIGH.indexOf(a.issue) - HIGH.indexOf(b.issue)
       || `${a.plugin}/${a.skill}`.localeCompare(`${b.plugin}/${b.skill}`))
-    .map(skill => {
+    .flatMap(skill => {
       if (!SLUG.test(skill.plugin) || !TARGET.test(skill.skill)) {
         throw new Error('Invalid finding identity');
       }
       const directory = sourcePath(skill.plugin, skill.skill);
-      if (!exists(directory.endsWith('/') ? `${directory}SKILL.md` : directory)) {
-        throw new Error(`Finding has no skill or agent source: ${skill.plugin}/${skill.skill}`);
+      if (!exists(sourceFile(directory))) {
+        onMissingSource(`${skill.plugin}/${skill.skill}`, sourceFile(directory));
+        return [];
       }
       const identity = `${skill.plugin}/${skill.skill}`;
       const key = createHash('sha256').update(`${identity}:${skill.issue}`).digest('hex');
-      return {
+      return [{
         identity, directory, issue: skill.issue, nextStep: skill.nextStep,
         marker: `<!-- weekly-eval-high:v1:${key} -->`,
         evidence: skill.issue === 'completion-regression'
           ? { completionRegressionResults: skill.completionRegressionResults }
           : { affectedPairs: skill.affectedPairs, pairCount: skill.pairCount, ...skill.examplePair },
-      };
+      }];
     });
 }
 
@@ -167,10 +174,48 @@ async function publishFollowups({
     encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, timeout: 30000,
   });
   const dashboard = JSON.parse(raw);
-  const findings = findingsFromDashboard(dashboard, windowEnd, exists);
-  return fileFindings({
+  const candidates = findingsFromDashboard(dashboard, windowEnd, () => true);
+  const findings = [];
+  let sourceUnavailable = 0;
+  if (candidates.length > 0) {
+    const { owner, repo } = context.repo;
+    const repository = await github.rest.repos.get({ owner, repo });
+    const defaultBranch = repository.data?.default_branch;
+    if (typeof defaultBranch !== 'string' || defaultBranch.length === 0) {
+      throw new Error('Default branch unavailable for source validation');
+    }
+    const commit = await github.rest.repos.getCommit({ owner, repo, ref: defaultBranch });
+    const defaultSha = commit.data?.sha;
+    if (!SHA.test(defaultSha ?? '')) {
+      throw new Error('Default branch commit unavailable for source validation');
+    }
+    runGit('git', ['fetch', '--no-tags', '--depth=1', 'origin', defaultSha], {
+      stdio: 'pipe', timeout: 60000,
+    });
+    for (const finding of candidates) {
+      const file = sourceFile(finding.directory);
+      const listed = runGit(
+        'git', ['ls-tree', '--name-only', defaultSha, '--', file],
+        { encoding: 'utf8', maxBuffer: 1024 * 1024, timeout: 30000 },
+      ).trim();
+      if (listed === '') {
+        sourceUnavailable += 1;
+        continue;
+      }
+      if (listed !== file) throw new Error('Invalid default branch source validation result');
+      if (!(exists ?? fs.existsSync)(file)) {
+        throw new Error(
+          `Finding source is unavailable in the workflow checkout but active on `
+          + `the pinned default branch: ${finding.identity}`,
+        );
+      }
+      findings.push(finding);
+    }
+  }
+  const result = await fileFindings({
     github, context, findings, reportUrl, dataSha, weekKey: isoWeekKey(new Date(windowEnd)),
   });
+  return { ...result, sourceUnavailable };
 }
 
 module.exports = { findingsFromDashboard, fileFindings, publishFollowups };

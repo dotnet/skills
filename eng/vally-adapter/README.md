@@ -259,7 +259,9 @@ unknown consumers, including manifest-only changes.
 
 Generate the experiment at the content root, beside `tests/` and `plugins/`.
 The generated hook uses absolute paths to the content and the trusted helper;
-keep both trees in place for the run. Paths and setup payloads are encoded before
+keep both trees in place for the run. If the generator writes a companion
+`<experiment>.commands.json`, keep it beside the experiment until the run ends.
+Paths and setup payloads are encoded before
 they enter shell text. Node's executable path is quoted; unsupported Windows
 executable paths fail generation. The generator uses the pinned Vally install
 under `eng/evaluation-tools`, or CI's `RUNNER_TEMP/evaluation-tools`, never a

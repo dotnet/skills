@@ -330,7 +330,9 @@ async function execute({ root, env, plugin, skill, workers, session }) {
     const manifest = join(groupDir, "expected-evals.json");
     writeFileSync(manifest, JSON.stringify(expected.map(item => item.path), null, 2));
     const generated = join(root, `_experiment.${name}.${randomUUID()}.yaml`);
+    const commandTable = `${generated}.commands.json`;
     session.files.add(generated);
+    session.files.add(commandTable);
     let failure = 0;
     try {
       await requireSuccess("Plugin experiment generation", process.execPath, [
@@ -407,6 +409,8 @@ async function execute({ root, env, plugin, skill, workers, session }) {
       exitCode ||= failure;
       rmSync(generated, { force: true });
       session.files.delete(generated);
+      rmSync(commandTable, { force: true });
+      session.files.delete(commandTable);
     }
   }
   session.check();

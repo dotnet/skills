@@ -91,7 +91,7 @@ The user can then decide to:
 
 > Use the JDK version recommended by WorkloadDependencies.json (`jdk.recommendedVersion`), ensuring it satisfies the `jdk.version` range. Do not hardcode JDK versions.
 
-**Solution**: Install the recommended Microsoft OpenJDK version using the [official installation guide](https://learn.microsoft.com/en-us/java/openjdk/install).
+**Solution**: Install the recommended Microsoft OpenJDK version using the [official installation guide](https://learn.microsoft.com/java/openjdk/install).
 
 ### Non-Microsoft JDK detected
 
@@ -303,4 +303,4 @@ See platform-specific troubleshooting files for additional diagnostic commands.
 
 - [.NET MAUI GitHub Issues](https://github.com/dotnet/maui/issues)
 - [Stack Overflow - maui tag](https://stackoverflow.com/questions/tagged/maui)
-- [.NET MAUI Documentation](https://learn.microsoft.com/en-us/dotnet/maui/)
+- [.NET MAUI Documentation](https://learn.microsoft.com/dotnet/maui/)

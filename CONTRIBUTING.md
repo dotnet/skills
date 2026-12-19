@@ -73,18 +73,6 @@ extensions instead of top-level host fields. That migration should remove the du
 host-specific manifests and most custom parity and shape validation while retaining a smaller Codex
 integration smoke test for installation and discovery.
 
-### The `dotnet-experimental` plugin
-
-Use `dotnet-experimental` when you want to try out a skill idea but are not yet confident it belongs in a stable plugin — for example, when the skill is outside your usual area of responsibility, the approach is unproven, or you want community feedback before committing to a long-term home.
-
-Skills in `dotnet-experimental`:
-
-- May change, be reworked, or be removed without notice.
-- Are held to the same quality and testing standards as any other skill (frontmatter, `eval.yaml`, etc.).
-- Should eventually graduate to a stable plugin or be retired. When a skill has proven itself, move it to the appropriate domain plugin and update tests accordingly.
-
-Place experimental skills under `plugins/dotnet-experimental/skills/` with matching tests in `tests/dotnet-experimental/`.
-
 ## Plugin versioning
 
 Each plugin is versioned independently. Every plugin carries the manifests its consumers read:

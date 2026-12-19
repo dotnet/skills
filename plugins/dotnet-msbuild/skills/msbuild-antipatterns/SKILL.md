@@ -244,7 +244,7 @@ See `directory-build-organization` skill for full guidance on structuring `Direc
 <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
 ```
 
-**Fix:** Use Central Package Management. See [https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management](https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management) for details.
+**Fix:** Use Central Package Management. See [https://learn.microsoft.com/nuget/consume-packages/central-package-management](https://learn.microsoft.com/nuget/consume-packages/central-package-management) for details.
 
 ---
 

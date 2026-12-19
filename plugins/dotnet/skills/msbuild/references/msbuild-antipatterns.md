@@ -227,7 +227,7 @@ Only the nearest Directory.Build file is automatically discovered; see
 ```
 
 Central Package Management can consolidate versions when that migration is requested; see
-[the NuGet guidance](https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management).
+[the NuGet guidance](https://learn.microsoft.com/nuget/consume-packages/central-package-management).
 Keep intentional framework/project differences. Do not silently upgrade packages or centralize
 the whole repository while fixing an unrelated build.
 
