@@ -42,7 +42,8 @@ If the user already supplied a conflict strategy, treat that as the decision and
 If the user requested security information, a known advisory must be verified, or conflict resolution crosses a major package version, prefer one scoped vulnerability query after the baseline restore:
 
 - SDK 10+: `dotnet package list --project <scope> --vulnerable --include-transitive --format json --no-restore`
-- SDK 7.0.200–9.x: `dotnet list <scope> package --vulnerable --include-transitive --format json --no-restore`
+- SDK 7.0.200–9.x: `dotnet list <scope> package --vulnerable --include-transitive --format json`
+  Use an absolute project or solution path for `<scope>` when you supply the target.
 
 Extract only package ID, resolved version, advisory severity/URL, and affected projects into the audit summary. Preserve the full output as an optional artifact if useful, but do not read it repeatedly. Do not also run deprecated or outdated scans by default. Do not upgrade beyond the highest version already in scope; record advisory remediation as a follow-up item instead.
 
