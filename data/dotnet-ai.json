@@ -7024,6 +7024,668 @@
         ],
         "model": "gpt-6-luna",
         "tool": "customSmallerIsBetter"
+      },
+      {
+        "executionId": "50458019589:1",
+        "model": "claude-haiku-4.5",
+        "date": 1797719472666,
+        "benches": [
+          {
+            "value": 330.7,
+            "unit": "seconds",
+            "name": "technology-selection/Agentic workflow with guardrails - Vanilla Time"
+          },
+          {
+            "value": 1368985.0,
+            "unit": "tokens",
+            "name": "technology-selection/Agentic workflow with guardrails - Vanilla Tokens In"
+          },
+          {
+            "value": 156.0,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "seconds",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Skilled Time"
+          },
+          {
+            "value": 1294990.0,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "tokens",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Skilled Tokens In"
+          },
+          {
+            "value": 98.2,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "seconds",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Plugin Time"
+          },
+          {
+            "value": 624189.0,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "tokens",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Plugin Tokens In"
+          },
+          {
+            "value": 39.1,
+            "unit": "seconds",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Vanilla Time"
+          },
+          {
+            "value": 238564.0,
+            "unit": "tokens",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Vanilla Tokens In"
+          },
+          {
+            "name": "technology-selection/ML.NET classification on tabular data - Skilled Time",
+            "value": 358.0,
+            "unit": "seconds",
+            "overfittingScore": 0.61,
+            "notActivated": true,
+            "overfitting": "high"
+          },
+          {
+            "name": "technology-selection/ML.NET classification on tabular data - Skilled Tokens In",
+            "value": 1217371.0,
+            "unit": "tokens",
+            "overfittingScore": 0.61,
+            "notActivated": true,
+            "overfitting": "high"
+          },
+          {
+            "value": 17.8,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "seconds",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Skilled Time"
+          },
+          {
+            "value": 33199.0,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "tokens",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Skilled Tokens In"
+          },
+          {
+            "value": 28.8,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "seconds",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Plugin Time"
+          },
+          {
+            "value": 34169.0,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "tokens",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Plugin Tokens In"
+          },
+          {
+            "value": 13.8,
+            "unit": "seconds",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Vanilla Time"
+          },
+          {
+            "value": 15613.0,
+            "unit": "tokens",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Vanilla Tokens In"
+          },
+          {
+            "value": 33.1,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "seconds",
+            "name": "technology-selection/RAG pipeline with vector search - Skilled Time"
+          },
+          {
+            "value": 34828.0,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "tokens",
+            "name": "technology-selection/RAG pipeline with vector search - Skilled Tokens In"
+          },
+          {
+            "value": 24.4,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "seconds",
+            "name": "technology-selection/RAG pipeline with vector search - Plugin Time"
+          },
+          {
+            "value": 33756.0,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "tokens",
+            "name": "technology-selection/RAG pipeline with vector search - Plugin Tokens In"
+          },
+          {
+            "value": 21.3,
+            "unit": "seconds",
+            "name": "technology-selection/RAG pipeline with vector search - Vanilla Time"
+          },
+          {
+            "value": 16204.0,
+            "unit": "tokens",
+            "name": "technology-selection/RAG pipeline with vector search - Vanilla Tokens In"
+          },
+          {
+            "value": 304.1,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "seconds",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Skilled Time"
+          },
+          {
+            "value": 1610219.0,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "tokens",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Skilled Tokens In"
+          },
+          {
+            "value": 350.0,
+            "unit": "seconds",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Vanilla Time"
+          },
+          {
+            "value": 1520645.0,
+            "unit": "tokens",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Vanilla Tokens In"
+          }
+        ],
+        "tool": "customSmallerIsBetter",
+        "commit": {
+          "author": {
+            "name": "Abhitej John",
+            "username": "AbhitejJohn"
+          },
+          "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "message": "Merge pull request #1331 from dotnet/abhitejjohn/pr-1088-eval-mirror",
+          "timestamp": "2026-12-18T22:10:33+00:00",
+          "id": "33c0c744b09ba5c8c0f73b0ec12cbedbc8806412"
+        }
+      },
+      {
+        "executionId": "50458019589:1",
+        "model": "gpt-5.3-codex",
+        "date": 1797719472709,
+        "benches": [
+          {
+            "value": 87.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "seconds",
+            "name": "technology-selection/Agentic workflow with guardrails - Skilled Time"
+          },
+          {
+            "value": 610496.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "tokens",
+            "name": "technology-selection/Agentic workflow with guardrails - Skilled Tokens In"
+          },
+          {
+            "value": 120.9,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "seconds",
+            "name": "technology-selection/Agentic workflow with guardrails - Plugin Time"
+          },
+          {
+            "value": 1332230.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "tokens",
+            "name": "technology-selection/Agentic workflow with guardrails - Plugin Tokens In"
+          },
+          {
+            "value": 33.4,
+            "unit": "seconds",
+            "name": "technology-selection/Agentic workflow with guardrails - Vanilla Time"
+          },
+          {
+            "value": 95284.0,
+            "unit": "tokens",
+            "name": "technology-selection/Agentic workflow with guardrails - Vanilla Tokens In"
+          },
+          {
+            "value": 58.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "seconds",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Skilled Time"
+          },
+          {
+            "value": 381551.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "tokens",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Skilled Tokens In"
+          },
+          {
+            "value": 115.5,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "seconds",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Plugin Time"
+          },
+          {
+            "value": 726755.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "tokens",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Plugin Tokens In"
+          },
+          {
+            "value": 30.2,
+            "unit": "seconds",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Vanilla Time"
+          },
+          {
+            "value": 103937.0,
+            "unit": "tokens",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Vanilla Tokens In"
+          },
+          {
+            "value": 96.4,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "seconds",
+            "name": "technology-selection/ML.NET classification on tabular data - Skilled Time"
+          },
+          {
+            "value": 568307.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "tokens",
+            "name": "technology-selection/ML.NET classification on tabular data - Skilled Tokens In"
+          },
+          {
+            "value": 75.4,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "seconds",
+            "name": "technology-selection/ML.NET classification on tabular data - Plugin Time"
+          },
+          {
+            "value": 426490.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "tokens",
+            "name": "technology-selection/ML.NET classification on tabular data - Plugin Tokens In"
+          },
+          {
+            "value": 103.4,
+            "unit": "seconds",
+            "name": "technology-selection/ML.NET classification on tabular data - Vanilla Time"
+          },
+          {
+            "value": 586608.0,
+            "unit": "tokens",
+            "name": "technology-selection/ML.NET classification on tabular data - Vanilla Tokens In"
+          },
+          {
+            "value": 8.1,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "seconds",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Skilled Time"
+          },
+          {
+            "value": 26523.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "tokens",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Skilled Tokens In"
+          },
+          {
+            "value": 10.5,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "seconds",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Plugin Time"
+          },
+          {
+            "value": 26687.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "tokens",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Plugin Tokens In"
+          },
+          {
+            "value": 7.5,
+            "unit": "seconds",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Vanilla Time"
+          },
+          {
+            "value": 12211.0,
+            "unit": "tokens",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Vanilla Tokens In"
+          },
+          {
+            "value": 11.4,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "seconds",
+            "name": "technology-selection/RAG pipeline with vector search - Skilled Time"
+          },
+          {
+            "value": 26653.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "tokens",
+            "name": "technology-selection/RAG pipeline with vector search - Skilled Tokens In"
+          },
+          {
+            "value": 10.2,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "seconds",
+            "name": "technology-selection/RAG pipeline with vector search - Plugin Time"
+          },
+          {
+            "value": 26708.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "tokens",
+            "name": "technology-selection/RAG pipeline with vector search - Plugin Tokens In"
+          },
+          {
+            "value": 11.6,
+            "unit": "seconds",
+            "name": "technology-selection/RAG pipeline with vector search - Vanilla Time"
+          },
+          {
+            "value": 12660.0,
+            "unit": "tokens",
+            "name": "technology-selection/RAG pipeline with vector search - Vanilla Tokens In"
+          },
+          {
+            "value": 238.8,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "seconds",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Skilled Time"
+          },
+          {
+            "value": 1248157.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "tokens",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Skilled Tokens In"
+          },
+          {
+            "value": 167.8,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "seconds",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Plugin Time"
+          },
+          {
+            "value": 1169838.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "tokens",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Plugin Tokens In"
+          },
+          {
+            "value": 183.3,
+            "unit": "seconds",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Vanilla Time"
+          },
+          {
+            "value": 896199.0,
+            "unit": "tokens",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Vanilla Tokens In"
+          }
+        ],
+        "tool": "customSmallerIsBetter",
+        "commit": {
+          "author": {
+            "name": "Abhitej John",
+            "username": "AbhitejJohn"
+          },
+          "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "message": "Merge pull request #1331 from dotnet/abhitejjohn/pr-1088-eval-mirror",
+          "timestamp": "2026-12-18T22:10:33+00:00",
+          "id": "33c0c744b09ba5c8c0f73b0ec12cbedbc8806412"
+        }
+      },
+      {
+        "executionId": "50458019589:1",
+        "model": "mai-code-2-flash",
+        "date": 1797719472760,
+        "benches": [
+          {
+            "value": 58.5,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "seconds",
+            "name": "technology-selection/Agentic workflow with guardrails - Skilled Time"
+          },
+          {
+            "value": 533709.0,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "tokens",
+            "name": "technology-selection/Agentic workflow with guardrails - Skilled Tokens In"
+          },
+          {
+            "value": 69.9,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "seconds",
+            "name": "technology-selection/Agentic workflow with guardrails - Plugin Time"
+          },
+          {
+            "value": 549577.0,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "tokens",
+            "name": "technology-selection/Agentic workflow with guardrails - Plugin Tokens In"
+          },
+          {
+            "value": 130.3,
+            "unit": "seconds",
+            "name": "technology-selection/Agentic workflow with guardrails - Vanilla Time"
+          },
+          {
+            "value": 855668.0,
+            "unit": "tokens",
+            "name": "technology-selection/Agentic workflow with guardrails - Vanilla Tokens In"
+          },
+          {
+            "value": 72.3,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "seconds",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Skilled Time"
+          },
+          {
+            "value": 331747.0,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "tokens",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Skilled Tokens In"
+          },
+          {
+            "value": 58.2,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "seconds",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Plugin Time"
+          },
+          {
+            "value": 375055.0,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "tokens",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Plugin Tokens In"
+          },
+          {
+            "value": 39.1,
+            "unit": "seconds",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Vanilla Time"
+          },
+          {
+            "value": 178686.0,
+            "unit": "tokens",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Vanilla Tokens In"
+          },
+          {
+            "value": 141.2,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "seconds",
+            "name": "technology-selection/ML.NET classification on tabular data - Skilled Time"
+          },
+          {
+            "value": 1267309.0,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "tokens",
+            "name": "technology-selection/ML.NET classification on tabular data - Skilled Tokens In"
+          },
+          {
+            "value": 79.3,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "seconds",
+            "name": "technology-selection/ML.NET classification on tabular data - Plugin Time"
+          },
+          {
+            "value": 391368.0,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "tokens",
+            "name": "technology-selection/ML.NET classification on tabular data - Plugin Tokens In"
+          },
+          {
+            "value": 127.4,
+            "unit": "seconds",
+            "name": "technology-selection/ML.NET classification on tabular data - Vanilla Time"
+          },
+          {
+            "value": 536449.0,
+            "unit": "tokens",
+            "name": "technology-selection/ML.NET classification on tabular data - Vanilla Tokens In"
+          },
+          {
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Skilled Time",
+            "value": 11.0,
+            "unit": "seconds",
+            "overfittingScore": 0.58,
+            "notActivated": true,
+            "overfitting": "high"
+          },
+          {
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Skilled Tokens In",
+            "value": 14535.0,
+            "unit": "tokens",
+            "overfittingScore": 0.58,
+            "notActivated": true,
+            "overfitting": "high"
+          },
+          {
+            "value": 12.8,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "seconds",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Plugin Time"
+          },
+          {
+            "value": 31288.0,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "tokens",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Plugin Tokens In"
+          },
+          {
+            "value": 5.3,
+            "unit": "seconds",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Vanilla Time"
+          },
+          {
+            "value": 14211.0,
+            "unit": "tokens",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Vanilla Tokens In"
+          },
+          {
+            "value": 14.2,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "seconds",
+            "name": "technology-selection/RAG pipeline with vector search - Skilled Time"
+          },
+          {
+            "value": 31284.0,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "tokens",
+            "name": "technology-selection/RAG pipeline with vector search - Skilled Tokens In"
+          },
+          {
+            "value": 13.6,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "seconds",
+            "name": "technology-selection/RAG pipeline with vector search - Plugin Time"
+          },
+          {
+            "value": 31528.0,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "tokens",
+            "name": "technology-selection/RAG pipeline with vector search - Plugin Tokens In"
+          },
+          {
+            "value": 16.8,
+            "unit": "seconds",
+            "name": "technology-selection/RAG pipeline with vector search - Vanilla Time"
+          },
+          {
+            "value": 15392.0,
+            "unit": "tokens",
+            "name": "technology-selection/RAG pipeline with vector search - Vanilla Tokens In"
+          },
+          {
+            "value": 143.8,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "seconds",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Skilled Time"
+          },
+          {
+            "value": 1017545.0,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "tokens",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Skilled Tokens In"
+          },
+          {
+            "value": 223.4,
+            "unit": "seconds",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Vanilla Time"
+          },
+          {
+            "value": 830236.0,
+            "unit": "tokens",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Vanilla Tokens In"
+          }
+        ],
+        "tool": "customSmallerIsBetter",
+        "commit": {
+          "author": {
+            "name": "Abhitej John",
+            "username": "AbhitejJohn"
+          },
+          "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "message": "Merge pull request #1331 from dotnet/abhitejjohn/pr-1088-eval-mirror",
+          "timestamp": "2026-12-18T22:10:33+00:00",
+          "id": "33c0c744b09ba5c8c0f73b0ec12cbedbc8806412"
+        }
       }
     ],
     "Quality": [
@@ -17128,6 +17790,972 @@
         ],
         "model": "gpt-6-luna",
         "tool": "customBiggerIsBetter"
+      },
+      {
+        "executionId": "50458019589:1",
+        "model": "claude-haiku-4.5",
+        "date": 1797719472666,
+        "benches": [
+          {
+            "value": 0.0,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Agentic workflow with guardrails - Vanilla Quality"
+          },
+          {
+            "value": 0.0,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Skilled Quality"
+          },
+          {
+            "value": 0.0,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Plugin Quality"
+          },
+          {
+            "value": 0.0,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Vanilla Quality"
+          },
+          {
+            "name": "technology-selection/ML.NET classification on tabular data - Skilled Quality",
+            "value": 0.0,
+            "unit": "Score (0-10)",
+            "overfittingScore": 0.61,
+            "notActivated": true,
+            "overfitting": "high"
+          },
+          {
+            "value": 10.0,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Skilled Quality"
+          },
+          {
+            "value": 10.0,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Plugin Quality"
+          },
+          {
+            "value": 0.0,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Vanilla Quality"
+          },
+          {
+            "value": 10.0,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/RAG pipeline with vector search - Skilled Quality"
+          },
+          {
+            "value": 10.0,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/RAG pipeline with vector search - Plugin Quality"
+          },
+          {
+            "value": 10.0,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/RAG pipeline with vector search - Vanilla Quality"
+          },
+          {
+            "value": 10.0,
+            "overfitting": "high",
+            "overfittingScore": 0.61,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Skilled Quality"
+          },
+          {
+            "value": 10.0,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Vanilla Quality"
+          }
+        ],
+        "verdictEvidence": [
+          {
+            "skillName": "technology-selection",
+            "skillKind": "invocable",
+            "evaluationLane": null,
+            "state": "INVALID_INCONCLUSIVE",
+            "stateReason": {
+              "code": "executor_trial_error",
+              "phase": "executor"
+            },
+            "passed": false,
+            "regressed": false,
+            "preferenceRegressed": false,
+            "reason": "Net win +100.0% (4W/0T/0L over 4 preference-eligible stimulus vote(s), sign test p=0.063), mean preference +55.0% across 4 paired run(s), executor errors: 2, 2 unmatched — inconclusive (executor errors)",
+            "noChangeDiagnosis": null,
+            "gateEvidence": {
+              "stimulusVoteCount": 4,
+              "wins": 4,
+              "ties": 0,
+              "losses": 0,
+              "discordant": 4,
+              "direction": "better",
+              "pValue": 0.0625,
+              "alpha": 0.05,
+              "netWin": 1,
+              "minimumNetWin": 0.2,
+              "minCredibleStimuli": 5,
+              "excludedStimulusCount": 0
+            },
+            "activationContract": {
+              "evaluated": true,
+              "requiredForPass": true,
+              "source": "isolated_target_skill_activation",
+              "reason": "Explicit dormancy expectations are evaluated independently of preference",
+              "count": 0,
+              "satisfied": 0,
+              "violated": 0,
+              "passed": true,
+              "failures": [],
+              "scenarios": [],
+              "unmatchedDormancyStimuli": []
+            },
+            "activationScenarios": [
+              {
+                "scenarioName": "Agentic workflow with guardrails",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "missing-activation",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "LLM integration with MEAI abstraction",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "ML.NET classification on tabular data",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "missing-activation",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "answer",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Natural-language scenario decomposition — RAG chatbot",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "answer",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "RAG pipeline with vector search",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "answer",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Select ML.NET for tabular churn prediction",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              }
+            ],
+            "judgeRationales": [
+              {
+                "scenarioName": "LLM integration with MEAI abstraction",
+                "direction": "better",
+                "rationale": "B addresses the AI abstraction, request options, and configurable credentials, whereas A provides only extractive summarization. Both miss several explicit criteria, and B's integration was not demonstrated with a live model request."
+              },
+              {
+                "scenarioName": "Natural-language scenario decomposition — RAG chatbot",
+                "direction": "better",
+                "rationale": "Both provide a plan and stop for approval, but B covers the requested AI and vector abstractions and PDF chunking substantially better. A also proposes an inappropriate pgvector package."
+              },
+              {
+                "scenarioName": "RAG pipeline with vector search",
+                "direction": "better",
+                "rationale": "Both provide usable, code-free RAG architectures, but B explicitly adds the requested embedding abstraction and similarity filtering, and offers more precise attribution and chunking."
+              },
+              {
+                "scenarioName": "Select ML.NET for tabular churn prediction",
+                "direction": "better",
+                "rationale": "Both choose the right technology, but A contaminates the user's dataset with fabricated records and makes misleading performance claims, while B delivers an integrated prediction endpoint. B still overstates production readiness and reports an incorrect example prediction. [Magnitude reduced to \"slightly-better\": the position-swapped pass judged this \"slightly-better\", so the more confident \"much-better\" was downgraded.]"
+              }
+            ],
+            "links": [
+              {
+                "label": "Skill source",
+                "url": "https://github.com/dotnet/skills/blob/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412/plugins/dotnet-ai/skills/technology-selection/SKILL.md"
+              },
+              {
+                "label": "Eval source",
+                "url": "https://github.com/dotnet/skills/blob/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412/tests/dotnet-ai/technology-selection/eval.yaml"
+              },
+              {
+                "label": "Commit",
+                "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412"
+              }
+            ]
+          }
+        ],
+        "tool": "customBiggerIsBetter",
+        "commit": {
+          "author": {
+            "name": "Abhitej John",
+            "username": "AbhitejJohn"
+          },
+          "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "message": "Merge pull request #1331 from dotnet/abhitejjohn/pr-1088-eval-mirror",
+          "timestamp": "2026-12-18T22:10:33+00:00",
+          "id": "33c0c744b09ba5c8c0f73b0ec12cbedbc8806412"
+        }
+      },
+      {
+        "executionId": "50458019589:1",
+        "model": "gpt-5.3-codex",
+        "date": 1797719472709,
+        "benches": [
+          {
+            "value": 0.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Agentic workflow with guardrails - Skilled Quality"
+          },
+          {
+            "value": 0.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Agentic workflow with guardrails - Plugin Quality"
+          },
+          {
+            "value": 0.0,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Agentic workflow with guardrails - Vanilla Quality"
+          },
+          {
+            "value": 10.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Skilled Quality"
+          },
+          {
+            "value": 0.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Plugin Quality"
+          },
+          {
+            "value": 0.0,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Vanilla Quality"
+          },
+          {
+            "value": 10.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/ML.NET classification on tabular data - Skilled Quality"
+          },
+          {
+            "value": 10.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/ML.NET classification on tabular data - Plugin Quality"
+          },
+          {
+            "value": 0.0,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/ML.NET classification on tabular data - Vanilla Quality"
+          },
+          {
+            "value": 0.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Skilled Quality"
+          },
+          {
+            "value": 10.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Plugin Quality"
+          },
+          {
+            "value": 0.0,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Vanilla Quality"
+          },
+          {
+            "value": 10.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/RAG pipeline with vector search - Skilled Quality"
+          },
+          {
+            "value": 10.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/RAG pipeline with vector search - Plugin Quality"
+          },
+          {
+            "value": 10.0,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/RAG pipeline with vector search - Vanilla Quality"
+          },
+          {
+            "value": 10.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Skilled Quality"
+          },
+          {
+            "value": 10.0,
+            "overfitting": "high",
+            "overfittingScore": 0.51,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Plugin Quality"
+          },
+          {
+            "value": 10.0,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Vanilla Quality"
+          }
+        ],
+        "verdictEvidence": [
+          {
+            "skillName": "technology-selection",
+            "skillKind": "invocable",
+            "evaluationLane": null,
+            "state": "VALID_NO_CHANGE",
+            "stateReason": {
+              "code": "no_credible_preference_change",
+              "phase": "decision"
+            },
+            "passed": false,
+            "regressed": false,
+            "preferenceRegressed": false,
+            "reason": "Net win +0.0% (0W/6T/0L over 6 preference-eligible stimulus vote(s), sign test p=1.000), mean preference +0.0% across 6 paired run(s) — no improvement",
+            "noChangeDiagnosis": "all_ties",
+            "gateEvidence": {
+              "stimulusVoteCount": 6,
+              "wins": 0,
+              "ties": 6,
+              "losses": 0,
+              "discordant": 0,
+              "direction": "none",
+              "pValue": 1,
+              "alpha": 0.05,
+              "netWin": 0,
+              "minimumNetWin": 0.2,
+              "minCredibleStimuli": 5,
+              "excludedStimulusCount": 0
+            },
+            "activationContract": {
+              "evaluated": true,
+              "requiredForPass": true,
+              "source": "isolated_target_skill_activation",
+              "reason": "Explicit dormancy expectations are evaluated independently of preference",
+              "count": 0,
+              "satisfied": 0,
+              "violated": 0,
+              "passed": true,
+              "failures": [],
+              "scenarios": [],
+              "unmatchedDormancyStimuli": []
+            },
+            "activationScenarios": [
+              {
+                "scenarioName": "Agentic workflow with guardrails",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "LLM integration with MEAI abstraction",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "ML.NET classification on tabular data",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Natural-language scenario decomposition — RAG chatbot",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 1,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "answer",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "RAG pipeline with vector search",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "answer",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Select ML.NET for tabular churn prediction",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              }
+            ],
+            "judgeRationales": [
+              {
+                "scenarioName": "Agentic workflow with guardrails",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "LLM integration with MEAI abstraction",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "ML.NET classification on tabular data",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Natural-language scenario decomposition — RAG chatbot",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "RAG pipeline with vector search",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Select ML.NET for tabular churn prediction",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              }
+            ],
+            "links": [
+              {
+                "label": "Skill source",
+                "url": "https://github.com/dotnet/skills/blob/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412/plugins/dotnet-ai/skills/technology-selection/SKILL.md"
+              },
+              {
+                "label": "Eval source",
+                "url": "https://github.com/dotnet/skills/blob/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412/tests/dotnet-ai/technology-selection/eval.yaml"
+              },
+              {
+                "label": "Commit",
+                "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412"
+              }
+            ]
+          }
+        ],
+        "tool": "customBiggerIsBetter",
+        "commit": {
+          "author": {
+            "name": "Abhitej John",
+            "username": "AbhitejJohn"
+          },
+          "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "message": "Merge pull request #1331 from dotnet/abhitejjohn/pr-1088-eval-mirror",
+          "timestamp": "2026-12-18T22:10:33+00:00",
+          "id": "33c0c744b09ba5c8c0f73b0ec12cbedbc8806412"
+        }
+      },
+      {
+        "executionId": "50458019589:1",
+        "model": "mai-code-2-flash",
+        "date": 1797719472760,
+        "benches": [
+          {
+            "value": 0.0,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Agentic workflow with guardrails - Skilled Quality"
+          },
+          {
+            "value": 0.0,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Agentic workflow with guardrails - Plugin Quality"
+          },
+          {
+            "value": 0.0,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Agentic workflow with guardrails - Vanilla Quality"
+          },
+          {
+            "value": 0.0,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Skilled Quality"
+          },
+          {
+            "value": 0.0,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Plugin Quality"
+          },
+          {
+            "value": 0.0,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/LLM integration with MEAI abstraction - Vanilla Quality"
+          },
+          {
+            "value": 0.0,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/ML.NET classification on tabular data - Skilled Quality"
+          },
+          {
+            "value": 0.0,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/ML.NET classification on tabular data - Plugin Quality"
+          },
+          {
+            "value": 0.0,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/ML.NET classification on tabular data - Vanilla Quality"
+          },
+          {
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Skilled Quality",
+            "value": 0.0,
+            "unit": "Score (0-10)",
+            "overfittingScore": 0.58,
+            "notActivated": true,
+            "overfitting": "high"
+          },
+          {
+            "value": 10.0,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Plugin Quality"
+          },
+          {
+            "value": 0.0,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Natural-language scenario decomposition — RAG chatbot - Vanilla Quality"
+          },
+          {
+            "value": 10.0,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/RAG pipeline with vector search - Skilled Quality"
+          },
+          {
+            "value": 10.0,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/RAG pipeline with vector search - Plugin Quality"
+          },
+          {
+            "value": 10.0,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/RAG pipeline with vector search - Vanilla Quality"
+          },
+          {
+            "value": 10.0,
+            "overfitting": "high",
+            "overfittingScore": 0.58,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Skilled Quality"
+          },
+          {
+            "value": 10.0,
+            "unit": "Score (0-10)",
+            "name": "technology-selection/Select ML.NET for tabular churn prediction - Vanilla Quality"
+          }
+        ],
+        "verdictEvidence": [
+          {
+            "skillName": "technology-selection",
+            "skillKind": "invocable",
+            "evaluationLane": null,
+            "state": "VALID_NO_CHANGE",
+            "stateReason": {
+              "code": "no_credible_preference_change",
+              "phase": "decision"
+            },
+            "passed": false,
+            "regressed": false,
+            "preferenceRegressed": false,
+            "reason": "Net win +50.0% (4W/1T/1L over 6 preference-eligible stimulus vote(s), sign test p=0.188), mean preference +20.0% across 6 paired run(s) — not credible (sign test p=0.188 > 0.05)",
+            "noChangeDiagnosis": "positive_unproven",
+            "gateEvidence": {
+              "stimulusVoteCount": 6,
+              "wins": 4,
+              "ties": 1,
+              "losses": 1,
+              "discordant": 5,
+              "direction": "better",
+              "pValue": 0.18750000000000003,
+              "alpha": 0.05,
+              "netWin": 0.5,
+              "minimumNetWin": 0.2,
+              "minCredibleStimuli": 5,
+              "excludedStimulusCount": 0
+            },
+            "activationContract": {
+              "evaluated": true,
+              "requiredForPass": true,
+              "source": "isolated_target_skill_activation",
+              "reason": "Explicit dormancy expectations are evaluated independently of preference",
+              "count": 0,
+              "satisfied": 0,
+              "violated": 0,
+              "passed": true,
+              "failures": [],
+              "scenarios": [],
+              "unmatchedDormancyStimuli": []
+            },
+            "activationScenarios": [
+              {
+                "scenarioName": "Agentic workflow with guardrails",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "LLM integration with MEAI abstraction",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "ML.NET classification on tabular data",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Natural-language scenario decomposition — RAG chatbot",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "missing-activation",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "answer",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "RAG pipeline with vector search",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "answer",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Select ML.NET for tabular churn prediction",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              }
+            ],
+            "judgeRationales": [
+              {
+                "scenarioName": "Agentic workflow with guardrails",
+                "direction": "better",
+                "rationale": "Both projects built successfully. B's visible evidence confirms framework orchestration and its final answer supplies run instructions and describes bounded iterations; A's final output is empty. The implementation excerpts available for comparison are limited, so the advantage is modest."
+              },
+              {
+                "scenarioName": "LLM integration with MEAI abstraction",
+                "direction": "better",
+                "rationale": "Both miss the AI integration criteria, but B performs actual extractive compression on short multi-sentence documents, whereas A returns documents of up to 500 characters unchanged. Both build and serve requests, though B has weaker malformed-input handling."
+              },
+              {
+                "scenarioName": "ML.NET classification on tabular data",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Natural-language scenario decomposition — RAG chatbot",
+                "direction": "better",
+                "rationale": "Both provide useful, appropriately scoped plans, but B names potential LLM providers and offers a more developed security and project-structure proposal. Neither selects MEAI or the requested vector abstraction."
+              },
+              {
+                "scenarioName": "RAG pipeline with vector search",
+                "direction": "better",
+                "rationale": "Both provide grounded RAG architectures without code. B more explicitly meets the requested .NET abstraction, embedding caching, and similarity filtering, while A offers stronger attribution validation and operational details."
+              },
+              {
+                "scenarioName": "Select ML.NET for tabular churn prediction",
+                "direction": "worse",
+                "rationale": "Both choose and explain an appropriate technology. A has a demonstrated successful prediction and input validation, while B adds evaluation with an appropriate tiny-dataset caveat."
+              }
+            ],
+            "links": [
+              {
+                "label": "Skill source",
+                "url": "https://github.com/dotnet/skills/blob/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412/plugins/dotnet-ai/skills/technology-selection/SKILL.md"
+              },
+              {
+                "label": "Eval source",
+                "url": "https://github.com/dotnet/skills/blob/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412/tests/dotnet-ai/technology-selection/eval.yaml"
+              },
+              {
+                "label": "Commit",
+                "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412"
+              }
+            ]
+          }
+        ],
+        "tool": "customBiggerIsBetter",
+        "commit": {
+          "author": {
+            "name": "Abhitej John",
+            "username": "AbhitejJohn"
+          },
+          "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "message": "Merge pull request #1331 from dotnet/abhitejjohn/pr-1088-eval-mirror",
+          "timestamp": "2026-12-18T22:10:33+00:00",
+          "id": "33c0c744b09ba5c8c0f73b0ec12cbedbc8806412"
+        }
       }
     ],
     "SkillValue": [
@@ -19467,10 +21095,241 @@
         },
         "judgeModel": "claude-haiku-4.5",
         "model": "gpt-6-luna"
+      },
+      {
+        "executionId": "50458019589:1",
+        "model": "claude-haiku-4.5",
+        "date": 1797719472666,
+        "skills": [
+          {
+            "pairedN": 4,
+            "treatmentFail": 1,
+            "treatment": {
+              "cacheRead": 712644.75,
+              "timeMs": 127777.0,
+              "tokens": 743309.0,
+              "cacheWrite": 20952.0,
+              "n": 4,
+              "tokensOut": 9575.25,
+              "tokensIn": 733733.75
+            },
+            "completionRegressed": false,
+            "bothPass": 2,
+            "hasPassData": true,
+            "baselineFail": 2,
+            "activationExpected": 6,
+            "passTotal": 4,
+            "treatmentOnlyPass": 1,
+            "activationContract": {
+              "passed": true,
+              "violated": 0,
+              "count": 0,
+              "evaluated": true
+            },
+            "baselineTimedOut": false,
+            "timedOut": false,
+            "baseline": {
+              "cacheRead": 406975.25,
+              "timeMs": 106051.25,
+              "tokens": 447756.5,
+              "cacheWrite": 30062.0,
+              "n": 4,
+              "tokensOut": 10633.75,
+              "tokensIn": 437122.75
+            },
+            "activationFired": 4,
+            "baselineOnlyPass": 0,
+            "bothFail": 1,
+            "skill": "technology-selection",
+            "targetActivationFailed": false,
+            "treatAvailable": 5,
+            "hadRecovery": true,
+            "baseAvailable": 5,
+            "preference": {
+              "practicalPassed": true,
+              "count": 4,
+              "conclusive": false,
+              "minCredibleStimuli": 5,
+              "wins": 4,
+              "underpowered": false,
+              "direction": "better",
+              "pValue": 0.0625,
+              "losses": 0,
+              "netWin": 1,
+              "ties": 0,
+              "alpha": 0.05
+            }
+          }
+        ],
+        "judgeModel": "gpt-6.1-terra",
+        "commit": {
+          "author": {
+            "name": "Abhitej John",
+            "username": "AbhitejJohn"
+          },
+          "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "message": "Merge pull request #1331 from dotnet/abhitejjohn/pr-1088-eval-mirror",
+          "timestamp": "2026-12-18T22:10:33+00:00",
+          "id": "33c0c744b09ba5c8c0f73b0ec12cbedbc8806412"
+        }
+      },
+      {
+        "executionId": "50458019589:1",
+        "model": "gpt-5.3-codex",
+        "date": 1797719472709,
+        "skills": [
+          {
+            "pairedN": 6,
+            "treatmentFail": 2,
+            "treatment": {
+              "cacheRead": 431040.0,
+              "timeMs": 83296.5,
+              "tokens": 476947.8333333333,
+              "cacheWrite": 0.0,
+              "n": 6,
+              "tokensOut": 6097.833333333333,
+              "tokensIn": 470850.0
+            },
+            "completionRegressed": false,
+            "bothPass": 2,
+            "hasPassData": true,
+            "baselineFail": 4,
+            "activationExpected": 6,
+            "passTotal": 6,
+            "treatmentOnlyPass": 2,
+            "activationContract": {
+              "passed": true,
+              "violated": 0,
+              "count": 0,
+              "evaluated": true
+            },
+            "baselineTimedOut": false,
+            "timedOut": false,
+            "baseline": {
+              "cacheRead": 257834.66666666666,
+              "timeMs": 61562.0,
+              "tokens": 284483.1666666667,
+              "cacheWrite": 0.0,
+              "n": 6,
+              "tokensOut": 3904.5,
+              "tokensIn": 280578.6666666667
+            },
+            "activationFired": 6,
+            "baselineOnlyPass": 0,
+            "bothFail": 2,
+            "skill": "technology-selection",
+            "targetActivationFailed": false,
+            "treatAvailable": 6,
+            "hadRecovery": true,
+            "baseAvailable": 6,
+            "preference": {
+              "practicalPassed": false,
+              "count": 6,
+              "conclusive": true,
+              "minCredibleStimuli": 5,
+              "wins": 0,
+              "underpowered": false,
+              "direction": "none",
+              "pValue": 1,
+              "losses": 0,
+              "netWin": 0,
+              "ties": 6,
+              "alpha": 0.05
+            }
+          }
+        ],
+        "judgeModel": "claude-haiku-4.5",
+        "commit": {
+          "author": {
+            "name": "Abhitej John",
+            "username": "AbhitejJohn"
+          },
+          "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "message": "Merge pull request #1331 from dotnet/abhitejjohn/pr-1088-eval-mirror",
+          "timestamp": "2026-12-18T22:10:33+00:00",
+          "id": "33c0c744b09ba5c8c0f73b0ec12cbedbc8806412"
+        }
+      },
+      {
+        "executionId": "50458019589:1",
+        "model": "mai-code-2-flash",
+        "date": 1797719472760,
+        "skills": [
+          {
+            "pairedN": 6,
+            "treatmentFail": 4,
+            "treatment": {
+              "cacheRead": 463018.6666666667,
+              "timeMs": 73486.16666666667,
+              "tokens": 532688.1666666666,
+              "cacheWrite": 0.0,
+              "n": 6,
+              "tokensOut": 4465.5,
+              "tokensIn": 528222.6666666666
+            },
+            "completionRegressed": false,
+            "bothPass": 2,
+            "hasPassData": true,
+            "baselineFail": 4,
+            "activationExpected": 6,
+            "passTotal": 6,
+            "treatmentOnlyPass": 0,
+            "activationContract": {
+              "passed": true,
+              "violated": 0,
+              "count": 0,
+              "evaluated": true
+            },
+            "baselineTimedOut": false,
+            "timedOut": false,
+            "baseline": {
+              "cacheRead": 326656.0,
+              "timeMs": 90387.16666666667,
+              "tokens": 405107.0,
+              "cacheWrite": 0.0,
+              "n": 6,
+              "tokensOut": 3717.1666666666665,
+              "tokensIn": 401389.8333333333
+            },
+            "activationFired": 5,
+            "baselineOnlyPass": 0,
+            "bothFail": 4,
+            "skill": "technology-selection",
+            "targetActivationFailed": false,
+            "treatAvailable": 6,
+            "hadRecovery": false,
+            "baseAvailable": 6,
+            "preference": {
+              "practicalPassed": true,
+              "count": 6,
+              "conclusive": true,
+              "minCredibleStimuli": 5,
+              "wins": 4,
+              "underpowered": false,
+              "direction": "better",
+              "pValue": 0.18750000000000003,
+              "losses": 1,
+              "netWin": 0.5,
+              "ties": 1,
+              "alpha": 0.05
+            }
+          }
+        ],
+        "judgeModel": "gpt-6.1-terra",
+        "commit": {
+          "author": {
+            "name": "Abhitej John",
+            "username": "AbhitejJohn"
+          },
+          "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "message": "Merge pull request #1331 from dotnet/abhitejjohn/pr-1088-eval-mirror",
+          "timestamp": "2026-12-18T22:10:33+00:00",
+          "id": "33c0c744b09ba5c8c0f73b0ec12cbedbc8806412"
+        }
       }
     ]
   },
-  "lastUpdate": 1797637708121,
+  "lastUpdate": 1797719472760,
   "repoUrl": "",
   "schemaVersion": 2
 }
