@@ -17,8 +17,10 @@ Every health finding MUST be assigned a deterministic **fingerprint** — a stri
 fingerprint = "pipeline:{workflow_name}:{job_name}:{failed_step}:{conclusion}"
 ```
 
-- Normalize `workflow_name` by lowercasing and replacing spaces with hyphens
-- Normalize `job_name` and `failed_step` the same way
+- The collector supplies the exact fingerprint, severity, and run URL. Copy
+  these values without rewriting them.
+- The collector lowercases components, replaces unsupported characters with
+  hyphens, and removes trailing comma-separated matrix values from job names.
 - Same workflow + job + step + conclusion = same finding (even across different run IDs)
 - A workflow that fails in a _different_ step is a _different_ finding
 - For timeouts/cancellations: `pipeline:{workflow_name}:{job_name}:timeout`
@@ -102,7 +104,7 @@ for fp in new_findings:
 
 next_state = {
     active_findings: bounded_current_findings(current_fps),
-    history: last_14(append(
+    history: most_recent_14_dates(upsert_by_date(
         previous_state.history,
         { date: today, new_count, existing_count, resolved_count,
           by_severity, metrics }
@@ -113,7 +115,7 @@ next_state = {
 `parse_dashboard_state` must return distinct `absent`, `valid`, and `invalid`
 statuses. Never convert `invalid` to empty state. An observation scope is the
 smallest check whose successful result can prove that a fingerprint is absent,
-for example P1, P3, I5, or I7. If a check is skipped or incomplete, add that
+for example P1-evaluation, P3, I5, or I7. If a check is skipped or incomplete, add that
 scope to `unavailable_scopes`. Carry its previous findings into the next state
 unchanged, exclude them from RESOLVED, do not increment their occurrences, and
 label them as not observed in the visible report. A failure in one scope must
@@ -127,7 +129,8 @@ another field:
 | `pipeline:{workflow}:{job}:timeout` | P2 |
 | `pipeline:evaluation:failure-rate:{bucket}` | P5 |
 | `pipeline:evaluation:schedule-cancellation:{bucket}` | P6 |
-| Other `pipeline:{workflow}:{job}:{step}:{conclusion}` | P1 |
+| `pipeline:evaluation:{job}:{step}:{conclusion}` | P1-evaluation |
+| Other `pipeline:{workflow}:{job}:{step}:{conclusion}` | P1-other |
 | `resource:eval-duration:{bucket}` | P3 |
 | `resource:cost-increase` | U3 |
 | `infra:no-codeowners` | I1 |
@@ -165,6 +168,8 @@ The JSON object must contain only:
   `occurrences`.
 - `history`: an array of at most 14 daily objects. Each object contains `date`,
   `new_count`, `existing_count`, `resolved_count`, `by_severity`, and `metrics`.
+  Publish one entry per date. Replace only the report date's entry and keep
+  the latest 14 distinct dates.
 
 Validate every field before use:
 
@@ -360,21 +365,8 @@ Do not create per-finding islands or HTML-comment row markers.
 
 ### 7.1 API Rate Limits
 - Use targeted, date-filtered queries to minimize API calls
-- Paginate every high-volume workflow-run inventory explicitly with
-  `actions_list`, `method: list_workflow_runs`, `perPage: 100`, and page
-  numbers starting at `1`
-- Do not send `workflow_runs_filter` for complete inventories. GitHub limits
-  filtered workflow-run searches to 1,000 results, and the pinned MCP tool does
-  not expose the REST `created` filter needed to partition that cap safely
-- Use `resource_id` only when the check is scoped to one workflow. Filter
-  branch, status, event, and cutoff locally after each unfiltered page
-- Continue until a page contains fewer than the requested 100 entries or its
-  oldest `created_at` reaches the requested cutoff
-- Process pages incrementally and deduplicate workflow runs by run ID
-- Stop after 100 total pages for one observation scope. If the inventory does
-  not reach the requested cutoff within that budget, mark only that scope
-  unavailable
-- Never mark a scope unavailable only because page 1 contains 100 entries
+- For daily Actions health evidence, use the pre-agent collector summary.
+  Do not request the raw inventories from `actions_list`.
 - Include at most two dispatch inputs in the single publication request
 
 ### 7.2 Issue Body Size
