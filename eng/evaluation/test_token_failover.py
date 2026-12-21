@@ -672,9 +672,9 @@ class TokenFailoverTests(unittest.TestCase):
         self.assertEqual(
             [(row["fingerprint"], row["url"]) for row in rows],
             [
-                ("pipeline:pr-checklist:pr-checklist-/-update:update-checklist-comment:failure",
+                ("pipeline:pr-checklist.yml:pr-checklist-/-update:update-checklist-comment:failure",
                  "https://github.com/dotnet/skills/actions/runs/9"),
-                ("pipeline:devops-health-groom-dashboard:groom:refresh-then-publish:failure",
+                ("pipeline:devops-health-groom.lock.yml:groom:refresh-then-publish:failure",
                  "https://github.com/dotnet/skills/actions/runs/8"),
             ],
         )

@@ -17,6 +17,7 @@ MAX_PAGES = 100
 FILTERED_RESULT_LIMIT = 1_000
 MAX_SCOPE_BYTES = 16_000
 EVALUATION_PATH = ".github/workflows/evaluation.yml"
+COPILOT_CODE_REVIEW_PATH = "dynamic/copilot-pull-request-reviewer/copilot-pull-request-reviewer"
 
 
 class Unavailable(Exception):
@@ -180,19 +181,32 @@ def collect(api, repo, now):
     def url(run):
         return f"https://github.com/{repo}/actions/runs/{run['id']}"
 
-    def is_evaluation(run):
+    def workflow_path(run):
         path = run.get("path")
         if not isinstance(path, str) or not path.strip():
             raise Unavailable("workflow path unavailable")
-        return path.partition("@")[0] == EVALUATION_PATH
+        return path.partition("@")[0]
+
+    def is_evaluation(run):
+        return workflow_path(run) == EVALUATION_PATH
 
     def workflow_identity(run):
-        if is_evaluation(run):
-            return "evaluation"
-        name = run.get("name")
-        if not isinstance(name, str) or not name.strip():
-            raise Unavailable("workflow name unavailable")
-        return name
+        # Run names can embed dynamic run-name values; the ref-free path is unique per workflow.
+        path = workflow_path(run)
+        reserved = {EVALUATION_PATH: "evaluation", COPILOT_CODE_REVIEW_PATH: "copilot-code-review"}
+        if path in reserved:
+            return reserved[path]
+        identity = path.removeprefix(".github/workflows/")
+        if not identity or identity.endswith("/"):
+            raise Unavailable("workflow path unavailable")
+        # Keep distinct paths distinct when fingerprint slugging would be lossy.
+        digest = sha256(path.encode()).hexdigest()[:8]
+        if pipeline_fingerprint(identity) != "pipeline:" + identity:
+            identity = pipeline_fingerprint(identity).removeprefix("pipeline:") + "-" + digest
+        # Publishers give these identities special severity; only the canonical paths may use them.
+        if identity == "evaluation" or identity.startswith("copilot-code-review"):
+            identity = f"workflow-{identity}-{digest}"
+        return identity
 
     def job_findings(runs, outcomes, workflow_name=None):
         findings = {}

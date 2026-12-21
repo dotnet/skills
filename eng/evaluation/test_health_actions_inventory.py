@@ -183,13 +183,10 @@ class HealthActionsInventoryTests(unittest.TestCase):
         self.assertIsNone(p5["data"]["common_failed_jobs"])
 
     def test_invalid_workflow_identity_does_not_abort_other_scopes(self):
-        for path, name, reason in (
-            (None, "Other", "workflow path unavailable"),
-            (".github/workflows/other.yml", "", "workflow name unavailable"),
-        ):
-            with self.subTest(path=path, name=name):
+        for path in (None, "", ".github/workflows/"):
+            with self.subTest(path=path):
                 api = FixtureApi(
-                    repo=[run(9, 2, "failure", path=path, name=name)],
+                    repo=[run(9, 2, "failure", path=path, name="Other")],
                     evaluation=[run(8, 3)],
                     jobs={9: {1: {"total_count": 1, "jobs": [
                         {"id": 10, "name": "build", "conclusion": "failure",
@@ -198,10 +195,65 @@ class HealthActionsInventoryTests(unittest.TestCase):
                 )
                 scopes = inventory.collect(api, "dotnet/skills", NOW)["scopes"]
                 for scope in ("P1-other", "P4"):
-                    self.assertEqual(scopes[scope], {"status": "unavailable", "reason": reason})
+                    self.assertEqual(scopes[scope], {
+                        "status": "unavailable", "reason": "workflow path unavailable"})
                 self.assertEqual(scopes["P1-evaluation"]["data"], [])
                 self.assertEqual(scopes["P5"]["data"]["failure_rate"], 0)
                 self.assertEqual(scopes["U1"]["data"]["hours"], 0.75)
+
+    def test_workflow_identity_uses_stable_path_not_dynamic_run_name(self):
+        investigate = ".github/workflows/devops-health-investigate.lock.yml"
+        review = "dynamic/copilot-pull-request-reviewer/copilot-pull-request-reviewer"
+        api = FixtureApi(
+            repo=[
+                run(9, 1, "failure", path=investigate,
+                    name="DevOps Health Investigation — hc-2026-12-18-50215024785-2"),
+                run(8, 2, "failure", path=investigate + "@refs/heads/main",
+                    name="DevOps Health Investigation — hc-2026-12-18-50215024785-1"),
+                run(7, 3, "failure", path=review, name="Copilot code review"),
+                run(6, 4, path=".github/workflows/pr-triage.yml", name="Triage PR #1480"),
+                run(5, 5, path=".github/workflows/pr-triage.yml", name="Triage PR #1489"),
+                # Paths that collapse under stems, slugging, or the noise alias stay distinct.
+                run(4, 6, path="dynamic/agents/copilot-pull-request-reviewer", name="Copilot"),
+                run(3, 7, path=".github/workflows/pr-triage.lock.yml", name="Triage"),
+                run(2, 8, "failure", path=".github/workflows/copilot-code-review.yml", name="Review"),
+                run(1, 9, path=".github/workflows/pr-triage.yaml", name="Triage"),
+                run(10, 10, "failure", path=".github/workflows/_pr-triage.yml", name="Triage"),
+                run(11, 11, "failure", path=".github/workflows/pr-triage.yml", name="Triage"),
+                run(12, 12, "failure", path=".github/workflows/copilot-code-review", name="Review"),
+                run(13, 13, "failure", path=".github/workflows/evaluation", name="Evaluation"),
+            ],
+            jobs={
+                run_id: {1: {"total_count": 1, "jobs": [
+                    {"id": run_id * 10, "name": "agent", "conclusion": "failure",
+                     "steps": [{"name": "Execute", "conclusion": "failure"}]},
+                ]}}
+                for run_id in (9, 8, 7, 2, 10, 11, 12, 13)
+            },
+        )
+        scopes = inventory.collect(api, "dotnet/skills", NOW)["scopes"]
+        findings = {f["fingerprint"]: f for f in scopes["P1-other"]["data"]}
+        review_fp = "pipeline:copilot-code-review:agent:execute:failure"
+        investigate_fp = "pipeline:devops-health-investigate.lock.yml:agent:execute:failure"
+        self.assertEqual(len(findings), 7)
+        self.assertEqual(findings[review_fp]["severity"], "info")
+        # Only the canonical paths may use identities that publishers treat specially.
+        for fingerprint, finding in findings.items():
+            if fingerprint != review_fp:
+                self.assertFalse(fingerprint.startswith("pipeline:copilot-code-review"), fingerprint)
+                self.assertFalse(fingerprint.startswith("pipeline:evaluation:"), fingerprint)
+                self.assertEqual(finding["severity"], "warning")
+        self.assertIn("pipeline:pr-triage.yml:agent:execute:failure", findings)
+        self.assertEqual(findings[investigate_fp]["url"],
+                         "https://github.com/dotnet/skills/actions/runs/9")
+        by_workflow = scopes["P4"]["data"]["by_workflow"]
+        self.assertEqual(len(by_workflow), 10)
+        self.assertEqual(by_workflow["devops-health-investigate.lock.yml"], {"failure": 2})
+        self.assertEqual(by_workflow["copilot-code-review"], {"failure": 1})
+        self.assertEqual(by_workflow["pr-triage.yml"], {"success": 2, "failure": 1})
+        self.assertEqual(by_workflow["pr-triage.yaml"], {"success": 1})
+        self.assertEqual(by_workflow["dynamic/agents/copilot-pull-request-reviewer"],
+                         {"success": 1})
 
     def test_repo_scopes_use_stable_evaluation_identity(self):
         api = FixtureApi(
