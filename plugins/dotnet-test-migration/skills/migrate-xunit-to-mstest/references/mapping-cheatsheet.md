@@ -123,8 +123,8 @@ Target framework throughout: **MSTest v4** (the few v3-only spellings are explic
 
 | xUnit | MSTest |
 |---|---|
-| `Assert.InRange(value, low, high)` | `Assert.IsInRange(value, low, high)` |
-| `Assert.NotInRange(value, low, high)` | `Assert.IsNotInRange(value, low, high)` |
+| `Assert.InRange(value, low, high)` | `Assert.IsInRange(low, high, value)` (MSTest order is `minValue, maxValue, value`, not the xUnit order) |
+| `Assert.NotInRange(value, low, high)` | **Manual** -- no `Assert.IsNotInRange` exists. For comparable numeric bounds, assert the value is below `low` or above `high`; for custom comparers or null-argument behavior, keep the original comparison in the assertion |
 | *(no direct API)* | `Assert.IsGreaterThan(low, value)` |
 | *(no direct API)* | `Assert.IsLessThan(high, value)` |
 
