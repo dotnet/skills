@@ -52,7 +52,7 @@ public void SetupBC() { ... }
 
 `[GlobalCleanup]` runs once after all iterations. Use it to dispose resources (files, connections) created during setup.
 
-**Note**: when `[MemoryRandomization]` is enabled, BDN re-runs `[GlobalCleanup]` and `[GlobalSetup]` after every iteration (overriding the normal once-only behavior). See [references/bdn-internals-and-tuning.md](references/bdn-internals-and-tuning.md) for details.
+**Note**: when `[MemoryRandomization]` is enabled, BDN re-runs `[GlobalCleanup]` and `[GlobalSetup]` after every iteration (overriding the normal once-only behavior). See [bdn-internals-and-tuning.md](bdn-internals-and-tuning.md) for details.
 
 ### IterationSetup / IterationCleanup
 
