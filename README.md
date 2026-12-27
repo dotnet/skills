@@ -147,7 +147,7 @@ $ skill-installer install https://github.com/dotnet/skills/tree/main/plugins/<pl
 
 ## Microsoft Learn MCP Server
 
-Use the optional [Microsoft Learn MCP Server](https://learn.microsoft.com/en-us/training/support/mcp)
+Use the optional [Microsoft Learn MCP Server](https://learn.microsoft.com/training/support/mcp)
 for current Microsoft documentation and code samples. Follow the official
 [client-specific installation instructions](https://github.com/MicrosoftDocs/mcp#-installation--getting-started)
 to configure it in VSCode, GitHub Copilot CLI, Claude Code, Visual Studio,
