@@ -56,7 +56,7 @@ Migrate a .NET 9 project or solution to .NET 10, systematically resolving all br
 ### Step 1: Assess the project
 
 1. Identify how the project is built and tested. Look for build scripts, `.sln`/`.slnx` files, or individual `.csproj` files.
-2. Run `dotnet --version` to confirm the .NET 10 SDK is installed. If it is not, stop and inform the user.
+2. Run `dotnet --version` to confirm the .NET 10 SDK is installed. If it is not, stop and inform the user. If the developer uses Visual Studio, confirm they are on Visual Studio 2026 (18.x) — older Visual Studio releases do not officially support targeting `net10.0`. See `references/sdk-msbuild-dotnet9to10.md` for IDE compatibility and CLI fallback details.
 3. Determine which technology areas the project uses by examining:
    - **SDK attribute**: `Microsoft.NET.Sdk.Web` → ASP.NET Core; `Microsoft.NET.Sdk.WindowsDesktop` with `<UseWPF>` or `<UseWindowsForms>` → WPF/WinForms
    - **PackageReferences**: `Microsoft.EntityFrameworkCore.*` → EF Core; `Microsoft.Data.Sqlite` → Sqlite; `Microsoft.Extensions.Hosting` → Generic Host / BackgroundService
@@ -227,8 +227,8 @@ Behavioral changes do not cause build errors but may change runtime behavior. Re
    ```
 
 3. **Environment variables renamed**:
-   - `DOTNET_OPENSSL_VERSION_OVERRIDE` replaces the old name
-   - `DOTNET_ICU_VERSION_OVERRIDE` replaces the old name
+   - `DOTNET_OPENSSL_VERSION_OVERRIDE` replaces `CLR_OPENSSL_VERSION_OVERRIDE`
+   - `DOTNET_ICU_VERSION_OVERRIDE` replaces `CLR_ICU_VERSION_OVERRIDE`
    - `NUGET_ENABLE_ENHANCED_HTTP_RETRY` has been removed
 
 4. **OpenSSL requirements**: OpenSSL 1.1.1 or later is now required on Unix. OpenSSL cryptographic primitives are no longer supported on macOS.

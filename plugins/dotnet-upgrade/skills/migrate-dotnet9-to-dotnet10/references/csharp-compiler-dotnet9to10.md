@@ -8,7 +8,7 @@ These breaking changes are introduced by the Roslyn compiler shipping with the .
 
 **Impact: High.** `field` is now a contextual keyword inside property `get`, `set`, and `init` accessors (for the semi-auto properties feature).
 
-Two diagnostics apply:
+Two diagnostics apply (these Visual Studio version numbers indicate when the `field` diagnostics were introduced, **not** the overall IDE requirement for .NET 10 — see [IDE / Visual Studio compatibility](sdk-msbuild-dotnet9to10.md#ide--visual-studio-compatibility)):
 - **CS9258** (warning, VS 17.12+): `field` binds to the synthesized backing field instead of an existing member (e.g., a class field named `field`). Use `this.field` or `@field` to refer to the member.
 - **CS9272** (error, VS 17.14+): A local variable or nested-function parameter named `field` is **disallowed** inside a property accessor. Rename the variable or use `@field`.
 
@@ -84,7 +84,7 @@ C.R(o.AsEnumerable()); // fix
 - Call static methods explicitly (e.g., `Enumerable.Reverse(arr)`)
 - API authors: use `[OverloadResolutionPriority]` attribute
 
-> **Note:** The span overload resolution change is also listed in the runtime breaking changes (`core-libraries.md`). This entry provides the full Roslyn-side detail.
+> **Note:** The span overload resolution change is also listed in the runtime breaking changes (`core-libraries-dotnet9to10.md`). This entry provides the full Roslyn-side detail.
 
 ### Other low-impact source changes
 
