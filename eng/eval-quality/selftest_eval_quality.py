@@ -72,10 +72,28 @@ def scratch():
     return d
 
 
+SKIPPED_SYMLINK_CASES = []
+
+
+def _is_windows_symlink_privilege_error(exc):
+    return os.name == "nt" and getattr(exc, "winerror", None) == 1314
+
+
+def _skip_symlink_case(label):
+    SKIPPED_SYMLINK_CASES.append(label)
+    print(f"  [SKIP] {label:<52} (symlink privilege unavailable on Windows)")
+    return True
+
+
 def case(label, mutate, expect_fail, gate_args=(), stage=True):
     d = scratch()
     try:
-        mutate(d)
+        try:
+            mutate(d)
+        except OSError as exc:
+            if _is_windows_symlink_privilege_error(exc):
+                return _skip_symlink_case(label)
+            raise
         if stage:
             subprocess.run(["git", "add", "-A"], cwd=d, capture_output=True, check=True)
         code, out = run_gate(d, *gate_args)
@@ -158,7 +176,12 @@ def output_case(label, mutate, expect_substring, gate_args=()):
     """
     d = scratch()
     try:
-        mutate(d)
+        try:
+            mutate(d)
+        except OSError as exc:
+            if _is_windows_symlink_privilege_error(exc):
+                return _skip_symlink_case(label)
+            raise
         subprocess.run(["git", "add", "-A"], cwd=d, capture_output=True, check=True)
         code, out = run_gate(d, *gate_args)
         ok = code == 0 and expect_substring in out and "... and -" not in out
@@ -175,7 +198,12 @@ def failing_output_case(label, mutate, expect_substring, gate_args=()):
     """Assert that a deterministic failure also retains required diagnostics."""
     d = scratch()
     try:
-        mutate(d)
+        try:
+            mutate(d)
+        except OSError as exc:
+            if _is_windows_symlink_privilege_error(exc):
+                return _skip_symlink_case(label)
+            raise
         subprocess.run(["git", "add", "-A"], cwd=d, capture_output=True, check=True)
         code, out = run_gate(d, *gate_args)
         ok = code != 0 and expect_substring in out and "Traceback" not in out
@@ -200,7 +228,12 @@ def silent_case(label, mutate, forbidden_substring):
     """
     d = scratch()
     try:
-        mutate(d)
+        try:
+            mutate(d)
+        except OSError as exc:
+            if _is_windows_symlink_privilege_error(exc):
+                return _skip_symlink_case(label)
+            raise
         subprocess.run(["git", "add", "-A"], cwd=d, capture_output=True, check=True)
         code, out = run_gate(d)
         ok = code == 0 and forbidden_substring not in out
@@ -2435,7 +2468,13 @@ results = [
 ]
 print()
 if all(results):
-    print(f"All {len(results)} self-tests passed: the gate fires on every bug class and stays "
+    ran = len(results) - len(SKIPPED_SYMLINK_CASES)
+    skip_note = (
+        f" ({len(SKIPPED_SYMLINK_CASES)} skipped due to missing Windows symlink privilege)"
+        if SKIPPED_SYMLINK_CASES
+        else ""
+    )
+    print(f"All {ran} self-tests passed{skip_note}: the gate fires on every bug class and stays "
           f"quiet on well-formed input.")
 else:
     print("SELF-TEST FAILURE — the gate does not behave as documented.")
