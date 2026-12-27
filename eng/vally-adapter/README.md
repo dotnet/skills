@@ -10,7 +10,7 @@ Use these focused references when you need more detail:
   result field and provides artifact investigation scripts.
 - [Eval authoring quality](../eval-quality/README.md) explains the structural
   defects that the authoring gate detects.
-- [CONTRIBUTING.md](../../CONTRIBUTING.md#evaluating-your-skill) explains how to
+- [CONTRIBUTING.md](../../CONTRIBUTING.md#ci-evaluation) explains how to
   create an eval and run `/evaluate`.
 
 ## Why this layer exists
@@ -615,7 +615,7 @@ new exact-commit evaluation.
 ## Authoring and local validation
 
 Create or edit evals according to
-[CONTRIBUTING.md](../../CONTRIBUTING.md#evaluating-your-skill). Use
+[CONTRIBUTING.md](../../CONTRIBUTING.md#writing-skill-tests). Use
 `defaults:` for new specs. `config:` remains a deprecated Vally alias only for
 existing specs; declaring both is invalid.
 

@@ -124,3 +124,4 @@ call and its result; compilation alone cannot detect request corruption.
     └── shared/
         ├── devops-health.lock.md       # Health check catalog & fingerprinting rules
         └── devops-investigate.lock.md  # Investigation playbooks & remediation templates
+```
