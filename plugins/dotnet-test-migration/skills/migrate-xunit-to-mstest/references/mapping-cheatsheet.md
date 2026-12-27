@@ -90,7 +90,8 @@ Target framework throughout: **MSTest v4** (the few v3-only spellings are explic
 |---|---|
 | `Assert.Equal(expected, actual)` | `Assert.AreEqual(expected, actual)` |
 | `Assert.Equal(expected, actual, comparer)` | `Assert.AreEqual(expected, actual, comparer)` |
-| `Assert.Equal(0.1, 0.10001, 3)` (precision) | `Assert.AreEqual(0.1, 0.10001, delta: 0.001)` |
+| `Assert.Equal(expected, actual, precision)` (decimal places; `double`/`float`/`decimal`) | Round both operands before comparing — **do not** use `delta:`: `Assert.AreEqual(Math.Round(expected, precision), Math.Round(actual, precision))` (add the matching `MidpointRounding` mode when the source overload specifies one). See note below. |
+| `Assert.Equal(expected, actual, tolerance)` (tolerance; `double`/`float`/`decimal`) | `Assert.AreEqual(expected, actual, delta: tolerance)` |
 | `Assert.Equal("a", "A", ignoreCase: true)` | `Assert.AreEqual("a", "A", ignoreCase: true)` |
 | `Assert.NotEqual(a, b)` | `Assert.AreNotEqual(a, b)` |
 | `Assert.Same(a, b)` | `Assert.AreSame(a, b)` |
@@ -98,6 +99,8 @@ Target framework throughout: **MSTest v4** (the few v3-only spellings are explic
 | `Assert.Null(x)` | `Assert.IsNull(x)` |
 | `Assert.NotNull(x)` | `Assert.IsNotNull(x)` |
 | `Assert.Equivalent(expected, actual)` | **Manual** -- no built-in deep-equality assertion. Use a third-party library (FluentAssertions `.Should().BeEquivalentTo(...)`) or write member-by-member assertions |
+
+> **Precision vs. tolerance trap (`Assert.Equal`):** xUnit's `Assert.Equal(expected, actual, int precision)` (and the 4-argument overload taking `MidpointRounding`) rounds **both** operands to `precision` decimal places using `Math.Round` before checking equality. Mapping it to MSTest's `delta:` tolerance can turn a failing assertion into a passing one — for example, `Assert.Equal(0.1, 0.1009, 3)` **throws** in xUnit (`Math.Round(0.1, 3)` is `0.1`, `Math.Round(0.1009, 3)` is `0.101`), whereas `Assert.AreEqual(0.1, 0.1009, delta: 0.001)` **passes** in MSTest. Always preserve the source overload's numeric type (`double`, `float`, or `decimal`), decimal-place count, and default (`MidpointRounding.ToEven`) or explicit `MidpointRounding` mode. Reserve `Assert.AreEqual(expected, actual, delta: tolerance)` for true absolute-tolerance comparisons.
 
 ### 3.2 Boolean
 
