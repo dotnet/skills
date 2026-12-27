@@ -434,6 +434,14 @@ Prerequisites: Node.js 22.14+ and a token with Copilot access (`GITHUB_TOKEN`, o
 the [GitHub CLI](https://cli.github.com) signed in via `gh auth login`). Install
 the locked evaluation toolchain first; the wrapper never downloads an unpinned CLI:
 
+> [!NOTE]
+> `global.json` pins `.NET SDK 11.0.100-preview.3.26207.106`. The official SDK
+> tarballs and `dotnet-install.sh` install glibc binaries, so on Bionic-only hosts
+> (such as Android/Termux) installation can report success while invoking `dotnet`
+> fails immediately with `cannot execute: required file not found` (loader mismatch
+> for `/lib/ld-linux-aarch64.so.1`). Use a glibc host/container when building the
+> repo's .NET tooling with the pinned preview SDK.
+
 ```bash
 npm ci --prefix eng/evaluation-tools
 
