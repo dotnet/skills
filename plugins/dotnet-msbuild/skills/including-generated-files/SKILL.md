@@ -30,7 +30,7 @@ The target generating the file(s) should be hooked before CoreCompile and Before
 
 ## Why Generated Files Are Ignored
 
-For detailed explanation, see [How MSBuild Builds Projects](https://docs.microsoft.com/visualstudio/msbuild/build-process-overview).
+For detailed explanation, see [How MSBuild Builds Projects](https://learn.microsoft.com/visualstudio/msbuild/build-process-overview).
 
 ### Evaluation Phase
 
@@ -127,9 +127,9 @@ This is why the solution places the `<ItemGroup>` inside a `<Target>` - the glob
 
 ## Relevant Links
 
-- [How MSBuild Builds Projects](https://docs.microsoft.com/visualstudio/msbuild/build-process-overview)
-- [Evaluation Phase](https://docs.microsoft.com/visualstudio/msbuild/build-process-overview#evaluation-phase)
-- [Execution Phase](https://docs.microsoft.com/visualstudio/msbuild/build-process-overview#execution-phase)
-- [Common Item Types](https://docs.microsoft.com/visualstudio/msbuild/common-msbuild-project-items)
+- [How MSBuild Builds Projects](https://learn.microsoft.com/visualstudio/msbuild/build-process-overview)
+- [Evaluation Phase](https://learn.microsoft.com/visualstudio/msbuild/build-process-overview#evaluation-phase)
+- [Execution Phase](https://learn.microsoft.com/visualstudio/msbuild/build-process-overview#execution-phase)
+- [Common Item Types](https://learn.microsoft.com/visualstudio/msbuild/common-msbuild-project-items)
 - [How the SDK imports items by default](https://github.com/dotnet/sdk/blob/main/src/Tasks/Microsoft.NET.Build.Tasks/targets/Microsoft.NET.Sdk.DefaultItems.props)
 - [Official docs: Handle generated files](https://learn.microsoft.com/visualstudio/msbuild/customize-your-build#handle-generated-files)
