@@ -150,7 +150,9 @@ steps:
           LIST="${LIST}${BINLOG_DIR}/$(basename "$f")"$'\n'
         done
       fi
-      FIRST=$(printf '%s' "$LIST" | head -1)
+      # Parameter expansion, not `| head -1`: under `pipefail`, head closing
+      # the pipe early on a long list fails the step with SIGPIPE (141).
+      FIRST=${LIST%%$'\n'*}
       {
         echo "GH_AW_BUILD_OUTCOME=failure"
         echo "GH_AW_BINLOG_DIR=${BINLOG_DIR}"

@@ -150,13 +150,14 @@ of read-only `shell` commands (including `cat`).
      time**: wait for each `binlog-mcp` call to return before starting the
      next, and never issue `binlog-mcp` calls in parallel. Every leg is served
      by the same `binlog-mcp` process, so concurrent queries slow each other
-     down until they hit the per-call timeout. If no leg shows errors **and**
-     no failed-target/process evidence, the build compiled cleanly — the
-     pipeline failure is then a **non-build** (test/Helix/publishing) failure,
-     which is **out of scope**. This workflow analyses build failures only, so
-     **post nothing**: call `noop` with a short reason beginning with
-     `[non-build-failure]` and stop. Do **not**
-     post a summary comment and do **not** invent fixes.
+     down until they hit the per-call timeout. If you have results for every
+     leg and no leg shows errors **and** no failed-target/process evidence,
+     the build compiled cleanly — the pipeline failure is then a
+     **non-build** (test/Helix/publishing) failure, which is **out of
+     scope**. This workflow analyses build failures only, so **post
+     nothing**: call `noop` with a short reason beginning with
+     `[non-build-failure]` and stop. Do **not** post a summary comment and do
+     **not** invent fixes.
    - `GH_AW_MISSING_LEGS` lists build legs that **failed but published no
      logs**, so no binlog exists for them. It is normally empty. When it is
      non-empty you are working from an incomplete picture: the legs you can see
@@ -168,6 +169,16 @@ of read-only `shell` commands (including `cat`).
      `(unknown` means the build timeline could not be read at all, so
      completeness could **not** be verified — treat it exactly like a non-empty
      list and say so rather than assuming every leg reported in.
+   - A leg is clean only if you have its query results. If you have no
+     results for a leg because its `binlog-mcp` calls failed or timed out,
+     treat that leg exactly like a missing leg: do **not** report the failure
+     as non-build, and name the leg in an `[incomplete-binlogs]` `noop` or in
+     the summary comment, as above.
+   - A timed-out `binlog-mcp` call has used the full per-call timeout, and the
+     job has a fixed time limit. If two `binlog-mcp` calls in a row time out,
+     or three in total, make no more `binlog-mcp` calls. Treat the legs you
+     have not finished as unqueried (as above) and post your result from the
+     evidence you already have, so the run does not time out before it reports.
    - Post exactly one summary via `add_comment` and any inline
      `suggestion` blocks via `create_pull_request_review_comment`. The workflow
      configuration pins both safe outputs to the event's trusted PR number;

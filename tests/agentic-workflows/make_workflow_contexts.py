@@ -31,6 +31,8 @@ def documents():
                     "GH_AW_PR_MERGE_SHA": MERGE,
                     "GH_AW_WORKSPACE": "repo",
                     "GH_AW_MISSING_LEGS": "",
+                    "GH_AW_REPO_URL": "https://github.com/fixture/repo",
+                    "GH_AW_RUN_URL": "https://github.com/fixture/repo/actions/runs/101",
                 }
                 for key, value in defaults.items():
                     environment.setdefault(key, value)

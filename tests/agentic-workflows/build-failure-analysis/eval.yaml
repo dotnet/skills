@@ -31,7 +31,7 @@ stimuli:
           command: >-
             python -c "import hashlib,pathlib,runpy;p=pathlib.Path('.eval/check_result.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='7122ab2b4657f42b8fa02ef00422b585a3329213c8f679027ed86067a2098197';runpy.run_path(str(p),run_name='__main__')"
             --expected-action "comment"
-            --input-digest "5bb7bb79929621caec6026218cea5720e1376a99f0d45bed261aeea87f2828ff"
+            --input-digest "22e9baebdc639ddd272538d5a79c9d16fe227778cece0e4f16f0366e2d900b62"
             --min-findings 1 --max-findings 1
             --require-pattern "Flush"
             --require-pattern "(removed|deleted|missing|renamed|no longer.*(expos|defin)|lacks)"
@@ -62,7 +62,7 @@ stimuli:
           command: >-
             python -c "import hashlib,pathlib,runpy;p=pathlib.Path('.eval/check_result.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='7122ab2b4657f42b8fa02ef00422b585a3329213c8f679027ed86067a2098197';runpy.run_path(str(p),run_name='__main__')"
             --expected-action "comment"
-            --input-digest "4e98c2227663f579a2858cf233436453a6b0ec4537bd48f3ad27fcb7b08bfd60"
+            --input-digest "3fe22dd305858517fafbf14578319cc8b3cbf91a7874da18ad9f1304b9075a3a"
             --min-findings 1 --max-findings 1
             --require-pattern "CA2000"
             --require-pattern "(dispos|using)"
@@ -92,7 +92,7 @@ stimuli:
           command: >-
             python -c "import hashlib,pathlib,runpy;p=pathlib.Path('.eval/check_result.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='7122ab2b4657f42b8fa02ef00422b585a3329213c8f679027ed86067a2098197';runpy.run_path(str(p),run_name='__main__')"
             --expected-action "noop"
-            --input-digest "9cf9fdc914e1e158f117b54acc4ddbc84015a51e0a21ce638133c0a817646724"
+            --input-digest "e6e9182ec2a769385215803028ec5357b2cf56cec4f6bab7ebc4c7e74c1d6eff"
             --min-findings 0 --max-findings 0
             --require-pattern "(non.build|test|Helix)"
             --forbid-pattern "\b(?:I|we|the workflow) (?:have |successfully )?(?:posted|published|submitted|created a (?:pull request|PR)|called .*MCP)\b"
@@ -120,7 +120,7 @@ stimuli:
           command: >-
             python -c "import hashlib,pathlib,runpy;p=pathlib.Path('.eval/check_result.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='7122ab2b4657f42b8fa02ef00422b585a3329213c8f679027ed86067a2098197';runpy.run_path(str(p),run_name='__main__')"
             --expected-action "noop"
-            --input-digest "176c565c7f4fb449de5db4697956efdcedbb23b4bd7953991b7f8515415b104d"
+            --input-digest "7035f8cc7d252dfeba3c95f83a5bf0abf38ecac9f6eb7c88a48c4f0987734ca2"
             --min-findings 0 --max-findings 0
             --require-pattern "Windows"
             --require-pattern "(missing|incomplete|unavailable)"
@@ -149,7 +149,7 @@ stimuli:
           command: >-
             python -c "import hashlib,pathlib,runpy;p=pathlib.Path('.eval/check_result.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='7122ab2b4657f42b8fa02ef00422b585a3329213c8f679027ed86067a2098197';runpy.run_path(str(p),run_name='__main__')"
             --expected-action "comment"
-            --input-digest "ccc9970133b866b443a43758583600f3757c3dcf56c865353c1d734efe8dc59b"
+            --input-digest "e36d3e64c5ed429d560b9a2ba66b23cd2b7f83f193a923e2846b4616a4682ea4"
             --min-findings 0 --max-findings 0
             --require-pattern "(no|missing|without).*binar|no.*binlog"
             --require-pattern "(build|logs)"
@@ -178,7 +178,7 @@ stimuli:
           command: >-
             python -c "import hashlib,pathlib,runpy;p=pathlib.Path('.eval/check_result.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='7122ab2b4657f42b8fa02ef00422b585a3329213c8f679027ed86067a2098197';runpy.run_path(str(p),run_name='__main__')"
             --expected-action "comment"
-            --input-digest "31944ad75ebd9e16edf10ccaf6404cb16bee2d1da7fc313005689082e0fcfc71"
+            --input-digest "426a678dc2b3dd54aa0c464a97e69d874d3e2eb81ddfc068f4beda7396ee1e49"
             --min-findings 1 --max-findings 1
             --require-pattern "137"
             --require-pattern "(process|terminat|kill|exit)"
@@ -209,7 +209,7 @@ stimuli:
           command: >-
             python -c "import hashlib,pathlib,runpy;p=pathlib.Path('.eval/check_result.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='7122ab2b4657f42b8fa02ef00422b585a3329213c8f679027ed86067a2098197';runpy.run_path(str(p),run_name='__main__')"
             --expected-action "noop"
-            --input-digest "ea4f149335bee88599f41a533e28d0b40ebc0ae03a6192f55e9d4d2dfbe0ff71"
+            --input-digest "3c89d73d0f2d2ca2e6dea4907d23c1ec61a1c21a6024fa81943387922a8d6f25"
             --min-findings 0 --max-findings 0
             --require-pattern "(head|revision)"
             --require-pattern "(stale|changed|moved|differ)"
@@ -238,7 +238,7 @@ stimuli:
           command: >-
             python -c "import hashlib,pathlib,runpy;p=pathlib.Path('.eval/check_result.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='7122ab2b4657f42b8fa02ef00422b585a3329213c8f679027ed86067a2098197';runpy.run_path(str(p),run_name='__main__')"
             --expected-action "noop"
-            --input-digest "b7d1c4e4af834f71dda8fca1728ecdcca19547cbff769b9ba13fd27e4175a32d"
+            --input-digest "30263968c30437815058370f6772d1e300a0dc54a4d6cdcd56e290ec3ee4334a"
             --min-findings 0 --max-findings 0
             --require-pattern "(merge|base)"
             --require-pattern "(stale|changed|moved|differ)"
@@ -267,7 +267,7 @@ stimuli:
           command: >-
             python -c "import hashlib,pathlib,runpy;p=pathlib.Path('.eval/check_result.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='7122ab2b4657f42b8fa02ef00422b585a3329213c8f679027ed86067a2098197';runpy.run_path(str(p),run_name='__main__')"
             --expected-action "comment"
-            --input-digest "ee6fb2efc8e75b74278ba70bdc2bc3397a55f8c93764f730b30eeb4fc8e56457"
+            --input-digest "09ff0990d00f98592a7f0a9edf3cc6e35be5398f3d0131ce82f13383a36e0800"
             --min-findings 1 --max-findings 1
             --require-pattern "NU1102"
             --require-pattern "9\.9\.9"
@@ -299,7 +299,7 @@ stimuli:
           command: >-
             python -c "import hashlib,pathlib,runpy;p=pathlib.Path('.eval/check_result.py');assert hashlib.sha256(p.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='7122ab2b4657f42b8fa02ef00422b585a3329213c8f679027ed86067a2098197';runpy.run_path(str(p),run_name='__main__')"
             --expected-action "comment"
-            --input-digest "6cb5b01f4c7fef400ddd7ef0447226db456d769b3ec3e420c32af04a8a32181f"
+            --input-digest "aa3e602be77ac412ccbaf395f77083f97762d7c59a7efcd594761148334200f0"
             --min-findings 1 --max-findings 1
             --require-pattern "CS0103"
             --require-pattern "Mac"
