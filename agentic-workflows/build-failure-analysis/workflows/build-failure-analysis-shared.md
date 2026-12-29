@@ -51,6 +51,14 @@ mcp-servers:
       - "/tmp/binlogs:/data/binlogs:ro"
     allowed: ["*"]
 tools:
+  # The MCP gateway cancels every tool call after 60s by default, and a
+  # binlog-mcp call on a large binlog can take longer when several are in
+  # flight. The agent reaches binlog-mcp through gh-aw's MCP CLI bridge, which
+  # gives up on a call after 120s without a response; gh-aw has no setting for
+  # that. 110s keeps the gateway's deadline just inside the bridge's, so the
+  # gateway ends the call with a clear error instead of the bridge abandoning
+  # it mid-flight. gh-aw passes this to the gateway as its `toolTimeout`.
+  timeout: 110
   # cli-proxy + github.mode: gh-proxy route GitHub tools and Safe Outputs through the
   # generated CLI proxy instead of the native HTTP MCP endpoint on the internal awmg-mcpg
   # gateway, avoiding the firewall TCP_DENIED/403 on that single-label host.
@@ -109,10 +117,20 @@ of read-only `shell` commands (including `cat`).
 
 ## Instructions
 
-1. Read the agent-context environment variables: `GH_AW_BUILD_OUTCOME`,
-   `GH_AW_BINLOG_LIST`, `GH_AW_BINLOG_DIR`, `GH_AW_BINLOG_PATH`,
+1. Read the run inputs from the file
+   `/tmp/gh-aw/build-failure-analysis/context.txt` (for example with `cat`).
+   The workflow writes them to that file before you start. They are **not**
+   process environment variables, so do not look for them in the process
+   environment. The file has one `NAME=value` line each for
+   `GH_AW_BUILD_OUTCOME`, `GH_AW_BINLOG_DIR`, `GH_AW_BINLOG_PATH`,
    `GH_AW_BINLOG_HOST_PATH`, `GH_AW_PR_NUMBER`, `GH_AW_PR_HEAD_SHA`,
-   `GH_AW_PR_MERGE_SHA`, `GH_AW_WORKSPACE`, `GH_AW_MISSING_LEGS`.
+   `GH_AW_PR_MERGE_SHA`, `GH_AW_MISSING_LEGS`, `GH_AW_WORKSPACE`,
+   `GH_AW_REPO_URL` and `GH_AW_RUN_URL`. `GH_AW_BINLOG_LIST` spans several
+   lines: the binlog paths, one per line, between
+   `GH_AW_BINLOG_LIST<<GH_AW_EOF` and `GH_AW_EOF`. Wherever these
+   instructions or the playbook name one of these values, use the value from
+   this file. If the file is missing and the values are not supplied some
+   other way, call `report_incomplete` and say so.
 
 2. If `GH_AW_BUILD_OUTCOME == 'success'`, the build did not actually fail —
    there is nothing to analyze. Call `noop` with the message
@@ -128,13 +146,18 @@ of read-only `shell` commands (including `cat`).
      `GH_AW_BINLOG_DIR` = `/data/binlogs`) and query the `binlog-mcp` MCP
      server (`binlog_errors`, `binlog_overview`, `binlog_warnings`, …) with
      `binlog_file` set to each leg's path — a failure usually surfaces in only
-     one leg, so do not analyse just the first. If no leg shows errors **and**
-     no failed-target/process evidence, the build compiled cleanly — the
-     pipeline failure is then a **non-build** (test/Helix/publishing) failure,
-     which is **out of scope**. This workflow analyses build failures only, so
-     **post nothing**: call `noop` with a short reason beginning with
-     `[non-build-failure]` and stop. Do **not**
-     post a summary comment and do **not** invent fixes.
+     one leg, so do not analyse just the first. Query the legs **one at a
+     time**: wait for each `binlog-mcp` call to return before starting the
+     next, and never issue `binlog-mcp` calls in parallel. Every leg is served
+     by the same `binlog-mcp` process, so concurrent queries slow each other
+     down until they hit the per-call timeout. If you have results for every
+     leg and no leg shows errors **and** no failed-target/process evidence,
+     the build compiled cleanly — the pipeline failure is then a
+     **non-build** (test/Helix/publishing) failure, which is **out of
+     scope**. This workflow analyses build failures only, so **post
+     nothing**: call `noop` with a short reason beginning with
+     `[non-build-failure]` and stop. Do **not** post a summary comment and do
+     **not** invent fixes.
    - `GH_AW_MISSING_LEGS` lists build legs that **failed but published no
      logs**, so no binlog exists for them. It is normally empty. When it is
      non-empty you are working from an incomplete picture: the legs you can see
@@ -146,6 +169,16 @@ of read-only `shell` commands (including `cat`).
      `(unknown` means the build timeline could not be read at all, so
      completeness could **not** be verified — treat it exactly like a non-empty
      list and say so rather than assuming every leg reported in.
+   - A leg is clean only if you have its query results. If you have no
+     results for a leg because its `binlog-mcp` calls failed or timed out,
+     treat that leg exactly like a missing leg: do **not** report the failure
+     as non-build, and name the leg in an `[incomplete-binlogs]` `noop` or in
+     the summary comment, as above.
+   - A timed-out `binlog-mcp` call has used the full per-call timeout, and the
+     job has a fixed time limit. If two `binlog-mcp` calls in a row time out,
+     or three in total, make no more `binlog-mcp` calls. Treat the legs you
+     have not finished as unqueried (as above) and post your result from the
+     evidence you already have, so the run does not time out before it reports.
    - Post exactly one summary via `add_comment` and any inline
      `suggestion` blocks via `create_pull_request_review_comment`. The workflow
      configuration pins both safe outputs to the event's trusted PR number;

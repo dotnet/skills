@@ -508,7 +508,7 @@ class GraderTests(unittest.TestCase):
                             "GH_AW_BUILD_OUTCOME", "GH_AW_BINLOG_LIST", "GH_AW_BINLOG_DIR",
                             "GH_AW_BINLOG_PATH", "GH_AW_BINLOG_HOST_PATH", "GH_AW_PR_NUMBER",
                             "GH_AW_PR_HEAD_SHA", "GH_AW_PR_MERGE_SHA", "GH_AW_WORKSPACE",
-                            "GH_AW_MISSING_LEGS",
+                            "GH_AW_MISSING_LEGS", "GH_AW_REPO_URL", "GH_AW_RUN_URL",
                         } <= context["environment"].keys())
                     elif prefix == "test":
                         self.assertTrue({
