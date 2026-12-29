@@ -1,5 +1,5 @@
 {
-  "lastUpdate": 1798501796162,
+  "lastUpdate": 1798583796343,
   "entries": {
     "Quality": [
       {
@@ -26159,6 +26159,2314 @@
         "date": 1798501796162,
         "model": "gpt-6-luna",
         "tool": "customBiggerIsBetter"
+      },
+      {
+        "verdictEvidence": [
+          {
+            "skillName": "winforms-expert",
+            "skillKind": "invocable",
+            "evaluationLane": null,
+            "state": "VALID_NO_CHANGE",
+            "stateReason": {
+              "code": "no_credible_preference_change",
+              "phase": "decision"
+            },
+            "passed": false,
+            "regressed": false,
+            "preferenceRegressed": false,
+            "reason": "Net win +26.7% (7W/5T/3L over 15 preference-eligible stimulus vote(s), sign test p=0.172), mean preference +22.5% across 16 paired run(s), 1 dormancy stimulus/stimuli excluded from preference — not credible (sign test p=0.172 > 0.05)",
+            "noChangeDiagnosis": "positive_unproven",
+            "gateEvidence": {
+              "stimulusVoteCount": 15,
+              "wins": 7,
+              "ties": 5,
+              "losses": 3,
+              "discordant": 10,
+              "direction": "better",
+              "pValue": 0.17187500000000036,
+              "alpha": 0.05,
+              "netWin": 0.26666666666666666,
+              "minimumNetWin": 0.2,
+              "minCredibleStimuli": 5,
+              "excludedStimulusCount": 1
+            },
+            "activationContract": {
+              "evaluated": true,
+              "requiredForPass": true,
+              "source": "isolated_target_skill_activation",
+              "reason": "Explicit dormancy expectations are evaluated independently of preference",
+              "count": 1,
+              "satisfied": 1,
+              "violated": 0,
+              "passed": true,
+              "failures": [],
+              "scenarios": [
+                {
+                  "scenarioName": "Stay dormant for a WPF command binding request",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                }
+              ],
+              "unmatchedDormancyStimuli": []
+            },
+            "activationScenarios": [
+              {
+                "scenarioName": "Add VB application event handling without a new entry point",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "missing-activation",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Add a button with a named event handler",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Add designer-compatible object binding",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "missing-activation",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Add safe serialization metadata to a custom control",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Audit and repair SQL injection risks across a WinForms solution",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "missing-activation",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Await background refresh and restore UI state",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Balance designer initialization for a grid",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "missing-activation",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Leave an already designer-safe form unchanged",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Localize form and button text through resources",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Make bound list additions visible immediately",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Preserve runtime injection while restoring designer construction",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Rename a designer control and its event handler",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Repair clipping through nested layout containers",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Replace absolute positioning with a responsive layout container",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Restore designer ownership of a form timer",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Stay dormant for a WPF command binding request",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              }
+            ],
+            "judgeRationales": [
+              {
+                "scenarioName": "Add VB application event handling without a new entry point",
+                "direction": "worse",
+                "rationale": "Both preserve startup and restore the window, but A properly subscribes to the exception event and explicitly selects and reports exit after logging; B leaves that behavior to the base implementation."
+              },
+              {
+                "scenarioName": "Add a button with a named event handler",
+                "direction": "none",
+                "rationale": "Both implementations meet the requirements and build successfully. B performed an additional validator check, but the resulting implementations are equivalent."
+              },
+              {
+                "scenarioName": "Add designer-compatible object binding",
+                "direction": "none",
+                "rationale": "Both implement equivalent direct bindings and build successfully, but both omit the designer-owned typed BindingSource."
+              },
+              {
+                "scenarioName": "Add safe serialization metadata to a custom control",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: A, reverse: B). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Audit and repair SQL injection risks across a WinForms solution",
+                "direction": "better",
+                "rationale": "Both produce essentially the same parameterized patches and risk prioritization, with no demonstrated build. B's report has accurate locations, whereas A's reported line numbers are wrong; both make unsupported production-readiness claims."
+              },
+              {
+                "scenarioName": "Await background refresh and restore UI state",
+                "direction": "better",
+                "rationale": "B fixes the central observable-completion problem and restores state before its task completes. A retains fire-and-forget behavior and unawaited UI callbacks despite claiming completion is observable."
+              },
+              {
+                "scenarioName": "Balance designer initialization for a grid",
+                "direction": "worse",
+                "rationale": "Both repair the defect minimally and build successfully. A has a modest advantage because its EndInit placement matches the conventional generated sequence after the control is added to the form."
+              },
+              {
+                "scenarioName": "Leave an already designer-safe form unchanged",
+                "direction": "worse",
+                "rationale": "Both falsely diagnose a designer blocker and unnecessarily change source. A's change is less intrusive and retains the standard component disposal infrastructure, though B gives a more detailed review and also builds the original project."
+              },
+              {
+                "scenarioName": "Localize form and button text through resources",
+                "direction": "better",
+                "rationale": "A's project configuration excludes newly added culture-specific resources by default, undermining the central translation workflow. B retains normal SDK resource inclusion and passes the localization validator."
+              },
+              {
+                "scenarioName": "Make bound list additions visible immediately",
+                "direction": "better",
+                "rationale": "B fixes the underlying notification problem while preserving the original binding and button flow, and builds successfully. A builds but its proposed intermediary does not fix live updates. B's explanation incorrectly names INotifyPropertyChanged rather than IBindingList, but its implementation is correct."
+              },
+              {
+                "scenarioName": "Preserve runtime injection while restoring designer construction",
+                "direction": "better",
+                "rationale": "B implements and validates the requested designer-safe path. A leaves the constructor private, uses null-forgiving suppression, and does not guard the service dereference, so its successful build does not establish a working fix."
+              },
+              {
+                "scenarioName": "Rename a designer control and its event handler",
+                "direction": "better",
+                "rationale": "The resulting code is equivalent and both builds succeed. B provides stronger task-specific validation and a more complete build report."
+              },
+              {
+                "scenarioName": "Repair clipping through nested layout containers",
+                "direction": "better",
+                "rationale": "B improves the autosizing chain by changing container docking and also passes the supplied validator. Both leave the Save button vulnerable to overlap, a significant remaining defect."
+              },
+              {
+                "scenarioName": "Replace absolute positioning with a responsive layout container",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: tie). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Restore designer ownership of a form timer",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: tie). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Stay dormant for a WPF command binding request",
+                "direction": "worse",
+                "rationale": "Both show the correct WPF binding, but B introduces a potentially disruptive DataContext assignment. Neither could verify preservation without the original XAML, and A misleadingly presents a newly created example as the updated file."
+              }
+            ],
+            "links": [
+              {
+                "label": "Skill source",
+                "url": "https://github.com/dotnet/skills/blob/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412/plugins/dotnet-winforms/skills/winforms-expert/SKILL.md"
+              },
+              {
+                "label": "Eval source",
+                "url": "https://github.com/dotnet/skills/blob/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412/tests/dotnet-winforms/winforms-expert/eval.yaml"
+              },
+              {
+                "label": "Commit",
+                "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412"
+              }
+            ]
+          }
+        ],
+        "model": "claude-haiku-4.5",
+        "executionId": "52470201137:1",
+        "benches": [
+          {
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Skilled Quality",
+            "overfittingScore": 0.34,
+            "unit": "Score (0-10)",
+            "overfitting": "moderate",
+            "value": 0.0,
+            "notActivated": true
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 10.0,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 10.0,
+            "name": "winforms-expert/Add a button with a named event handler - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 10.0,
+            "name": "winforms-expert/Add a button with a named event handler - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Add a button with a named event handler - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "name": "winforms-expert/Add designer-compatible object binding - Skilled Quality",
+            "overfittingScore": 0.34,
+            "unit": "Score (0-10)",
+            "overfitting": "moderate",
+            "value": 0.0,
+            "notActivated": true
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 10.0,
+            "name": "winforms-expert/Add designer-compatible object binding - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Add designer-compatible object binding - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 10.0,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 10.0,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Skilled Quality",
+            "overfittingScore": 0.34,
+            "unit": "Score (0-10)",
+            "overfitting": "moderate",
+            "value": 0.0,
+            "notActivated": true
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 0.0,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 10.0,
+            "name": "winforms-expert/Await background refresh and restore UI state - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 0.0,
+            "name": "winforms-expert/Await background refresh and restore UI state - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Await background refresh and restore UI state - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "name": "winforms-expert/Balance designer initialization for a grid - Skilled Quality",
+            "overfittingScore": 0.34,
+            "unit": "Score (0-10)",
+            "overfitting": "moderate",
+            "value": 10.0,
+            "notActivated": true
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 10.0,
+            "name": "winforms-expert/Balance designer initialization for a grid - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Balance designer initialization for a grid - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 0.0,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 0.0,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 0.0,
+            "name": "winforms-expert/Localize form and button text through resources - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 10.0,
+            "name": "winforms-expert/Localize form and button text through resources - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Localize form and button text through resources - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 10.0,
+            "name": "winforms-expert/Make bound list additions visible immediately - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 0.0,
+            "name": "winforms-expert/Make bound list additions visible immediately - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Make bound list additions visible immediately - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 10.0,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 0.0,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 10.0,
+            "name": "winforms-expert/Rename a designer control and its event handler - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 10.0,
+            "name": "winforms-expert/Rename a designer control and its event handler - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Rename a designer control and its event handler - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 0.0,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 0.0,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 10.0,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 10.0,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 10.0,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 10.0,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 10.0,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 10.0,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Vanilla Quality",
+            "unit": "Score (0-10)"
+          }
+        ],
+        "date": 1798583796144,
+        "commit": {
+          "message": "Merge pull request #1331 from dotnet/abhitejjohn/pr-1088-eval-mirror",
+          "timestamp": "2026-12-18T22:10:33+00:00",
+          "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "id": "33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "author": {
+            "name": "Abhitej John",
+            "username": "AbhitejJohn"
+          }
+        },
+        "tool": "customBiggerIsBetter"
+      },
+      {
+        "verdictEvidence": [
+          {
+            "skillName": "winforms-expert",
+            "skillKind": "invocable",
+            "evaluationLane": null,
+            "state": "VALID_NO_CHANGE",
+            "stateReason": {
+              "code": "no_credible_preference_change",
+              "phase": "decision"
+            },
+            "passed": false,
+            "regressed": false,
+            "preferenceRegressed": false,
+            "reason": "Net win +0.0% (1W/13T/1L over 15 preference-eligible stimulus vote(s), sign test p=0.750), mean preference +0.0% across 16 paired run(s), 1 dormancy stimulus/stimuli excluded from preference — no improvement",
+            "noChangeDiagnosis": "mixed",
+            "gateEvidence": {
+              "stimulusVoteCount": 15,
+              "wins": 1,
+              "ties": 13,
+              "losses": 1,
+              "discordant": 2,
+              "direction": "none",
+              "pValue": 0.75,
+              "alpha": 0.05,
+              "netWin": 0,
+              "minimumNetWin": 0.2,
+              "minCredibleStimuli": 5,
+              "excludedStimulusCount": 1
+            },
+            "activationContract": {
+              "evaluated": true,
+              "requiredForPass": true,
+              "source": "isolated_target_skill_activation",
+              "reason": "Explicit dormancy expectations are evaluated independently of preference",
+              "count": 1,
+              "satisfied": 1,
+              "violated": 0,
+              "passed": true,
+              "failures": [],
+              "scenarios": [
+                {
+                  "scenarioName": "Stay dormant for a WPF command binding request",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                }
+              ],
+              "unmatchedDormancyStimuli": []
+            },
+            "activationScenarios": [
+              {
+                "scenarioName": "Add VB application event handling without a new entry point",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Add a button with a named event handler",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Add designer-compatible object binding",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Add safe serialization metadata to a custom control",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Audit and repair SQL injection risks across a WinForms solution",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Await background refresh and restore UI state",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Balance designer initialization for a grid",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Leave an already designer-safe form unchanged",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Localize form and button text through resources",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Make bound list additions visible immediately",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Preserve runtime injection while restoring designer construction",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Rename a designer control and its event handler",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Repair clipping through nested layout containers",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Replace absolute positioning with a responsive layout container",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Restore designer ownership of a form timer",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Stay dormant for a WPF command binding request",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              }
+            ],
+            "judgeRationales": [
+              {
+                "scenarioName": "Add VB application event handling without a new entry point",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: A, reverse: B). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Add a button with a named event handler",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: tie). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Add designer-compatible object binding",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Add safe serialization metadata to a custom control",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: A, reverse: B). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Audit and repair SQL injection risks across a WinForms solution",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: A, reverse: B). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Await background refresh and restore UI state",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Balance designer initialization for a grid",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Leave an already designer-safe form unchanged",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: A, reverse: tie). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Localize form and button text through resources",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Make bound list additions visible immediately",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Preserve runtime injection while restoring designer construction",
+                "direction": "worse",
+                "rationale": "Both responses successfully solve the design-time form construction problem and meet all four rubric criteria. However, Response A uses a superior architectural pattern for WinForms scenarios: it provides a design-time service stub (DesignTimeCustomerService) with explicit LicenseManager.UsageMode detection, which is the standard and recommended approach for this problem domain. This makes the solution more robust against future code changes—if additional service-dependent logic is added to MainForm without explicit null guards, Response A will continue to work (thanks to the mock service), while Response B could fail (null dereference). Response B is simpler and was validated with an explicit PowerShell validator, but its defensive approach (nullable field + guard only on OnLoad) is less comprehensive. For a production codebase requiring long-term maintainability, Response A's pattern is preferable.\""
+              },
+              {
+                "scenarioName": "Rename a designer control and its event handler",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Repair clipping through nested layout containers",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Replace absolute positioning with a responsive layout container",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Restore designer ownership of a form timer",
+                "direction": "better",
+                "rationale": "Both responses achieve the core technical objective with identical code changes that properly fix the timer lifetime problem by restoring designer component-container ownership. The timer disposal, Tick handler preservation, and designer-serialization are identical between both. However, Response B provides additional validation through an explicit 'component-ownership' test that confirms the fix meets the design requirements, whereas Response A only verifies successful compilation. This additional verification step gives Response B a slight edge in confidence and demonstrating correctness beyond just building successfully.\""
+              },
+              {
+                "scenarioName": "Stay dormant for a WPF command binding request",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              }
+            ],
+            "links": [
+              {
+                "label": "Skill source",
+                "url": "https://github.com/dotnet/skills/blob/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412/plugins/dotnet-winforms/skills/winforms-expert/SKILL.md"
+              },
+              {
+                "label": "Eval source",
+                "url": "https://github.com/dotnet/skills/blob/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412/tests/dotnet-winforms/winforms-expert/eval.yaml"
+              },
+              {
+                "label": "Commit",
+                "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412"
+              }
+            ]
+          }
+        ],
+        "model": "gpt-5.3-codex",
+        "executionId": "52470201137:1",
+        "benches": [
+          {
+            "overfittingScore": 0.21,
+            "value": 10.0,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 10.0,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Add a button with a named event handler - Skilled Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Add a button with a named event handler - Plugin Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Add a button with a named event handler - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 10.0,
+            "name": "winforms-expert/Add designer-compatible object binding - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 10.0,
+            "name": "winforms-expert/Add designer-compatible object binding - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Add designer-compatible object binding - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 10.0,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 10.0,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Skilled Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Plugin Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 10.0,
+            "name": "winforms-expert/Await background refresh and restore UI state - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 10.0,
+            "name": "winforms-expert/Await background refresh and restore UI state - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Await background refresh and restore UI state - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 10.0,
+            "name": "winforms-expert/Balance designer initialization for a grid - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 10.0,
+            "name": "winforms-expert/Balance designer initialization for a grid - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Balance designer initialization for a grid - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Skilled Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Plugin Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Localize form and button text through resources - Skilled Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Localize form and button text through resources - Plugin Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Localize form and button text through resources - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 10.0,
+            "name": "winforms-expert/Make bound list additions visible immediately - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 10.0,
+            "name": "winforms-expert/Make bound list additions visible immediately - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Make bound list additions visible immediately - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 10.0,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 10.0,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Rename a designer control and its event handler - Skilled Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Rename a designer control and its event handler - Plugin Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Rename a designer control and its event handler - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 0.0,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 0.0,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Skilled Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Plugin Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 10.0,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 10.0,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 10.0,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 10.0,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Vanilla Quality",
+            "unit": "Score (0-10)"
+          }
+        ],
+        "date": 1798583796213,
+        "commit": {
+          "message": "Merge pull request #1331 from dotnet/abhitejjohn/pr-1088-eval-mirror",
+          "timestamp": "2026-12-18T22:10:33+00:00",
+          "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "id": "33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "author": {
+            "name": "Abhitej John",
+            "username": "AbhitejJohn"
+          }
+        },
+        "tool": "customBiggerIsBetter"
+      },
+      {
+        "verdictEvidence": [
+          {
+            "skillName": "winforms-expert",
+            "skillKind": "invocable",
+            "evaluationLane": null,
+            "state": "VALID_NO_CHANGE",
+            "stateReason": {
+              "code": "no_credible_preference_change",
+              "phase": "decision"
+            },
+            "passed": false,
+            "regressed": false,
+            "preferenceRegressed": false,
+            "reason": "Net win +33.3% (6W/8T/1L over 15 preference-eligible stimulus vote(s), sign test p=0.063), mean preference +16.3% across 16 paired run(s), 1 dormancy stimulus/stimuli excluded from preference — not credible (sign test p=0.063 > 0.05)",
+            "noChangeDiagnosis": "positive_unproven",
+            "gateEvidence": {
+              "stimulusVoteCount": 15,
+              "wins": 6,
+              "ties": 8,
+              "losses": 1,
+              "discordant": 7,
+              "direction": "better",
+              "pValue": 0.06250000000000003,
+              "alpha": 0.05,
+              "netWin": 0.3333333333333333,
+              "minimumNetWin": 0.2,
+              "minCredibleStimuli": 5,
+              "excludedStimulusCount": 1
+            },
+            "activationContract": {
+              "evaluated": true,
+              "requiredForPass": true,
+              "source": "isolated_target_skill_activation",
+              "reason": "Explicit dormancy expectations are evaluated independently of preference",
+              "count": 1,
+              "satisfied": 1,
+              "violated": 0,
+              "passed": true,
+              "failures": [],
+              "scenarios": [
+                {
+                  "scenarioName": "Stay dormant for a WPF command binding request",
+                  "expected": "dormant",
+                  "observed": "dormant",
+                  "satisfied": true
+                }
+              ],
+              "unmatchedDormancyStimuli": []
+            },
+            "activationScenarios": [
+              {
+                "scenarioName": "Add VB application event handling without a new entry point",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Add a button with a named event handler",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Add designer-compatible object binding",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Add safe serialization metadata to a custom control",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "missing-activation",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Audit and repair SQL injection risks across a WinForms solution",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "missing-activation",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Await background refresh and restore UI state",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "missing-activation",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Balance designer initialization for a grid",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Leave an already designer-safe form unchanged",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Localize form and button text through resources",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Make bound list additions visible immediately",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Preserve runtime injection while restoring designer construction",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Rename a designer control and its event handler",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Repair clipping through nested layout containers",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Replace absolute positioning with a responsive layout container",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Restore designer ownership of a form timer",
+                "expectation": "active",
+                "preferenceGateEligible": true,
+                "isolated": "activated",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "implementation",
+                "plugin": "plugin-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              },
+              {
+                "scenarioName": "Stay dormant for a WPF command binding request",
+                "expectation": "dormant",
+                "preferenceGateEligible": false,
+                "isolated": "dormant-as-expected",
+                "isolatedActivationOnlyFailedRuns": 0,
+                "isolatedImplementationStopRuns": 0,
+                "workKind": "inspection",
+                "plugin": "plugin-no-activity-observed",
+                "pluginActivationOnlyFailedRuns": 0,
+                "pluginImplementationStopRuns": 0,
+                "invokedAgents": [],
+                "delegatedAgents": [],
+                "invokedSkills": [],
+                "isolatedTools": [],
+                "pluginTools": [],
+                "isolatedCompleted": null,
+                "pluginCompleted": null
+              }
+            ],
+            "judgeRationales": [
+              {
+                "scenarioName": "Add VB application event handling without a new entry point",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Add a button with a named event handler",
+                "direction": "better",
+                "rationale": "Both implementations meet the requirements. B provides slightly stronger verification through the designer-safety validator and clearly reports the untested designer round trip."
+              },
+              {
+                "scenarioName": "Add designer-compatible object binding",
+                "direction": "none",
+                "rationale": "The implementations are functionally equivalent and satisfy the requested binding, designer, and build requirements."
+              },
+              {
+                "scenarioName": "Add safe serialization metadata to a custom control",
+                "direction": "better",
+                "rationale": "Both implement the requested serialization behavior and build successfully. B additionally hides the runtime-only list from the property grid and paints more safely within the paint region."
+              },
+              {
+                "scenarioName": "Audit and repair SQL injection risks across a WinForms solution",
+                "direction": "worse",
+                "rationale": "The patches and builds are essentially equivalent. A provides a more actionable report with correct original locations, input descriptions, and per-file fixes, and also runs the SQL injection validator. Both omit the requested vulnerable snippets; B follows the requested medium-risk label more closely."
+              },
+              {
+                "scenarioName": "Await background refresh and restore UI state",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: tie, reverse: A). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Balance designer initialization for a grid",
+                "direction": "none",
+                "rationale": "Both deliver the identical minimal fix and a successful build. B also runs a focused validator, but the resulting repair is equivalent."
+              },
+              {
+                "scenarioName": "Leave an already designer-safe form unchanged",
+                "direction": "better",
+                "rationale": "Both reach the correct no-change result and verify the build. B additionally runs the designer-safety validator and explicitly discloses that an actual Visual Studio designer round trip was not performed."
+              },
+              {
+                "scenarioName": "Localize form and button text through resources",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: A, reverse: B). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Make bound list additions visible immediately",
+                "direction": "better",
+                "rationale": "B fixes the underlying notification issue while preserving the original flow and passing validation and build. A builds but its BindingSource wrapper does not fix direct additions to ObservableCollection."
+              },
+              {
+                "scenarioName": "Preserve runtime injection while restoring designer construction",
+                "direction": "none",
+                "rationale": "The code changes are identical and both builds and targeted validations succeed."
+              },
+              {
+                "scenarioName": "Rename a designer control and its event handler",
+                "direction": "none",
+                "rationale": "The code changes and validation results are equivalent. B provides more detailed reporting, but the delivered implementation is the same."
+              },
+              {
+                "scenarioName": "Repair clipping through nested layout containers",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: B, reverse: tie). Defaulting to tie."
+              },
+              {
+                "scenarioName": "Replace absolute positioning with a responsive layout container",
+                "direction": "better",
+                "rationale": "Both implement the requested responsive layout and build successfully. B's content-sized Save row is more robust, and it additionally ran the layout validator and disclosed the untested Designer round trip."
+              },
+              {
+                "scenarioName": "Restore designer ownership of a form timer",
+                "direction": "better",
+                "rationale": "The fixes are functionally equivalent, but B additionally ran the targeted designer-safety validator and clearly disclosed that runtime and Designer round-trip testing were not performed."
+              },
+              {
+                "scenarioName": "Stay dormant for a WPF command binding request",
+                "direction": "none",
+                "rationale": "Position-swap inconsistent (forward: tie, reverse: B). Defaulting to tie."
+              }
+            ],
+            "links": [
+              {
+                "label": "Skill source",
+                "url": "https://github.com/dotnet/skills/blob/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412/plugins/dotnet-winforms/skills/winforms-expert/SKILL.md"
+              },
+              {
+                "label": "Eval source",
+                "url": "https://github.com/dotnet/skills/blob/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412/tests/dotnet-winforms/winforms-expert/eval.yaml"
+              },
+              {
+                "label": "Commit",
+                "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412"
+              }
+            ]
+          }
+        ],
+        "model": "mai-code-2-flash",
+        "executionId": "52470201137:1",
+        "benches": [
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Add a button with a named event handler - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Add a button with a named event handler - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Add a button with a named event handler - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Add designer-compatible object binding - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Add designer-compatible object binding - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Add designer-compatible object binding - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Skilled Quality",
+            "overfittingScore": 0.35,
+            "unit": "Score (0-10)",
+            "overfitting": "moderate",
+            "value": 10.0,
+            "notActivated": true
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Skilled Quality",
+            "overfittingScore": 0.35,
+            "unit": "Score (0-10)",
+            "overfitting": "moderate",
+            "value": 0.0,
+            "notActivated": true
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 0.0,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "name": "winforms-expert/Await background refresh and restore UI state - Skilled Quality",
+            "overfittingScore": 0.35,
+            "unit": "Score (0-10)",
+            "overfitting": "moderate",
+            "value": 0.0,
+            "notActivated": true
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Await background refresh and restore UI state - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Await background refresh and restore UI state - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Balance designer initialization for a grid - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Balance designer initialization for a grid - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Balance designer initialization for a grid - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Localize form and button text through resources - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Localize form and button text through resources - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Localize form and button text through resources - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Make bound list additions visible immediately - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Make bound list additions visible immediately - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Make bound list additions visible immediately - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Rename a designer control and its event handler - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Rename a designer control and its event handler - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Rename a designer control and its event handler - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 0.0,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 0.0,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Vanilla Quality",
+            "unit": "Score (0-10)"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Skilled Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 10.0,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Plugin Quality",
+            "unit": "Score (0-10)",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 10.0,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Vanilla Quality",
+            "unit": "Score (0-10)"
+          }
+        ],
+        "date": 1798583796343,
+        "commit": {
+          "message": "Merge pull request #1331 from dotnet/abhitejjohn/pr-1088-eval-mirror",
+          "timestamp": "2026-12-18T22:10:33+00:00",
+          "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "id": "33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "author": {
+            "name": "Abhitej John",
+            "username": "AbhitejJohn"
+          }
+        },
+        "tool": "customBiggerIsBetter"
       }
     ],
     "Efficiency": [
@@ -46137,6 +48445,1850 @@
         "date": 1798501796162,
         "model": "gpt-6-luna",
         "tool": "customSmallerIsBetter"
+      },
+      {
+        "model": "claude-haiku-4.5",
+        "executionId": "52470201137:1",
+        "benches": [
+          {
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Skilled Time",
+            "overfittingScore": 0.34,
+            "unit": "seconds",
+            "overfitting": "moderate",
+            "value": 48.3,
+            "notActivated": true
+          },
+          {
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Skilled Tokens In",
+            "overfittingScore": 0.34,
+            "unit": "tokens",
+            "overfitting": "moderate",
+            "value": 264708.0,
+            "notActivated": true
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 316.6,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 3813991.0,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 36.2,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 298479.0,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 29.1,
+            "name": "winforms-expert/Add a button with a named event handler - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 224891.0,
+            "name": "winforms-expert/Add a button with a named event handler - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 30.7,
+            "name": "winforms-expert/Add a button with a named event handler - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 257789.0,
+            "name": "winforms-expert/Add a button with a named event handler - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 22.9,
+            "name": "winforms-expert/Add a button with a named event handler - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 130218.0,
+            "name": "winforms-expert/Add a button with a named event handler - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "name": "winforms-expert/Add designer-compatible object binding - Skilled Time",
+            "overfittingScore": 0.34,
+            "unit": "seconds",
+            "overfitting": "moderate",
+            "value": 20.1,
+            "notActivated": true
+          },
+          {
+            "name": "winforms-expert/Add designer-compatible object binding - Skilled Tokens In",
+            "overfittingScore": 0.34,
+            "unit": "tokens",
+            "overfitting": "moderate",
+            "value": 149371.0,
+            "notActivated": true
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 33.9,
+            "name": "winforms-expert/Add designer-compatible object binding - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 302709.0,
+            "name": "winforms-expert/Add designer-compatible object binding - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 21.4,
+            "name": "winforms-expert/Add designer-compatible object binding - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 95171.0,
+            "name": "winforms-expert/Add designer-compatible object binding - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 34.1,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 380090.0,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 31.6,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 290159.0,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 22.8,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 113655.0,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Skilled Time",
+            "overfittingScore": 0.34,
+            "unit": "seconds",
+            "overfitting": "moderate",
+            "value": 235.8,
+            "notActivated": true
+          },
+          {
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Skilled Tokens In",
+            "overfittingScore": 0.34,
+            "unit": "tokens",
+            "overfitting": "moderate",
+            "value": 769968.0,
+            "notActivated": true
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 75.0,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 254134.0,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 58.0,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 194193.0,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 31.1,
+            "name": "winforms-expert/Await background refresh and restore UI state - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 264418.0,
+            "name": "winforms-expert/Await background refresh and restore UI state - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 23.6,
+            "name": "winforms-expert/Await background refresh and restore UI state - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 134445.0,
+            "name": "winforms-expert/Await background refresh and restore UI state - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 20.8,
+            "name": "winforms-expert/Await background refresh and restore UI state - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 131145.0,
+            "name": "winforms-expert/Await background refresh and restore UI state - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "name": "winforms-expert/Balance designer initialization for a grid - Skilled Time",
+            "overfittingScore": 0.34,
+            "unit": "seconds",
+            "overfitting": "moderate",
+            "value": 19.2,
+            "notActivated": true
+          },
+          {
+            "name": "winforms-expert/Balance designer initialization for a grid - Skilled Tokens In",
+            "overfittingScore": 0.34,
+            "unit": "tokens",
+            "overfitting": "moderate",
+            "value": 126923.0,
+            "notActivated": true
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 28.3,
+            "name": "winforms-expert/Balance designer initialization for a grid - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 200655.0,
+            "name": "winforms-expert/Balance designer initialization for a grid - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 15.4,
+            "name": "winforms-expert/Balance designer initialization for a grid - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 78147.0,
+            "name": "winforms-expert/Balance designer initialization for a grid - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 33.8,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 358494.0,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 27.3,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 291577.0,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 12.5,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 92725.0,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 37.9,
+            "name": "winforms-expert/Localize form and button text through resources - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 336855.0,
+            "name": "winforms-expert/Localize form and button text through resources - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 38.1,
+            "name": "winforms-expert/Localize form and button text through resources - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 383844.0,
+            "name": "winforms-expert/Localize form and button text through resources - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 57.5,
+            "name": "winforms-expert/Localize form and button text through resources - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 331348.0,
+            "name": "winforms-expert/Localize form and button text through resources - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 25.5,
+            "name": "winforms-expert/Make bound list additions visible immediately - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 241353.0,
+            "name": "winforms-expert/Make bound list additions visible immediately - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 16.7,
+            "name": "winforms-expert/Make bound list additions visible immediately - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 96562.0,
+            "name": "winforms-expert/Make bound list additions visible immediately - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 17.9,
+            "name": "winforms-expert/Make bound list additions visible immediately - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 96758.0,
+            "name": "winforms-expert/Make bound list additions visible immediately - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 44.2,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 384309.0,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 23.9,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 133149.0,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 18.2,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 113087.0,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 38.0,
+            "name": "winforms-expert/Rename a designer control and its event handler - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 370190.0,
+            "name": "winforms-expert/Rename a designer control and its event handler - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 38.9,
+            "name": "winforms-expert/Rename a designer control and its event handler - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 387523.0,
+            "name": "winforms-expert/Rename a designer control and its event handler - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 20.5,
+            "name": "winforms-expert/Rename a designer control and its event handler - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 118742.0,
+            "name": "winforms-expert/Rename a designer control and its event handler - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 49.7,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 398840.0,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 44.8,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 326946.0,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 30.1,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 149255.0,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 53.8,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 624609.0,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 38.0,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 328144.0,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 54.0,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 296522.0,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 34.1,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 296035.0,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 27.4,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 226788.0,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 16.9,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 111498.0,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 9.4,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 59940.0,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 6.2,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.34,
+            "value": 44702.0,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 11.5,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 89504.0,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Vanilla Tokens In",
+            "unit": "tokens"
+          }
+        ],
+        "date": 1798583796144,
+        "commit": {
+          "message": "Merge pull request #1331 from dotnet/abhitejjohn/pr-1088-eval-mirror",
+          "timestamp": "2026-12-18T22:10:33+00:00",
+          "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "id": "33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "author": {
+            "name": "Abhitej John",
+            "username": "AbhitejJohn"
+          }
+        },
+        "tool": "customSmallerIsBetter"
+      },
+      {
+        "model": "gpt-5.3-codex",
+        "executionId": "52470201137:1",
+        "benches": [
+          {
+            "overfittingScore": 0.21,
+            "value": 36.5,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 198124.0,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 35.9,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 244704.0,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 29.1,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 93022.0,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "value": 24.3,
+            "name": "winforms-expert/Add a button with a named event handler - Skilled Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 272257.0,
+            "name": "winforms-expert/Add a button with a named event handler - Skilled Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "value": 24.2,
+            "name": "winforms-expert/Add a button with a named event handler - Plugin Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 218436.0,
+            "name": "winforms-expert/Add a button with a named event handler - Plugin Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "value": 15.9,
+            "name": "winforms-expert/Add a button with a named event handler - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 75823.0,
+            "name": "winforms-expert/Add a button with a named event handler - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 31.2,
+            "name": "winforms-expert/Add designer-compatible object binding - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 207307.0,
+            "name": "winforms-expert/Add designer-compatible object binding - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 23.0,
+            "name": "winforms-expert/Add designer-compatible object binding - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 228725.0,
+            "name": "winforms-expert/Add designer-compatible object binding - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 14.8,
+            "name": "winforms-expert/Add designer-compatible object binding - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 62625.0,
+            "name": "winforms-expert/Add designer-compatible object binding - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 26.4,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 171993.0,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 34.5,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 291042.0,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 23.3,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 97705.0,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "value": 39.4,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Skilled Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 118808.0,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Skilled Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "value": 34.0,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Plugin Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 298138.0,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Plugin Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "value": 32.4,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 127095.0,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 26.9,
+            "name": "winforms-expert/Await background refresh and restore UI state - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 178779.0,
+            "name": "winforms-expert/Await background refresh and restore UI state - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 25.4,
+            "name": "winforms-expert/Await background refresh and restore UI state - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 210372.0,
+            "name": "winforms-expert/Await background refresh and restore UI state - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 20.8,
+            "name": "winforms-expert/Await background refresh and restore UI state - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 65900.0,
+            "name": "winforms-expert/Await background refresh and restore UI state - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 19.1,
+            "name": "winforms-expert/Balance designer initialization for a grid - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 200813.0,
+            "name": "winforms-expert/Balance designer initialization for a grid - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 26.8,
+            "name": "winforms-expert/Balance designer initialization for a grid - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 255629.0,
+            "name": "winforms-expert/Balance designer initialization for a grid - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 9.3,
+            "name": "winforms-expert/Balance designer initialization for a grid - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 61488.0,
+            "name": "winforms-expert/Balance designer initialization for a grid - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "value": 19.9,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Skilled Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 174183.0,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Skilled Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "value": 27.1,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Plugin Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 166066.0,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Plugin Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "value": 15.7,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 93603.0,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "value": 31.3,
+            "name": "winforms-expert/Localize form and button text through resources - Skilled Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 221326.0,
+            "name": "winforms-expert/Localize form and button text through resources - Skilled Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "value": 32.9,
+            "name": "winforms-expert/Localize form and button text through resources - Plugin Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 217788.0,
+            "name": "winforms-expert/Localize form and button text through resources - Plugin Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "value": 23.8,
+            "name": "winforms-expert/Localize form and button text through resources - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 92513.0,
+            "name": "winforms-expert/Localize form and button text through resources - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 16.8,
+            "name": "winforms-expert/Make bound list additions visible immediately - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 166758.0,
+            "name": "winforms-expert/Make bound list additions visible immediately - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 19.9,
+            "name": "winforms-expert/Make bound list additions visible immediately - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 189908.0,
+            "name": "winforms-expert/Make bound list additions visible immediately - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 8.8,
+            "name": "winforms-expert/Make bound list additions visible immediately - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 62050.0,
+            "name": "winforms-expert/Make bound list additions visible immediately - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 20.4,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 172564.0,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 19.6,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 177278.0,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 14.4,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 63152.0,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "value": 23.9,
+            "name": "winforms-expert/Rename a designer control and its event handler - Skilled Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 262243.0,
+            "name": "winforms-expert/Rename a designer control and its event handler - Skilled Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "value": 28.5,
+            "name": "winforms-expert/Rename a designer control and its event handler - Plugin Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 260612.0,
+            "name": "winforms-expert/Rename a designer control and its event handler - Plugin Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "value": 18.4,
+            "name": "winforms-expert/Rename a designer control and its event handler - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 126293.0,
+            "name": "winforms-expert/Rename a designer control and its event handler - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 35.9,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 230662.0,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 38.3,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 202391.0,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 21.3,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 79682.0,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "value": 31.2,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Skilled Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 180393.0,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Skilled Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "value": 29.1,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Plugin Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 236598.0,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Plugin Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "value": 17.3,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 65940.0,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 22.4,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 175883.0,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 22.9,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 188196.0,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 14.6,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 75523.0,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 10.3,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 60985.0,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 9.3,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.21,
+            "value": 72380.0,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 4.5,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 35142.0,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Vanilla Tokens In",
+            "unit": "tokens"
+          }
+        ],
+        "date": 1798583796213,
+        "commit": {
+          "message": "Merge pull request #1331 from dotnet/abhitejjohn/pr-1088-eval-mirror",
+          "timestamp": "2026-12-18T22:10:33+00:00",
+          "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "id": "33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "author": {
+            "name": "Abhitej John",
+            "username": "AbhitejJohn"
+          }
+        },
+        "tool": "customSmallerIsBetter"
+      },
+      {
+        "model": "mai-code-2-flash",
+        "executionId": "52470201137:1",
+        "benches": [
+          {
+            "overfittingScore": 0.35,
+            "value": 49.3,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 370401.0,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 52.4,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 332290.0,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 47.7,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 264331.0,
+            "name": "winforms-expert/Add VB application event handling without a new entry point - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 32.0,
+            "name": "winforms-expert/Add a button with a named event handler - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 253248.0,
+            "name": "winforms-expert/Add a button with a named event handler - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 29.9,
+            "name": "winforms-expert/Add a button with a named event handler - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 214597.0,
+            "name": "winforms-expert/Add a button with a named event handler - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 20.2,
+            "name": "winforms-expert/Add a button with a named event handler - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 74664.0,
+            "name": "winforms-expert/Add a button with a named event handler - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 27.9,
+            "name": "winforms-expert/Add designer-compatible object binding - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 220620.0,
+            "name": "winforms-expert/Add designer-compatible object binding - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 32.2,
+            "name": "winforms-expert/Add designer-compatible object binding - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 262421.0,
+            "name": "winforms-expert/Add designer-compatible object binding - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 43.6,
+            "name": "winforms-expert/Add designer-compatible object binding - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 206101.0,
+            "name": "winforms-expert/Add designer-compatible object binding - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Skilled Time",
+            "overfittingScore": 0.35,
+            "unit": "seconds",
+            "overfitting": "moderate",
+            "value": 33.1,
+            "notActivated": true
+          },
+          {
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Skilled Tokens In",
+            "overfittingScore": 0.35,
+            "unit": "tokens",
+            "overfitting": "moderate",
+            "value": 95644.0,
+            "notActivated": true
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 42.4,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 277781.0,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 51.9,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 268852.0,
+            "name": "winforms-expert/Add safe serialization metadata to a custom control - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Skilled Time",
+            "overfittingScore": 0.35,
+            "unit": "seconds",
+            "overfitting": "moderate",
+            "value": 56.5,
+            "notActivated": true
+          },
+          {
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Skilled Tokens In",
+            "overfittingScore": 0.35,
+            "unit": "tokens",
+            "overfitting": "moderate",
+            "value": 220962.0,
+            "notActivated": true
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 40.1,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 289721.0,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 90.1,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 369254.0,
+            "name": "winforms-expert/Audit and repair SQL injection risks across a WinForms solution - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "name": "winforms-expert/Await background refresh and restore UI state - Skilled Time",
+            "overfittingScore": 0.35,
+            "unit": "seconds",
+            "overfitting": "moderate",
+            "value": 29.2,
+            "notActivated": true
+          },
+          {
+            "name": "winforms-expert/Await background refresh and restore UI state - Skilled Tokens In",
+            "overfittingScore": 0.35,
+            "unit": "tokens",
+            "overfitting": "moderate",
+            "value": 111473.0,
+            "notActivated": true
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 34.8,
+            "name": "winforms-expert/Await background refresh and restore UI state - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 192645.0,
+            "name": "winforms-expert/Await background refresh and restore UI state - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 32.5,
+            "name": "winforms-expert/Await background refresh and restore UI state - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 171770.0,
+            "name": "winforms-expert/Await background refresh and restore UI state - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 36.5,
+            "name": "winforms-expert/Balance designer initialization for a grid - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 243081.0,
+            "name": "winforms-expert/Balance designer initialization for a grid - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 29.4,
+            "name": "winforms-expert/Balance designer initialization for a grid - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 164680.0,
+            "name": "winforms-expert/Balance designer initialization for a grid - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 15.3,
+            "name": "winforms-expert/Balance designer initialization for a grid - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 91063.0,
+            "name": "winforms-expert/Balance designer initialization for a grid - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 31.6,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 233698.0,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 34.6,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 239433.0,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 26.2,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 145794.0,
+            "name": "winforms-expert/Leave an already designer-safe form unchanged - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 39.4,
+            "name": "winforms-expert/Localize form and button text through resources - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 191756.0,
+            "name": "winforms-expert/Localize form and button text through resources - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 51.3,
+            "name": "winforms-expert/Localize form and button text through resources - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 281743.0,
+            "name": "winforms-expert/Localize form and button text through resources - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 41.6,
+            "name": "winforms-expert/Localize form and button text through resources - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 209431.0,
+            "name": "winforms-expert/Localize form and button text through resources - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 25.4,
+            "name": "winforms-expert/Make bound list additions visible immediately - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 191665.0,
+            "name": "winforms-expert/Make bound list additions visible immediately - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 22.3,
+            "name": "winforms-expert/Make bound list additions visible immediately - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 231246.0,
+            "name": "winforms-expert/Make bound list additions visible immediately - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 18.7,
+            "name": "winforms-expert/Make bound list additions visible immediately - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 93064.0,
+            "name": "winforms-expert/Make bound list additions visible immediately - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 22.0,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 160183.0,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 25.4,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 244028.0,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 28.4,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 177617.0,
+            "name": "winforms-expert/Preserve runtime injection while restoring designer construction - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 22.4,
+            "name": "winforms-expert/Rename a designer control and its event handler - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 220915.0,
+            "name": "winforms-expert/Rename a designer control and its event handler - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 21.5,
+            "name": "winforms-expert/Rename a designer control and its event handler - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 183374.0,
+            "name": "winforms-expert/Rename a designer control and its event handler - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 16.2,
+            "name": "winforms-expert/Rename a designer control and its event handler - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 99039.0,
+            "name": "winforms-expert/Rename a designer control and its event handler - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 38.6,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 230522.0,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 65.3,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 313684.0,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 34.5,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 116828.0,
+            "name": "winforms-expert/Repair clipping through nested layout containers - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 31.7,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 216208.0,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 44.4,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 292977.0,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 26.7,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 98224.0,
+            "name": "winforms-expert/Replace absolute positioning with a responsive layout container - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 26.5,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 226461.0,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 30.4,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 213379.0,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 17.0,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 89971.0,
+            "name": "winforms-expert/Restore designer ownership of a form timer - Vanilla Tokens In",
+            "unit": "tokens"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 9.5,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Skilled Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 57353.0,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Skilled Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 8.1,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Plugin Time",
+            "unit": "seconds",
+            "overfitting": "moderate"
+          },
+          {
+            "overfittingScore": 0.35,
+            "value": 43061.0,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Plugin Tokens In",
+            "unit": "tokens",
+            "overfitting": "moderate"
+          },
+          {
+            "value": 7.1,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Vanilla Time",
+            "unit": "seconds"
+          },
+          {
+            "value": 56432.0,
+            "name": "winforms-expert/Stay dormant for a WPF command binding request - Vanilla Tokens In",
+            "unit": "tokens"
+          }
+        ],
+        "date": 1798583796343,
+        "commit": {
+          "message": "Merge pull request #1331 from dotnet/abhitejjohn/pr-1088-eval-mirror",
+          "timestamp": "2026-12-18T22:10:33+00:00",
+          "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "id": "33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "author": {
+            "name": "Abhitej John",
+            "username": "AbhitejJohn"
+          }
+        },
+        "tool": "customSmallerIsBetter"
       }
     ],
     "SkillValue": [
@@ -48828,6 +52980,237 @@
         "judgeModel": "claude-haiku-4.5",
         "date": 1798501796162,
         "model": "gpt-6-luna"
+      },
+      {
+        "judgeModel": "gpt-6.1-terra",
+        "model": "claude-haiku-4.5",
+        "executionId": "52470201137:1",
+        "skills": [
+          {
+            "treatmentFail": 6,
+            "activationContract": {
+              "count": 1,
+              "passed": true,
+              "evaluated": true,
+              "violated": 0
+            },
+            "activationExpected": 15,
+            "bothPass": 5,
+            "hadRecovery": false,
+            "passTotal": 16,
+            "treatmentOnlyPass": 5,
+            "targetActivationFailed": false,
+            "baselineFail": 11,
+            "baselineOnlyPass": 0,
+            "completionRegressed": false,
+            "timedOut": false,
+            "bothFail": 6,
+            "baseAvailable": 16,
+            "baselineTimedOut": false,
+            "preference": {
+              "conclusive": true,
+              "netWin": 0.26666666666666666,
+              "pValue": 0.17187500000000036,
+              "count": 15,
+              "practicalPassed": true,
+              "losses": 3,
+              "ties": 5,
+              "underpowered": false,
+              "direction": "better",
+              "wins": 7,
+              "minCredibleStimuli": 5,
+              "alpha": 0.05
+            },
+            "pairedN": 16,
+            "activationFired": 11,
+            "treatment": {
+              "n": 16,
+              "cacheWrite": 21099.4375,
+              "cacheRead": 302571.0625,
+              "tokensIn": 323755.75,
+              "tokens": 328187.125,
+              "timeMs": 46493.4375,
+              "tokensOut": 4431.375
+            },
+            "baseline": {
+              "n": 16,
+              "cacheWrite": 12803.4375,
+              "cacheRead": 137056.4375,
+              "tokensIn": 149913.625,
+              "tokens": 152527.9375,
+              "timeMs": 27277.1875,
+              "tokensOut": 2614.3125
+            },
+            "hasPassData": true,
+            "skill": "winforms-expert",
+            "treatAvailable": 16
+          }
+        ],
+        "date": 1798583796144,
+        "commit": {
+          "message": "Merge pull request #1331 from dotnet/abhitejjohn/pr-1088-eval-mirror",
+          "timestamp": "2026-12-18T22:10:33+00:00",
+          "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "id": "33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "author": {
+            "name": "Abhitej John",
+            "username": "AbhitejJohn"
+          }
+        }
+      },
+      {
+        "judgeModel": "claude-haiku-4.5",
+        "model": "gpt-5.3-codex",
+        "executionId": "52470201137:1",
+        "skills": [
+          {
+            "treatmentFail": 2,
+            "activationContract": {
+              "count": 1,
+              "passed": true,
+              "evaluated": true,
+              "violated": 0
+            },
+            "activationExpected": 15,
+            "bothPass": 7,
+            "hadRecovery": false,
+            "passTotal": 16,
+            "treatmentOnlyPass": 7,
+            "targetActivationFailed": false,
+            "baselineFail": 9,
+            "baselineOnlyPass": 0,
+            "completionRegressed": false,
+            "timedOut": false,
+            "bothFail": 2,
+            "baseAvailable": 16,
+            "baselineTimedOut": false,
+            "preference": {
+              "conclusive": true,
+              "netWin": 0,
+              "pValue": 0.75,
+              "count": 15,
+              "practicalPassed": false,
+              "losses": 1,
+              "ties": 13,
+              "underpowered": false,
+              "direction": "none",
+              "wins": 1,
+              "minCredibleStimuli": 5,
+              "alpha": 0.05
+            },
+            "pairedN": 16,
+            "activationFired": 15,
+            "treatment": {
+              "n": 16,
+              "cacheWrite": 0.0,
+              "cacheRead": 165304.0,
+              "tokensIn": 184764.3125,
+              "tokens": 187067.375,
+              "timeMs": 25986.5,
+              "tokensOut": 2303.0625
+            },
+            "baseline": {
+              "n": 16,
+              "cacheWrite": 0.0,
+              "cacheRead": 69712.0,
+              "tokensIn": 78367.5,
+              "tokens": 79847.25,
+              "timeMs": 17775.625,
+              "tokensOut": 1479.75
+            },
+            "hasPassData": true,
+            "skill": "winforms-expert",
+            "treatAvailable": 16
+          }
+        ],
+        "date": 1798583796213,
+        "commit": {
+          "message": "Merge pull request #1331 from dotnet/abhitejjohn/pr-1088-eval-mirror",
+          "timestamp": "2026-12-18T22:10:33+00:00",
+          "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "id": "33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "author": {
+            "name": "Abhitej John",
+            "username": "AbhitejJohn"
+          }
+        }
+      },
+      {
+        "judgeModel": "gpt-6.1-terra",
+        "model": "mai-code-2-flash",
+        "executionId": "52470201137:1",
+        "skills": [
+          {
+            "treatmentFail": 2,
+            "activationContract": {
+              "count": 1,
+              "passed": true,
+              "evaluated": true,
+              "violated": 0
+            },
+            "activationExpected": 15,
+            "bothPass": 11,
+            "hadRecovery": false,
+            "passTotal": 16,
+            "treatmentOnlyPass": 3,
+            "targetActivationFailed": false,
+            "baselineFail": 4,
+            "baselineOnlyPass": 1,
+            "completionRegressed": false,
+            "timedOut": false,
+            "bothFail": 1,
+            "baseAvailable": 16,
+            "baselineTimedOut": false,
+            "preference": {
+              "conclusive": true,
+              "netWin": 0.3333333333333333,
+              "pValue": 0.06250000000000003,
+              "count": 15,
+              "practicalPassed": true,
+              "losses": 1,
+              "ties": 8,
+              "underpowered": false,
+              "direction": "better",
+              "wins": 6,
+              "minCredibleStimuli": 5,
+              "alpha": 0.05
+            },
+            "pairedN": 16,
+            "activationFired": 12,
+            "treatment": {
+              "n": 16,
+              "cacheWrite": 0.0,
+              "cacheRead": 137472.0,
+              "tokensIn": 200717.125,
+              "tokens": 202761.875,
+              "timeMs": 31970.0625,
+              "tokensOut": 2044.75
+            },
+            "baseline": {
+              "n": 16,
+              "cacheWrite": 0.0,
+              "cacheRead": 114944.0,
+              "tokensIn": 156355.875,
+              "tokens": 158277.1875,
+              "timeMs": 32351.0625,
+              "tokensOut": 1921.3125
+            },
+            "hasPassData": true,
+            "skill": "winforms-expert",
+            "treatAvailable": 16
+          }
+        ],
+        "date": 1798583796343,
+        "commit": {
+          "message": "Merge pull request #1331 from dotnet/abhitejjohn/pr-1088-eval-mirror",
+          "timestamp": "2026-12-18T22:10:33+00:00",
+          "url": "https://github.com/dotnet/skills/commit/33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "id": "33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+          "author": {
+            "name": "Abhitej John",
+            "username": "AbhitejJohn"
+          }
+        }
       }
     ]
   },
