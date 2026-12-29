@@ -169,7 +169,10 @@ steps:
         printf '%s' "$LIST"
         echo "GH_AW_EOF"
       } > "$CONTEXT_FILE"
-      cat "$CONTEXT_FILE"
+      # Log a count, never the file: GH_AW_MISSING_LEGS holds Azure DevOps job
+      # names a fork PR controls, and the runner runs `##[...]` anywhere in a
+      # log line as a workflow command.
+      echo "Wrote ${CONTEXT_FILE} with $(printf '%s' "$LIST" | wc -l) binlog path(s)."
 
 
 ---
