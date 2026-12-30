@@ -107,26 +107,59 @@ function Get-CanonicalFilters {
     @('.') + ($ContentExcludedFiles | ForEach-Object { ":!$_" })
 }
 
-# The "version" value that Set-ManifestVersion stamps (its first match in a manifest).
-# Get-ManifestContentAtCommit masks the same match, so stamping is release-neutral by construction.
+# A textual "version" string value in a manifest; Get-ManifestTextWithVersion picks the top-level one.
 $ManifestVersionPattern = '("version"\s*:\s*")[^"]*(")'
 
-# Replace only the "version" value so the rest of the manifest stays byte-identical
+# The manifest text with only its top-level "version" value replaced, or $null when it has none.
+# A nested "version" key (e.g. an mcpServers env var) can precede it in the text, so each textual
+# candidate is probed with a sentinel and re-parsed to find the one JSON readers see; unparseable
+# text falls back to the first candidate. Set-ManifestVersion and Get-ManifestContentAtCommit both
+# use this, so stamping is release-neutral by construction. The value is spliced in directly (not
+# via a regex replacement string), so a '$' in it can never be re-expanded as a substitution.
+function Get-ManifestTextWithVersion {
+    param([string] $Content, [string] $Version)
+    $candidates = [regex]::Matches($Content, $ManifestVersionPattern)
+    if ($candidates.Count -eq 0) { return $null }
+    $withValue = {
+        param([System.Text.RegularExpressions.Match] $Candidate, [string] $Value)
+        $start = $Candidate.Groups[1].Index + $Candidate.Groups[1].Length
+        $Content.Substring(0, $start) + $Value + $Content.Substring($Candidate.Groups[2].Index)
+    }
+    try {
+        $null = [System.Text.Json.Nodes.JsonNode]::Parse($Content)
+    }
+    catch {
+        return & $withValue $candidates[0] $Version
+    }
+
+    $sentinel = 'release-version-probe'
+    foreach ($candidate in $candidates) {
+        try {
+            $root = [System.Text.Json.Nodes.JsonNode]::Parse((& $withValue $candidate $sentinel))
+            $node = $null
+            if ($root -is [System.Text.Json.Nodes.JsonObject] -and
+                $root.TryGetPropertyValue('version', [ref]$node) -and
+                $null -ne $node -and $node.ToJsonString() -ceq "`"$sentinel`"") {
+                return & $withValue $candidate $Version
+            }
+        }
+        catch {
+            continue
+        }
+    }
+    return $null
+}
+
+# Replace only the top-level "version" value so the rest of the manifest stays byte-identical
 # (avoids reflow/key-reorder noise that a full ConvertTo-Json round-trip would cause).
-# Uses a MatchEvaluator (not a replacement string) so a '$' in the version can never be
-# re-expanded as a regex substitution (e.g. "$1") and corrupt the JSON.
 function Set-ManifestVersion {
     param([string] $Path, [string] $Version)
     if (-not (Test-Path $Path)) { return $false }
     $text = [IO.File]::ReadAllText($Path)
-    $rx = [regex]::new($ManifestVersionPattern)
-    if (-not $rx.IsMatch($text)) {
-        throw "No `"version`" field found in $Path"
+    $updated = Get-ManifestTextWithVersion -Content $text -Version $Version
+    if ($null -eq $updated) {
+        throw "No top-level `"version`" field found in $Path"
     }
-    $evaluator = [System.Text.RegularExpressions.MatchEvaluator]({
-        param($m) $m.Groups[1].Value + $Version + $m.Groups[2].Value
-    }.GetNewClosure())
-    $updated = $rx.Replace($text, $evaluator, 1)
     if ($updated -ne $text) {
         [IO.File]::WriteAllText($Path, $updated)
         return $true
@@ -154,7 +187,9 @@ function Get-ManifestContentAtCommit {
     param([string] $Commit, [string] $Path)
     $lines = git show "${Commit}:$Path" 2>$null
     if ($LASTEXITCODE -ne 0) { return $null }
-    $masked = [regex]::new($ManifestVersionPattern).Replace((@($lines) -join "`n"), '$1$2', 1)
+    $text = @($lines) -join "`n"
+    $masked = Get-ManifestTextWithVersion -Content $text -Version ''
+    if ($null -eq $masked) { $masked = $text }
     try {
         return [System.Text.Json.Nodes.JsonNode]::Parse($masked).ToJsonString()
     }

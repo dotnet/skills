@@ -303,6 +303,32 @@ function Test-VersionOnlyManifestEditDoesNotPredict {
     Assert-Equal '0.1.4' $report[0].computed 'A version-only manifest edit must not predict a release.'
 }
 
+function Test-NestedVersionKeyIsManifestContent {
+    $repo = New-TestRepository 'nested-version-key'
+    $path = Join-Path $repo 'plugins/sample/plugin.json'
+    $content = [IO.File]::ReadAllText($path).Replace(
+        '"name": "sample",',
+        '"name": "sample",' + [Environment]::NewLine +
+        '  "mcpServers": { "sample": { "command": "dotnet", "env": { "version": "one" } } },')
+    [IO.File]::WriteAllText($path, $content)
+    [void](Invoke-Git $repo add plugins/sample/plugin.json)
+    [void](Invoke-Git $repo commit -m 'Configure MCP server env before the release version')
+
+    [void](Invoke-Sync $repo -Write)
+    $stamped = [IO.File]::ReadAllText($path) | ConvertFrom-Json
+    Assert-Equal '0.1.5' $stamped.version 'Stamping must write the top-level version.'
+    Assert-Equal 'one' $stamped.mcpServers.sample.env.version 'Stamping must not overwrite a nested "version" value.'
+    [void](Invoke-Git $repo add plugins/sample/plugin.json plugins/sample/.codex-plugin/plugin.json plugins/sample/.claude-plugin/plugin.json)
+    [void](Invoke-Git $repo commit -m 'Publish MCP server env')
+
+    [IO.File]::WriteAllText($path, [IO.File]::ReadAllText($path).Replace('"version": "one"', '"version": "two"'))
+    [void](Invoke-Git $repo add plugins/sample/plugin.json)
+    [void](Invoke-Git $repo commit -m 'Change MCP server env value')
+    $report = @(Invoke-Sync $repo)
+    Assert-Equal 1 $report.Count 'Changing a nested "version" value must drift.'
+    Assert-Equal '0.1.6' $report[0].computed 'Changing a nested "version" value must advance one patch.'
+}
+
 function Test-MatchingMainBaseDoesNotReset {
     $repo = New-TestRepository 'matching-main-base'
     [void](Invoke-Git $repo switch -c feature)
@@ -458,6 +484,7 @@ try {
     Test-ManifestOnlyChangeAdvances
     Test-ManifestOnlyPredictionAdvances
     Test-VersionOnlyManifestEditDoesNotPredict
+    Test-NestedVersionKeyIsManifestContent
     Test-MatchingMainBaseDoesNotReset
     Test-ConcurrentPredictionsReconcile
     Test-ManualManifestInflationIsRejected
