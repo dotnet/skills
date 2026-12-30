@@ -116,6 +116,18 @@ function Commit-ManifestVersions {
     [void](Invoke-Git $Repository commit -m "Stamp sample $Version")
 }
 
+function Add-ManifestMcpServer {
+    param([string] $Repository, [string] $RelativePath)
+    $path = Join-Path $Repository "plugins/sample/$RelativePath"
+    $content = [IO.File]::ReadAllText($path).Replace(
+        '"skills": ["./skills/"]',
+        '"skills": ["./skills/"],' + [Environment]::NewLine +
+        '  "mcpServers": { "sample": { "command": "dotnet", "env": { "SAMPLE_RELOAD": "false" } } }')
+    [IO.File]::WriteAllText($path, $content)
+    [void](Invoke-Git $Repository add "plugins/sample/$RelativePath")
+    [void](Invoke-Git $Repository commit -m "Configure sample MCP server in $RelativePath")
+}
+
 function Invoke-Sync {
     param(
         [string] $Repository,
@@ -245,6 +257,50 @@ function Test-MainOnlyBranchMergeDoesNotPredict {
 
     Assert-Equal 0 @(Invoke-Sync $repo -BaseCommit $currentMain -HeadCommit $featureHead -PredictMerge).Count `
         'A branch that only merges main must not predict a release.'
+}
+
+function Test-ManifestOnlyChangeAdvances {
+    $repo = New-TestRepository 'manifest-only-change'
+    Add-ManifestMcpServer $repo '.codex-plugin/plugin.json'
+
+    $report = @(Invoke-Sync $repo)
+    Assert-Equal 1 $report.Count 'A manifest-only behavior change must drift.'
+    Assert-Equal '0.1.5' $report[0].computed 'A manifest-only behavior change must advance one patch.'
+    Assert-Equal 1 @($report[0].commits).Count 'The manifest-only change must be attributed.'
+
+    [void](Invoke-Sync $repo -Write)
+    [void](Invoke-Git $repo add plugins/sample/plugin.json plugins/sample/.codex-plugin/plugin.json plugins/sample/.claude-plugin/plugin.json)
+    [void](Invoke-Git $repo commit -m 'Publish manifest change')
+    Assert-Equal 0 @(Invoke-Sync $repo).Count 'Stamping the version into changed manifests must not drift again.'
+}
+
+function Test-ManifestOnlyPredictionAdvances {
+    $repo = New-TestRepository 'manifest-only-prediction'
+    $currentMain = Invoke-Git $repo rev-parse HEAD
+    [void](Invoke-Git $repo switch -c feature)
+    Add-ManifestMcpServer $repo 'plugin.json'
+    $featureHead = Invoke-Git $repo rev-parse HEAD
+
+    $report = @(Invoke-Sync $repo -BaseCommit $currentMain -HeadCommit $featureHead -PredictMerge -Write)
+    Assert-Equal 1 $report.Count 'A PR that only edits manifests must be scoped into the prediction.'
+    Assert-Equal '0.1.5' $report[0].computed 'A manifest-only PR must predict one patch.'
+
+    [void](Invoke-Git $repo add plugins/sample/plugin.json plugins/sample/.codex-plugin/plugin.json plugins/sample/.claude-plugin/plugin.json)
+    [void](Invoke-Git $repo commit -m 'Stamp manifest-only PR')
+    $stampedHead = Invoke-Git $repo rev-parse HEAD
+    Assert-Equal 0 @(Invoke-Sync $repo -BaseCommit $currentMain -HeadCommit $stampedHead -PredictMerge).Count `
+        'Re-running the prediction on a stamped manifest-only PR must be a no-op.'
+}
+
+function Test-VersionOnlyManifestEditDoesNotPredict {
+    $repo = New-TestRepository 'version-only-prediction'
+    $currentMain = Invoke-Git $repo rev-parse HEAD
+    [void](Invoke-Git $repo switch -c feature)
+    Commit-ManifestVersions $repo '0.1.5'
+    $featureHead = Invoke-Git $repo rev-parse HEAD
+
+    $report = @(Invoke-Sync $repo -BaseCommit $currentMain -HeadCommit $featureHead -PredictMerge)
+    Assert-Equal '0.1.4' $report[0].computed 'A version-only manifest edit must not predict a release.'
 }
 
 function Test-MatchingMainBaseDoesNotReset {
@@ -399,6 +455,9 @@ try {
     Test-BaseResetRejectsManualPatch
     Test-PredictionUsesCurrentMain
     Test-MainOnlyBranchMergeDoesNotPredict
+    Test-ManifestOnlyChangeAdvances
+    Test-ManifestOnlyPredictionAdvances
+    Test-VersionOnlyManifestEditDoesNotPredict
     Test-MatchingMainBaseDoesNotReset
     Test-ConcurrentPredictionsReconcile
     Test-ManualManifestInflationIsRejected

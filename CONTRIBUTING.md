@@ -88,10 +88,13 @@ checkpoint; an arbitrary patch edit is not. When effective content on `main` dif
 latest valid checkpoint, the **patch** advances once.
 The generated manifests
 (`plugin.json`, `.codex-plugin/plugin.json`, and `.claude-plugin/plugin.json`) and
-`version.json` itself are excluded from content comparison via the `pathFilters`, so editing only
-manifest metadata (anything other than a deliberate base bump in `version.json`) does **not** change
-the patch number and is **not** picked up by `/version-bump` or the weekly sync. Touch a skill or
-other plugin content to bump the version.
+`version.json` itself are excluded from byte-level content comparison via the `pathFilters`, but
+the manifests are still compared with their `version` field ignored. Stamping a version therefore
+never counts as a change, while any other manifest edit (for example an `mcpServers` `command`,
+`args`, or `env` change) does change the patch and is picked up by `/version-bump` and the weekly
+sync. Hosts only refresh an installed plugin when its version changes, so a manifest-only fix would
+otherwise never reach existing installs. Editing only `version.json` (other than a deliberate base
+bump) does **not** change the patch number.
 
 What this means when you contribute:
 

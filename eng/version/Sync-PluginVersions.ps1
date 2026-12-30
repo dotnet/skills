@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-#requires -Version 7
+#requires -Version 7.2
 <#
 .SYNOPSIS
     Computes and (optionally) materializes per-plugin release versions.
@@ -20,6 +20,9 @@
         plugins/<name>/plugin.json
         plugins/<name>/.codex-plugin/plugin.json
         plugins/<name>/.claude-plugin/plugin.json
+    Those manifests are content too: everything except their top-level "version" (e.g.
+    mcpServers command, args, or env) is compared like any other plugin file, so stamping a
+    version is release-neutral but a manifest-only behavior change still advances the patch.
 
     This one script backs both versioning entry points:
       * version-bump-command.yml     -> -BaseCommit <currentMain> -HeadCommit <prHead> -PredictMerge -OnlyChanged -Write    (admin /version-bump)
@@ -86,17 +89,27 @@ $checkpointValidationStartCache = @{}
 # repository owns the caller's cwd and silently compute the wrong height.
 Set-Location -LiteralPath $repoRoot
 
-# The files excluded from release-bearing content for every plugin: the stamped manifests (which
-# are outputs, not inputs) plus version.json itself. This is the single source of truth, mirrored
-# by each plugin's version.json `pathFilters`, by Test-EffectiveContentChange, and by the
-# canonical-filter guard in the main loop.
-$ContentExcludedFiles = @('plugin.json', '.codex-plugin/plugin.json', '.claude-plugin/plugin.json', 'version.json')
+# The manifests this script stamps. Their top-level "version" is an output, but every other field
+# (e.g. mcpServers command, args, or env) changes what hosts run, and hosts only refresh an installed
+# plugin when its version changes. Test-EffectiveContentChange therefore compares them with the
+# version masked instead of skipping them.
+$StampedManifestFiles = @('plugin.json', '.codex-plugin/plugin.json', '.claude-plugin/plugin.json')
+
+# The files that are not compared byte-for-byte as plugin content: the stamped manifests (compared
+# with their version masked) plus version.json itself (only its base matters, handled separately).
+# This is the single source of truth, mirrored by each plugin's version.json `pathFilters`, by
+# Test-EffectiveContentChange, and by the canonical-filter guard in the main loop.
+$ContentExcludedFiles = $StampedManifestFiles + @('version.json')
 
 # The canonical `pathFilters` array every plugin's version.json must contain: include the whole
 # plugin subtree ('.') minus the content-excluded files above.
 function Get-CanonicalFilters {
     @('.') + ($ContentExcludedFiles | ForEach-Object { ":!$_" })
 }
+
+# The "version" value that Set-ManifestVersion stamps (its first match in a manifest).
+# Get-ManifestContentAtCommit masks the same match, so stamping is release-neutral by construction.
+$ManifestVersionPattern = '("version"\s*:\s*")[^"]*(")'
 
 # Replace only the "version" value so the rest of the manifest stays byte-identical
 # (avoids reflow/key-reorder noise that a full ConvertTo-Json round-trip would cause).
@@ -106,8 +119,7 @@ function Set-ManifestVersion {
     param([string] $Path, [string] $Version)
     if (-not (Test-Path $Path)) { return $false }
     $text = [IO.File]::ReadAllText($Path)
-    $pattern = '("version"\s*:\s*")[^"]*(")'
-    $rx = [regex]::new($pattern)
+    $rx = [regex]::new($ManifestVersionPattern)
     if (-not $rx.IsMatch($text)) {
         throw "No `"version`" field found in $Path"
     }
@@ -134,17 +146,41 @@ function Get-VersionBase {
     return (Get-Content (Join-Path $pluginsRoot $Plugin 'version.json') -Raw | ConvertFrom-Json).version
 }
 
-# Whether the BaseCommit..HeadCommit diff touches effective plugin content. The git pathspec
-# excludes mirror the plugin's canonical version.json pathFilters, so a version.json-only edit
-# that leaves the base unchanged is release-neutral.
+# A stamped manifest at a commit with its stamped "version" value masked, so two revisions that
+# differ only by a stamped version compare equal and any other edit does not. Valid JSON is compared
+# in compact form so reformatting alone is not a change; anything else is compared as masked text.
+# Returns $null when the file is absent.
+function Get-ManifestContentAtCommit {
+    param([string] $Commit, [string] $Path)
+    $lines = git show "${Commit}:$Path" 2>$null
+    if ($LASTEXITCODE -ne 0) { return $null }
+    $masked = [regex]::new($ManifestVersionPattern).Replace((@($lines) -join "`n"), '$1$2', 1)
+    try {
+        return [System.Text.Json.Nodes.JsonNode]::Parse($masked).ToJsonString()
+    }
+    catch {
+        return $masked
+    }
+}
+
+# Whether the BaseCommit..HeadCommit diff touches effective plugin content. version.json is excluded
+# (a version.json-only edit that leaves the base unchanged is release-neutral), and a stamped
+# manifest counts only when something other than its stamped "version" changed.
 function Test-EffectiveContentChange {
     param([string] $Plugin, [string] $From, [string] $To)
-    $excludes = $ContentExcludedFiles | ForEach-Object { ":(exclude)plugins/$Plugin/$_" }
-    $touched = git diff --name-only --diff-filter=ACMRD $From $To -- "plugins/$Plugin" @excludes
+    $touched = @(git diff --name-only --diff-filter=ACMRD $From $To -- "plugins/$Plugin" ":(exclude)plugins/$Plugin/version.json")
     if ($LASTEXITCODE -ne 0) {
         throw "Could not compare effective content for plugin '$Plugin' from '$From' to '$To'."
     }
-    return [bool]$touched
+
+    $manifestPaths = $StampedManifestFiles | ForEach-Object { "plugins/$Plugin/$_" }
+    foreach ($path in $touched) {
+        if ($manifestPaths -cnotcontains $path) { return $true }
+        $before = Get-ManifestContentAtCommit -Commit $From -Path $path
+        $after = Get-ManifestContentAtCommit -Commit $To -Path $path
+        if ($before -cne $after) { return $true }
+    }
+    return $false
 }
 
 function Get-ManifestVersionAtCommit {
@@ -332,21 +368,16 @@ function Get-AuthoritativeVersion {
     return $result
 }
 
-# Plugins whose version-affecting files changed between two commits. The stamped manifests
-# (plugin.json, .codex-plugin/plugin.json, and .claude-plugin/plugin.json) are output,
-# not input, so they're excluded; everything else under the plugin counts — including version.json,
-# since a base bump (0.1 -> 0.2) with no other change must still be detected so /version-bump can
-# stamp the reset patch.
+# Plugins with any changed file between two commits. Every file under the plugin counts, including
+# the stamped manifests (a manifest-only mcpServers fix must still be bumped; whether a manifest edit
+# is more than a version stamp is decided by Test-EffectiveContentChange) and version.json (a base
+# bump (0.1 -> 0.2) with no other change must still be detected so /version-bump can stamp the reset
+# patch).
 # Used by /version-bump to scope -PredictMerge to exactly the plugins the PR touched.
 function Get-ChangedPlugins {
     param([string] $From, [string] $To)
     git diff --name-only --diff-filter=ACMRD $From $To |
-        Where-Object {
-            $_ -match '^plugins/[^/]+/' -and
-            $_ -notmatch '^plugins/[^/]+/plugin\.json$' -and
-            $_ -notmatch '^plugins/[^/]+/\.codex-plugin/plugin\.json$' -and
-            $_ -notmatch '^plugins/[^/]+/\.claude-plugin/plugin\.json$'
-        } |
+        Where-Object { $_ -match '^plugins/[^/]+/' } |
         ForEach-Object { ($_ -split '/')[1] } |
         Sort-Object -Unique
 }
@@ -428,9 +459,10 @@ foreach ($name in $Plugins) {
         throw "version.json base '$base' for plugin '$name' must be major.minor (e.g. 0.1) — check plugins/$name/version.json"
     }
 
-    # pathFilters must stay exactly canonical because they document the same release-neutral files
-    # that this script excludes from content comparisons. Reject drift so the declared versioning
-    # contract and the implementation cannot silently disagree.
+    # pathFilters must stay exactly canonical because they document the same files that this script
+    # does not compare byte-for-byte (version.json, and the stamped manifests whose version is
+    # masked). Reject drift so the declared versioning contract and the implementation cannot
+    # silently disagree.
     $canonicalFilters = @(Get-CanonicalFilters | Sort-Object)
     $filtersProp = (Get-Content (Join-Path $pluginsRoot $name 'version.json') -Raw |
         ConvertFrom-Json).PSObject.Properties['pathFilters']
